@@ -72,7 +72,7 @@ test_pace_measures_to_merged_over_built() {
   export YAY_REPO; YAY_REPO="$(_sprepo)"
   "$YAYH" roadmap set R-1 built 2020-01-03 >/dev/null
   "$YAYH" roadmap set R-1 merged 2020-01-08 >/dev/null
-  assert_contains "$("$YAYH" roadmap pace)" "item	R-1	S	1.5	5	2020-01-02	2020-01-08"
+  assert_contains "$("$YAYH" roadmap pace)" "item	R-1	S	1	5	2020-01-02	2020-01-08"
 }
 
 test_close_reports_writes_closed_line_and_velocity() {
@@ -85,8 +85,8 @@ test_close_reports_writes_closed_line_and_velocity() {
   assert_contains "$dry" "item	R-1	done	S	done"
   assert_contains "$dry" "item	R-2	in-progress	M	open"
   assert_contains "$dry" "item	R-3	dropped	L	dropped"
-  assert_contains "$dry" "total	5.5	1.5"
-  assert_contains "$dry" "velocity	1.5	1.5	1"
+  assert_contains "$dry" "total	2.5	1"
+  assert_contains "$dry" "velocity	1	1	1"
   assert_contains "$dry" "lesson	2020-01-05	hook	P-1	commit hook blocked a scope"
   assert_not_contains "$dry" "later lesson"
   assert_not_contains "$(cat "$YAY_REPO/docs/roadmap.md")" "Closed:"
@@ -94,13 +94,13 @@ test_close_reports_writes_closed_line_and_velocity() {
   local rm; rm="$(cat "$YAY_REPO/docs/roadmap.md")"
   assert_contains "$rm" "Goal: the first things.
 
-Closed: 2020-01-15 · 1.5/5.5 dev-days"
-  assert_eq "[1.5]" "$(sed -n 's/^velocity: //p' "$YAY_REPO/docs/roadmap.md")"
-  assert_eq "velocity	1.5	1.5	1" "$("$YAYH" roadmap velocity)"
+Closed: 2020-01-15 · 1/2.5 dev-days"
+  assert_eq "[1]" "$(sed -n 's/^velocity: //p' "$YAY_REPO/docs/roadmap.md")"
+  assert_eq "velocity	1	1	1" "$("$YAYH" roadmap velocity)"
   assert_exit 1 "$YAYH" roadmap close 1
   assert_not_contains "$("$YAYH" roadmap check --today=2026-11-12 || true)" "isn't closed"
   "$YAYH" roadmap check --today=2026-11-12 | grep -q '^error' && _fail "check errors after close" || _pass
-  assert_contains "$("$YAYH" roadmap status --today=2026-11-12)" "velocity	1 closed sprints	last 1.5 dev-days done, average 1.5"
+  assert_contains "$("$YAYH" roadmap status --today=2026-11-12)" "velocity	1 closed sprints	last 1 dev-days done, average 1"
 }
 
 test_velocity_averages_the_last_three() {

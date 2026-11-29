@@ -369,7 +369,7 @@ test_split_keeps_every_item_and_writes_one_file_per_section() {
   assert_eq "## Sprint 1 (2026-11-10 → 2026-11-23)" "$(sed -n 1p "$d/sprint-1.md")"
   assert_contains "$(cat "$d/sprint-2.md")" '### R-0 Example inside a fence'
   assert_eq "2026-12-07" "$("$YAYH" fm get "$d/README.md" horizon)"
-  assert_contains "$(cat "$d/README.md")" "| [Sprint 1](sprint-1.md) | 2026-11-10 → 2026-11-23 | checkout speed before BFCM. | 2 (1 shipped) | 5.5 |"
+  assert_contains "$(cat "$d/README.md")" "| [Sprint 1](sprint-1.md) | 2026-11-10 → 2026-11-23 | checkout speed before BFCM. | 2 (1 shipped) | 2.5 |"
   # ids: the sprint files still hold the headings, the index never claims one
   assert_eq "R-5" "$("$YAYH" id next R)"
   assert_eq "docs/roadmap/sprint-2.md" "$("$YAYH" artifact resolve R-3)"
@@ -493,18 +493,24 @@ test_pace_started_on_in_progress_and_suggested_capacity() {
   "$YAYH" roadmap set R-3 status in-progress >/dev/null
   assert_eq "2026-11-02" "$("$YAYH" roadmap get R-3 started)"   # kept, not restamped
   assert_eq "total	0	0	0	-" "$("$YAYH" roadmap pace)"
-  # L = 8 dev-days, Mon 2026-11-02 .. Fri 2026-11-13 = 10 working days
+  # L = 2.5 dev-days, Mon 2026-11-02 .. Fri 2026-11-13 = 10 working days
   "$YAYH" roadmap set R-3 built 2026-11-13 >/dev/null
-  assert_eq "item	R-3	L	8	10	2026-11-02	2026-11-13
-total	1	8	10	0.80" "$("$YAYH" roadmap pace)"
-  # S = 1.5 over Mon..Tue (2), M = 4 over Wed..Wed across a weekend (5)
+  assert_eq "item	R-3	L	2.5	10	2026-11-02	2026-11-13
+total	1	2.5	10	0.25" "$("$YAYH" roadmap pace)"
+  # S = 1 over Mon..Tue (2), M = 1.5 over Wed..Wed across a weekend (5)
   "$YAYH" roadmap set R-2 started 2026-11-16 >/dev/null; "$YAYH" roadmap set R-2 built 2026-11-17 >/dev/null
   "$YAYH" roadmap set R-4 started 2026-11-18 >/dev/null; "$YAYH" roadmap set R-4 built 2026-11-24 >/dev/null
   local out; out="$("$YAYH" roadmap pace)"
-  assert_contains "$out" "total	3	13.5	17	0.79"
-  # 2w sprint = 10 working days x 0.79, to the half day; no capacity in front-matter -> 8
-  assert_contains "$out" "capacity	8	8"
-  assert_contains "$("$YAYH" roadmap status --today=2026-11-12)" "pace	3 items	planned 13.5 dev-days, took 17 working days (0.79)	suggested capacity 8 (now 8)"
+  assert_contains "$out" "total	3	5	17	0.29"
+  # 2w sprint = 10 working days x 5/17, to the half day; no capacity in front-matter -> 8
+  assert_contains "$out" "capacity	8	3"
+  assert_not_contains "$out" "size	"   # one item per size
+  assert_contains "$("$YAYH" roadmap status --today=2026-11-12)" "pace	3 items	planned 5 dev-days, took 17 working days (0.29)	suggested capacity 3 (now 8)"
+  # a second M (R-1, Thu..Thu = 1): the M row shows its mean, (5 + 1) / 2
+  "$YAYH" roadmap set R-1 started 2026-11-26 >/dev/null; "$YAYH" roadmap set R-1 built 2026-11-26 >/dev/null
+  out="$("$YAYH" roadmap pace)"
+  assert_contains "$out" "size	M	1.5	3.0"
+  assert_not_contains "$out" "size	S"
 }
 
 test_queue_builds_every_plan_of_a_split_item_in_order() {

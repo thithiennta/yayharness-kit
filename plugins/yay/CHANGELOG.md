@@ -2,6 +2,12 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.24.0)
+- **Roadmap sizes now match AI-assisted work: S = 1 dev-day, M = 1.5, L = 2.5** (were 1.5, 4 and 8). Each is the build time measured across 46 built items in 11 Yay repos (median S 0.5–1, M 1, L 2 working days, about 3× faster than the old sizes), plus half a day for review, QA and release. Capacity stays 8 dev-days per 2-week sprint, so a sprint now holds about three times as many items. Comes with the plugin update.
+  - Run `yayh roadmap render` once in each repo with a roadmap: its README index shows the new dev-days, and `yayh roadmap check` warns until it's rendered. Then `/yay:roadmap` to refill the freed sprints.
+  - `yayh roadmap pace` suggests a capacity from 2 built items (was 3) and prints a `size <S|M|L> <booked> <mean days taken>` line for each size with 2+ items, so drift shows up.
+  - Sprints closed before this keep their recorded `velocity` in the old units. While a repo has 2+ closed sprints, velocity still wins over pace, so set `capacity` by hand or close one more sprint before trusting it.
+
 ## 0.23.1 (2026-11-29)
 - Released without a test run (the kit code is unchanged since the last green full run on 2026-11-28).
 - **`/yay:plan` drops `--edition`, and `/yay:brainstorm` can continue an existing brainstorm.** Comes with the plugin update.
