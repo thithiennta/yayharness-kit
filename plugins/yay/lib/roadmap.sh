@@ -579,11 +579,12 @@ _yay_workdays() {
 # yay_roadmap_pace -> how long items took against their size. TSV:
 #   item  R-n size planned actual started built     (dev-days; actual = workdays started..built)
 #   total <items> <planned> <actual> <planned/actual>
-#   capacity <current> <suggested>                  (only with 3+ items; per sprint)
+#   size <S|M|L> <booked> <mean actual>             (sizes with 2+ items)
+#   capacity <current> <suggested>                  (only with 2+ items; per sprint)
 # started is set when the item goes in-progress, built by /yay:implement when its plan is done,
 # and merged when it turns done (its plans landed on the base branch); merged wins over built.
 yay_roadmap_pace() {
-  local f rows="" rec id k v sz started built p a n=0 tp=0 ta=0 len days cap
+  local f rows="" rec id k v sz started built p a n=0 tp=0 ta=0 len days cap sizes=""
   f="$(_yay_roadmap_need)"
   rows="$(yay_roadmap_parse "$f" | awk -F '\t' '
     $1 == "I" { id = $2; sz[id] = $4; order[++n] = id }
@@ -594,16 +595,20 @@ yay_roadmap_pace() {
     [ -n "$id" ] || continue
     _yay_is_date "$started" && _yay_is_date "$built" || continue
     [ ! "$built" \< "$started" ] || continue
-    case "$sz" in S) p=1.5 ;; M) p=4 ;; L) p=8 ;; esac
+    p="$(_yay_size_days "$sz")"
     a="$(_yay_workdays "$started" "$built")"
     printf 'item\t%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$sz" "$p" "$a" "$started" "$built"
+    sizes="$sizes$sz$YAY_TAB$p$YAY_TAB$a
+"
     n=$((n + 1)); tp="$(awk -v x="$tp" -v y="$p" 'BEGIN { print x + y }')"; ta=$((ta + a))
   done <<EOF
 $rows
 EOF
   [ "$n" -gt 0 ] || { printf 'total\t0\t0\t0\t-\n'; return 0; }
   printf 'total\t%d\t%s\t%d\t%s\n' "$n" "$tp" "$ta" "$(awk -v x="$tp" -v y="$ta" 'BEGIN { printf "%.2f", x / y }')"
-  [ "$n" -ge 3 ] || return 0
+  printf '%s\n' "$sizes" | awk -F '\t' 'NF { n[$1]++; a[$1] += $3; p[$1] = $2 }
+    END { split("S M L", o, " "); for (i = 1; i <= 3; i++) { k = o[i]; if (n[k] >= 2) printf "size\t%s\t%s\t%.1f\n", k, p[k], a[k] / n[k] } }'
+  [ "$n" -ge 2 ] || return 0
   len="$(yay_fm_get "$f" sprint_length 2>/dev/null || echo 2w)"; days="$( (_yay_length_days "$len") 2>/dev/null || echo 14)"
   cap="$(yay_fm_get "$f" capacity 2>/dev/null || true)"
   [ -n "$cap" ] || cap="$(awk -v d="$days" 'BEGIN { printf "%g", 8 * d / 14 }')"
@@ -611,7 +616,9 @@ EOF
   printf 'capacity\t%s\t%s\n' "$cap" "$(awk -v d="$days" -v x="$tp" -v y="$ta" 'BEGIN { printf "%g", int(d * 5 / 7 * x / y * 2 + 0.5) / 2 }')"
 }
 
-_yay_size_days() { case "$1" in S) echo 1.5 ;; M) echo 4 ;; L) echo 8 ;; *) echo 0 ;; esac; }
+# Dev-days an item books: the AI-assisted build (S 0.5, M 1, L 2, from pace data across the
+# Yay repos in 2026-11) plus 0.5 for its review, QA and release.
+_yay_size_days() { case "$1" in S) echo 1 ;; M) echo 1.5 ;; L) echo 2.5 ;; *) echo 0 ;; esac; }
 
 # yay_roadmap_velocity -> "velocity<TAB>last<TAB>average of the last 3<TAB>count": the
 # dev-days done in each closed sprint, kept in the front-matter (`velocity: [7, 6.5]`)
@@ -953,7 +960,7 @@ _yay_roadmap_build() {
   awk -v out="$out" -v briefs="$briefs " -v mark="<!-- $YAY_ROADMAP_MARK from the sprint files. Don't edit: change the sprint files (yayh roadmap add|set|move) and this follows. -->" \
       -v is="$YAY_ROADMAP_IDX_START" -v ie="$YAY_ROADMAP_IDX_END" '
     function cell(v) { if (v == "") return "-"; gsub(/\|/, "\\|", v); return v }
-    function days(sz) { return sz == "S" ? 1.5 : sz == "M" ? 4 : sz == "L" ? 8 : 0 }
+    function days(sz) { return sz == "S" ? 1 : sz == "M" ? 1.5 : sz == "L" ? 2.5 : 0 }
     function base(st) { sub(/:.*/, "", st); return st }
     function items(k) { return k (k == 1 ? " item" : " items") }
     function flush() {
