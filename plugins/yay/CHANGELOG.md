@@ -2,7 +2,8 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.23.1)
+## 0.23.1 (2026-11-29)
+- Released without a test run (the kit code is unchanged since the last green full run on 2026-11-28).
 - **`/yay:plan` drops `--edition`, and `/yay:brainstorm` can continue an existing brainstorm.** Comes with the plugin update.
   - `--edition` never reached the plan file: a new plan's `editions:` always listed every configured edition, and it still does. Edit that line by hand when a plan touches fewer.
   - `/yay:brainstorm` already offered to continue a brainstorm on the same topic but also said not to edit an older one. It now writes either a new `BS-<n>` or the one it continues, and nothing else.
