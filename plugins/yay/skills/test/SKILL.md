@@ -37,22 +37,18 @@ Tests at the cheapest layer that proves each risk, tagged with the artifact they
    - **`B-<n>`:** read Root cause and Regression test proposal. Test at the layer where the root cause lives (`reference/testing.md`, "Bugs").
      - If the cause is markup, JS rendering or a click path that only a browser shows, hand over to `/yay:e2e B-<n>`.
    - **A unit or a behaviour:** read the code, its callers and its `git log`. List 2–4 cases (input → expected), each backed by the code, a docblock or history. A limit (a cap, a minimum, a threshold) gets three cases: one below it, one exactly at it, and one just above it (for a 200 cap: 199, 200, 201). A case far past the limit doesn't stand in for the one just above it.
-   - For each risk, pick the layer by the ladder (or `--layer`). When a risk is browser-only, it goes to `/yay:e2e`, not here.
+   - For each risk, pick the layer by the ladder (or `--layer`).
    - **Existing coverage first:** `yayh test list`, `yayh test list <ID>`, and the **Coverage** table in `docs/knowledge/testing.md`. Extend the existing test class for that unit instead of adding a near-copy.
-3. **Write.** Read `TestCase.php` (unit), one existing test from the same layer, and the bootstrap, then write in their style, following `reference/testing.md`:
-   - tag every test with its ID
-   - one class per unit, mirroring the source path
-   - stub only the WordPress calls around the logic
-   - assert the outcome the risk names
+3. **Write.** Read `TestCase.php` (unit), one existing test from the same layer, and the bootstrap, then write in their style, following `reference/testing.md` (Writing tests).
 4. **Run.** `yayh test run <layer> --id=<ID>`. Then:
-   - **Regression:** stash the fix (`git stash push -- <fix files>`) and run the test: it must fail. Pop the stash, and it must pass.
-   - **New feature test:** it must be able to fail. Run it before the code exists, or break the code with one small change and undo it with `git checkout -- <file>`.
-   - **Baseline on existing code:** break the code once, as above. It must fail, and then pass again once the code is restored.
+   - **Regression:** with the fix stashed it must fail; with the fix back it must pass.
+   - **New feature test:** it must be able to fail. Run it before the code exists, or break the code once and restore it.
+   - **Baseline on existing code:** break the code once: it must fail, then pass again once restored.
    - Two passing runs in a row is the bar.
 5. **Triage** each failure (`--triage`, or any failure in step 4):
-   - **Product bug:** the code is wrong, and the evidence says what's right. Report it with the failing assertion and suggest `/yay:debug`. Don't change product code here, and don't weaken the assertion.
-   - **Test bug:** a wrong stub, a missing fixture, or state leaking between tests. Fix the test.
-   - **Environment:** for example vendor packages missing, the tests site down, or a PHP version mismatch. Fix the environment (`yayh run install`, `yayh e2e env reset`) and re-run once. A pass on the re-run without a change means the test is **flaky**: report it, don't call it green.
+   - **Product bug:** the code is wrong, and the evidence says what's right. Report it with the failing assertion and suggest `/yay:debug`.
+   - **Test bug:** fix the test.
+   - **Environment:** fix it (`yayh run install`, `yayh e2e env reset`) and re-run once. A pass on the re-run without a change means the test is **flaky**: report it, don't call it green.
 6. **Coverage map:** update the unit's row in `docs/knowledge/testing.md`'s **Coverage** table (`tests` = the file and tag), or add a row for a new unit.
 7. **Commit** (only with `--commit`): stage the test files, any `TestCase` or bootstrap change, and `docs/knowledge/testing.md`, by path. Commit them as `test: <unit or behaviour>`, with the `Plan: P-<n>` or `Refs: B-<n>` trailer.
 8. **Report:**

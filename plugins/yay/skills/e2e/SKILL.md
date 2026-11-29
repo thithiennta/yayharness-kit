@@ -36,23 +36,17 @@ Specs that prove what only a browser can prove, tagged with the artifact they pr
    - **`B-<n>`:** read Repro and Root cause. One test that walks the repro and asserts the correct behaviour. If a unit test can cover it (the cause is pure PHP logic), say so and stop: that belongs to `/yay:fix`'s regression test.
    - **`"<flow>"`:** the outcome the user described, at one level of detail: one spec file, one to three tests.
    - Check existing coverage first: the **Flows** table in `docs/knowledge/e2e.md`, `yayh e2e specs` and `yayh e2e specs <ID>`. Extend the flow's existing file instead of adding a near-copy. For a `"<flow>"` that is a `candidate` row, use its slug, locators source and `needs`.
-3. **Write.** Read `fixtures/test.ts`, `bin/setup-env.sh` and one existing spec, then write in their style, following `reference/e2e.md`'s rules:
-   - tag every test with `{ tag: '@<ID>' }`
-   - arrange with `wp()`, act and assert in the browser, clean up what you changed
-   - use role, label and text locators, with no sleeps
-   - assert the outcome the criterion names
-
-   Read the plugin's templates and JS for the real labels, roles and `data-*` hooks. A spec written from guessed markup fails for the wrong reason.
+3. **Write.** Read `fixtures/test.ts`, `bin/setup-env.sh` and one existing spec, then write in their style, following `reference/e2e.md` (Writing specs). Read the plugin's templates and JS for the real labels, roles and `data-*` hooks. A spec written from guessed markup fails for the wrong reason.
 4. **Run** what you wrote or what `--run` named: `yayh e2e run --grep "@<ID>"` (add `--headed` if asked). Then:
    - **New feature spec:** it must be able to fail. If you're on a feature branch, reason about why it fails on the base, or run it there in a temporary detached worktree when that's cheap.
-   - **Regression spec:** run it with the fix stashed (`git stash push -- <fix files>`): it must fail. Then pop the stash and run again: it must pass.
+   - **Regression spec:** run it with the fix stashed: it must fail. Then pop the stash and run again: it must pass.
    - Re-run a passing new spec once more. Two greens in a row, with no retries used, is the bar.
 5. **Triage** each failure (`--triage`, or any failure in step 4). Read the error, the screenshot and trace in `<e2e.dir>/test-results/`, and `yayh e2e cli tail -n 100 wp-content/debug.log`. Then classify it:
-   - **Product bug:** report it with the evidence and suggest `/yay:debug`. Don't change product code here. Don't weaken the assertion.
+   - **Product bug:** report it with the evidence and suggest `/yay:debug`.
    - **Spec bug:** fix the spec and re-run.
    - **Environment:** `yayh e2e env reset` and re-run once. Passing on the re-run without a change means **flaky**. Report it with the trace; it isn't green.
 6. **Flow map:** update the flow's row in `docs/knowledge/e2e.md`'s **Flows** table (coverage `specs/<file>` with the tag), or add a row for a new flow, so `/yay:plan` sees it.
-7. **Commit** (only with `--commit`): stage the spec files, `docs/knowledge/e2e.md`, and any fixture or seed change by path. Commit them as `test(e2e): <flow>` with the `Plan: P-<n>` or `Refs: B-<n>` trailer. Never commit on the base branch.
+7. **Commit** (only with `--commit`): stage the spec files, `docs/knowledge/e2e.md`, and any fixture or seed change by path. Commit them as `test(e2e): <flow>` with the `Plan: P-<n>` or `Refs: B-<n>` trailer.
 8. **Report:**
    - the specs written: file, test titles and tags
    - each run with its result: passed twice, failed and classified, or not run (no Docker)
