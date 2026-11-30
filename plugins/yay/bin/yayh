@@ -32,6 +32,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/lessons.sh"
 . "$YAY_LIB_DIR/report.sh"
 . "$YAY_LIB_DIR/brief.sh"
+. "$YAY_LIB_DIR/links.sh"
 
 usage() {
   cat <<'EOF'
@@ -143,6 +144,12 @@ Item briefs (/yay:roadmap --brief: what one roadmap item is, docs/briefs/R-<n>-<
   brief checks <R-n|path>          how many Done when checks it has
   brief render <R-n|path> [--text] check, then the plain page in .yay/briefs/ (prints the path), or text
   brief list                       item, status, title, path (TSV)
+
+Links (a generated block under an artifact's title: PR, branch, roadmap item, brief, from, design)
+  links <file|ID>                  rewrite the block from the front-matter: updated|unchanged, path
+                                   (fm set of pr/branch/from/roadmap/design/item/affects, artifact new
+                                   and brief new already do it)
+  links --all [--check]            every artifact and brief; --check changes nothing, exit 1 when stale
 
 Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
   roadmap layout                   split | single | none
@@ -325,7 +332,7 @@ case "$cmd" in
     sub="${1:-}"; shift || true
     case "$sub" in
       get) [ $# -eq 2 ] || yay_die "usage: yayh fm get <file> <key>"; yay_fm_get "$1" "$2" || exit 3 ;;
-      set) [ $# -eq 3 ] || yay_die "usage: yayh fm set <file> <key> <value>"; yay_fm_set "$1" "$2" "$3" ;;
+      set) [ $# -eq 3 ] || yay_die "usage: yayh fm set <file> <key> <value>"; yay_fm_set "$1" "$2" "$3"; yay_links_auto "$1" "$2" ;;
       *) yay_die "usage: yayh fm get|set" ;;
     esac ;;
   manifest)
@@ -401,6 +408,13 @@ case "$cmd" in
       open) yay_backlog_open "$@" ;;
       settle) [ $# -ge 2 ] || yay_die "usage: yayh backlog settle <BL-n> decided \"<answer>\" | planned <P-n> | done \"<commit or PR>\" | dropped \"<why>\""; yay_backlog_settle "$@" ;;
       *) yay_die "usage: yayh backlog open|settle" ;;
+    esac ;;
+  links)
+    case "${1:-}" in
+      --all) shift; yay_links_all "$@" ;;
+      ''|-*) yay_die "usage: yayh links <file|ID> | --all [--check]" ;;
+      *) [ $# -eq 1 ] || yay_die "usage: yayh links <file|ID>"
+         if [ -f "$1" ]; then yay_links_refresh "$1"; else yay_links_refresh "$(yay_artifact_resolve "$1" || yay_brief_path "$1")"; fi ;;
     esac ;;
   brief)
     sub="${1:-}"; shift || true

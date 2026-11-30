@@ -38,13 +38,14 @@ Bring this repo's **kit-owned** files in line with the installed yay plugin and 
 
    With `--check`, stop here and report. Otherwise, if there are `skipped-modified` or `conflict` lines (and no `--force`), or a config fix from step 1 isn't obvious, ask **one** AskUserQuestion with at most 3 questions: overwrite the hand-edited files (one question for all of them; "Keep them" first), and the config fix. Nothing to ask means no question.
 4. **Apply.** Run `yayh harness sync <--only>`, adding `--force` only if the user approved overwriting. Run `yayh harness sync --check` again to confirm it's clean.
-5. **Commit.** Unless `--no-commit` was passed, and only if kit files changed:
+   - **Generated links.** Unless `--check`: `yayh links --all` (the links block under each artifact's and brief's title), and `yayh roadmap render` when `yayh roadmap layout` says `split` (the version lists). Both rewrite only generated parts; note the files they report `updated`.
+5. **Commit.** Unless `--no-commit` was passed, and only if kit files or generated links changed:
    - Branch: if you're on the base branch, `git switch -c "$(yayh git branch-name chore "yay harness $(yayh version)")"`. Otherwise stay where you are.
-   - Stage precisely: `git add -- $(yayh harness files)`, never `git add -A`.
+   - Stage precisely: `git add -- $(yayh harness files)` plus the files step 4 reported `updated` (and `docs/roadmap` after a render), never `git add -A`.
    - Commit: `chore(harness): update yay harness to v<version>`. The `harness` scope is always allowed.
    - Mention the PR it needs.
 6. **Report.** Give the version change (`<old> -> <new>`), what changed, and what was skipped and why. The repo counts as current only when `yayh harness status` says `current`. That happens once nothing was skipped. Read `${CLAUDE_PLUGIN_ROOT}/CHANGELOG.md` for the versions between old and new, and name any new skills, config keys or behavior changes in one line each.
 
 ## Don'ts
 - Never edit kit files by hand to "fix" a diff. Change `.yay/config.json` or `.yay/settings.extra.json`, then sync.
-- Never touch the `yay:project` block of `CLAUDE.md`, `docs/knowledge/`, or workflow docs (roadmap, plans, bugs…).
+- Never touch the `yay:project` block of `CLAUDE.md`, `docs/knowledge/`, or workflow docs (roadmap, plans, bugs…), except their generated parts in step 4.

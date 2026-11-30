@@ -181,6 +181,8 @@ _plain_check() {
     NR == FNR { need[$0] = 1; needs[++nneed] = $0; if (nneed == 1) leadh = $0; next }
     FNR == 1 && $0 == "---" { infm = 1; next }
     infm { if ($0 == "---") infm = 0; next }
+    $0 == "<!-- yay:links -->" { inlinks = 1; next }
+    inlinks { if ($0 == "<!-- /yay:links -->") inlinks = 0; next }
     /<!--/ { err("template hint left on line " FNR ": write the section and delete the hint") ; next }
     /^[ \t]*```/ {
       if (!dev && !fence && !(devs && sec != "" && sec != leadh)) err("code block in " where() ": " (devs ? "code goes in the steps, not the summary" : "move it to ## " devh))
@@ -267,6 +269,8 @@ _report_md2html() {
     function close_sec() { close_block(); if (lead) { print "</div>"; lead = 0 } }
     FNR == 1 && $0 == "---" { infm = 1; next }
     infm { if ($0 == "---") infm = 0; next }
+    $0 == "<!-- yay:links -->" { inlinks = 1; next }
+    inlinks { if ($0 == "<!-- /yay:links -->") inlinks = 0; next }
     /<!--/ { next }
     /^[ \t]*```/ { if (!fence && (list == "" || $0 !~ /^[ \t]/)) close_block(); if (fence) print (fstart ? "<pre><code>" : "") "</code></pre>"; else fi = match($0, /[^ \t]/) - 1
       fence = !fence; fstart = 1; next }
@@ -310,6 +314,8 @@ _report_md2text() {
     infm { if ($0 == "---") infm = 0; next }
     /^[ \t]*```/ { print; fence = !fence; next }
     fence { print; next }
+    $0 == "<!-- yay:links -->" { inlinks = 1; next }
+    inlinks { if ($0 == "<!-- /yay:links -->") inlinks = 0; next }
     /<!--/ || /^# / { next }
     /^## / { h = substr($0, 4); sub(/[ \t]+$/, "", h); print ""; if (h != leadh) print (h == devh ? "---\n" devh : h); next }
     /^[ \t]*$/ { next }

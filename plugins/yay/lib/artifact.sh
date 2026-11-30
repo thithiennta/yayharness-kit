@@ -76,6 +76,7 @@ yay_artifact_new() {
     "severity=$severity" "artifact_editions=$editions" "bl_kind=$bl_kind" \
     "bl_status=$([ "$bl_kind" = idea ] && echo idea || echo open)" "affects=$affects" "default=$default" > "$root/$rel"
   yay_id_unlock; trap - EXIT
+  yay_links_refresh "$root/$rel" >/dev/null 2>&1 || true
   printf '%s\n' "$rel"
 }
 
@@ -253,6 +254,7 @@ EOF
   if ! awk '/^## Verify/{on=1; next} /^## /{on=0} on && /[^[:space:]]/ && !/^<!--/ && !/^[[:space:]]*([-*]|[0-9]+\.)[[:space:]]*$/{found=1} END{exit !found}' "$f"; then
     _pe "'## Verify' is missing or empty: write exact manual checks"
   fi
+  yay_links_path_warns "$f"
   [ "$errs" -eq 0 ]
 }
 
@@ -309,6 +311,7 @@ yay_design_check() {
   awk '/^## States/{on=1; next} /^## /{on=0} on && !/^<!--/' "$f" | grep -iE 'error|fail' >/dev/null \
     || echo "warn: '## States' says nothing about errors"
   grep -qx "## Statechart" "$f" && _ux_filled Statechart && _yay_statechart_check "$f"
+  yay_links_path_warns "$f"
   [ "$errs" -eq 0 ]
 }
 

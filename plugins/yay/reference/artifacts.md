@@ -10,6 +10,18 @@ Every step of the workflow leaves a markdown file in the repo. Its front-matter 
 - No multi-line values. Prose goes in the body.
 - Dates are `YYYY-MM-DD`. Refs are full or short git SHAs or tags.
 
+## Links (generated)
+
+GitHub shows front-matter as plain text, so `pr: 136` or `from: BS-3` can't be clicked. Under the `# <id> <title>` line of every brainstorm, plan, bug, backlog note, design and brief, `yayh` keeps a block it writes from the front-matter (`pr`, `branch` until there's a PR, `from`, `roadmap` and its brief, `design`, `item`, `affects`; ids that resolve, and `#<n>` issues):
+```
+<!-- yay:links -->
+[PR #136](https://github.com/<owner>/<repo>/pull/136) · [R-12](../roadmap/sprint-2.md#r-12-express-checkout) · [R-12 brief](../briefs/R-12-express-checkout.md) · [BS-3](../brainstorms/2026-11-20-express-checkout.md)
+<!-- /yay:links -->
+```
+- Never edit it: `yayh artifact new`, `yayh brief new` and `yayh fm set` of one of those keys rewrite it; `yayh links <file|ID>` or `yayh links --all` refreshes by hand (`--all --check` exits 1 when one is stale). Brief and report checks and renders skip it.
+- In the body, name another artifact with a relative link, `[P-4](../plans/express-checkout.md)`, not a path in backticks. `yayh plan check`, `design check` and `brief check` warn about a backticked `docs/<artifact folder>/….md` path outside `## Tasks` (where paths are files to edit).
+- The generated version lists (`docs/roadmap/v<x.y.z>.md`) link each item to its heading in the sprint file, and to its brief.
+
 ## IDs
 
 | Prefix | Artifact | Where |
