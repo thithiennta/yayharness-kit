@@ -224,6 +224,7 @@ s=s.replace("status: draft","status: draft\nlane: small",1)
 s=s.replace("## Tasks","## Findings\nnone\n\n## Tasks",1)
 s=re.sub(r"- \[ \] T1 .*", "- [ ] T1 Store the label — `includes/Admin.php` [risk: 3]\n  - Reuse: n/a", s)
 s=re.sub(r"## Verify\n<!--.*?-->\n-\n", "**Tests:** [unit] test_label (tests/AdminTest.php) — label lost\n\n**E2E:** none\n\n## Verify\n- Settings shows \"Gift note\"\n", s, flags=re.S)
+s=s.rstrip("\n")+"\nThe old label is lost; roll back by reverting the commit.\n"
 open(p,"w").write(s)
 X
   out="$("$YAYH" plan check "$q")"; assert_eq 0 $?
@@ -308,4 +309,96 @@ test_strictness_value_is_validated() {
   export YAY_REPO; YAY_REPO="$(_arepo)"
   python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["workflow"]={"strictness":"loose"}; json.dump(d,open(p,"w"))' "$YAY_REPO/.yay/config.json"
   assert_fails "$YAYH" config validate
+}
+
+test_context_gathers_source_brief_related_and_notes() {
+  export YAY_REPO; YAY_REPO="$(_arepo)"
+  local r b out
+  r="$("$YAYH" roadmap add "Delivery date" acceptance="a shopper picks a date" | grep -Eo 'R-[0-9]+' | head -1)"
+  b="$("$YAYH" brief new "$r")"
+  "$YAYH" artifact new brainstorm "Delivery date" from="$r" >/dev/null
+  "$YAYH" artifact new backlog "Which calendar?" kind=decision affects="$r" default="native input" >/dev/null
+  out="$("$YAYH" artifact context "$r")"
+  assert_contains "$out" "== $r (roadmap item)"
+  assert_contains "$out" "acceptance: a shopper picks a date"
+  assert_contains "$out" "== brief $b"
+  assert_contains "$out" "## Out of scope"
+  assert_not_contains "$out" "## Problem"            # only the parts that bind
+  assert_not_contains "$out" "<!--"
+  assert_contains "$out" "BS-1	open	Delivery date"
+  assert_contains "$out" "Which calendar?"
+  assert_contains "$out" "== editions: free"
+  out="$("$YAYH" artifact context BS-1)"
+  assert_contains "$out" "from: $r"
+  assert_contains "$out" "== brief $b"                # through the brainstorm's from
+  assert_fails "$YAYH" artifact context R-99
+}
+
+test_decide_records_the_pick_and_brainstorm_check() {
+  export YAY_REPO; YAY_REPO="$(_arepo)"
+  local b out; b="$("$YAYH" artifact new brainstorm "Gift wrap")"
+  out="$("$YAYH" brainstorm check BS-1 2>&1)"; assert_exit 1 "$YAYH" brainstorm check BS-1
+  assert_contains "$out" "error: '## Direction' is empty"
+  assert_contains "$out" "warn: nothing under '## Discarded'"
+  python3 - "$YAY_REPO/$b" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read()
+s = s.replace("## Direction\n", "## Direction\nA checkbox in the cart. Size S.\n", 1)
+s = s.replace("## Discarded\n", "## Discarded\n- A product add-on: heavier.\n", 1)
+s = s.replace("## Risks and edge cases\n", "## Risks and edge cases\n- Block checkout.\n", 1)
+open(p, "w").write(s)
+PY
+  assert_eq "" "$("$YAYH" brainstorm check BS-1 2>&1)"
+  printf -- '- [ ] T1 build it\n' >> "$YAY_REPO/$b"
+  assert_contains "$("$YAYH" brainstorm check BS-1 2>&1)" "it has a task list"
+  "$YAYH" fm set "$YAY_REPO/$b" status decided
+  assert_contains "$("$YAYH" brainstorm check BS-1 2>&1)" "'decision' is empty"
+  assert_contains "$("$YAYH" artifact decide BS-1 "Cart checkbox")" "decided	$b	Cart checkbox"
+  assert_eq "decided" "$("$YAYH" fm get "$YAY_REPO/$b" status)"
+  assert_eq "Cart checkbox" "$("$YAYH" fm get "$YAY_REPO/$b" decision)"
+  "$YAYH" artifact new plan "Other" >/dev/null
+  assert_fails "$YAYH" artifact decide P-1 "x"
+  assert_fails "$YAYH" artifact decide BS-1
+}
+
+test_plan_ready_layer_and_rollback_rules() {
+  export YAY_REPO; YAY_REPO="$(_arepo)"
+  local p out; p="$("$YAYH" artifact new plan "Gift wrap")"
+  python3 - "$YAY_REPO/$p" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read()
+s = s[:s.index("## Goal")] + """## Goal
+A gift wrap checkbox.
+
+## Tasks
+- [ ] T1 Add the checkbox - `includes/Wrap.php` (new) [size: S]
+
+## Verify
+- `wp option get giftly_wrap` → exit 0 (unit)
+
+## Risks
+Old orders have no flag.
+"""
+open(p, "w").write(s)
+PY
+  out="$("$YAYH" plan ready P-1)"; assert_eq 0 "$?"           # warnings don't block
+  assert_contains "$out" "warn: a command check ends in a test layer"
+  assert_contains "$out" "doesn't say how to roll back"
+  assert_contains "$out" "ready	$p"
+  sed -i.bak -e 's/ → exit 0 (unit)/ → exit 0/' -e 's/no flag\./no flag. Roll back: deactivate./' "$YAY_REPO/$p"
+  assert_eq "ready	$p" "$("$YAYH" plan ready P-1)"
+  sed -i.bak -e '/^## Verify/,/^## Risks/{/^- /d;}' "$YAY_REPO/$p"; "$YAYH" fm set "$YAY_REPO/$p" status draft
+  assert_exit 1 "$YAYH" plan ready P-1                       # an error blocks
+  assert_eq "draft" "$("$YAYH" fm get "$YAY_REPO/$p" status)"
+  "$YAYH" fm set "$YAY_REPO/$p" status ready
+  assert_eq "ready" "$("$YAYH" fm get "$YAY_REPO/$p" status)"
+  "$YAYH" fm set "$YAY_REPO/$p" status in-progress
+  assert_fails "$YAYH" plan ready P-1
+}
+
+test_plan_check_open_note_parked_on_purpose() {
+  export YAY_REPO; YAY_REPO="$(_arepo)"
+  local p; p="$("$YAYH" artifact new plan "Gift wrap")"
+  "$YAYH" artifact new backlog "Which price?" kind=decision from=P-1 default="free" >/dev/null
+  assert_contains "$("$YAYH" plan check P-1 2>&1)" "open decision BL-1"
+  printf '\nOpen: BL-1 price stays free for now\n' >> "$YAY_REPO/$p"
+  assert_not_contains "$("$YAYH" plan check P-1 2>&1)" "open decision BL-1"
 }

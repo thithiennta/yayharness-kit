@@ -21,7 +21,7 @@ Skip this when the argument is a plan: a `P-<n>`, or text that `yayh artifact re
 ## Explore first (`--explore`, or an unclear approach)
 
 For the **plan** lane, when the source has no brainstorm and either `--explore` was given or there are two or more really different ways to build it (a different hook, storage or UI place, a different edition split), brainstorm before step 2:
-1. Follow `/yay:brainstorm` (`${CLAUDE_PLUGIN_ROOT}/skills/brainstorm/SKILL.md`) with `--quick --from=<the source>` (or the requirement as the topic): two options, grounded in the code, and a recommendation. Skip its questions (steps 3 and 7) and its report.
+1. Follow `/yay:brainstorm` (`${CLAUDE_PLUGIN_ROOT}/skills/brainstorm/SKILL.md`) with `--quick --from=<the source>` (or the requirement as the topic): two options, grounded in the code, and a recommendation. Skip its questions (steps 2 and 4) and its report.
 2. Carry "which option?" (recommended first) into the skill's step 1 round, with the plan's own hard questions. It's still one round at most. With nobody to ask, build the recommended option, set the brainstorm `decided`, and say so under **Decided**.
 3. Plan from it (`--from=BS-<n>`) in step 2 below. The brainstorm is carried into the branch with the plan.
 

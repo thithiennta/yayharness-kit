@@ -234,7 +234,7 @@ EOF
   case "$st" in draft|ready|in-progress)
     yay_backlog_open --for="$(yay_fm_get "$f" id 2>/dev/null || echo -)" 2>/dev/null | while IFS="$(printf '\t')" read -r k kind _ _ def ti _; do
       # already answered in the plan: /yay:implement settles it on the branch
-      grep -Eq "^[[:space:]]*([-*][[:space:]]*)?Settles:[[:space:]]*$k([^0-9]|\$)" "$f" && continue
+      grep -Eq "^[[:space:]]*([-*][[:space:]]*)?(Settles|Open):[[:space:]]*$k([^0-9]|\$)" "$f" && continue
       case "$kind" in
         decision) echo "warn: open decision $k ($ti) affects this plan; it follows the default \"$def\" until settled (yayh backlog settle $k decided …)" ;;
         deferred) echo "warn: deferred work $k ($ti) affects this plan: take it as a task (yayh backlog settle $k planned <P-n>) or leave it for later" ;;
@@ -254,6 +254,123 @@ EOF
   if ! awk '/^## Verify/{on=1; next} /^## /{on=0} on && /[^[:space:]]/ && !/^<!--/ && !/^[[:space:]]*([-*]|[0-9]+\.)[[:space:]]*$/{found=1} END{exit !found}' "$f"; then
     _pe "'## Verify' is missing or empty: write exact manual checks"
   fi
+  # A command check is run by yayh verify; a test layer at its end makes it look like a test item.
+  awk '/^## Verify/{on=1; next} /^## /{on=0} on && /`[^`]+`[[:space:]]*(→|->)/ && /\((unit|integration|js|e2e)\)[[:space:]]*$/{print}' "$f" \
+    | while IFS= read -r k; do echo "warn: a command check ends in a test layer; drop the layer, or write a test item instead: $k"; done
+  if ! grep -q '^## Risks' "$f"; then _pw "no '## Risks' section: what could break, for whom, and how to roll back"
+  elif ! awk '/^## Risks/{on=1; next} /^## /{on=0} on && !/^<!--/ && tolower($0) ~ /roll[ -]?back|revert|undo/{found=1} END{exit !found}' "$f"; then
+    _pw "'## Risks' doesn't say how to roll back"
+  fi
+  yay_links_path_warns "$f"
+  [ "$errs" -eq 0 ]
+}
+
+# yay_plan_ready <plan> -> plan check's lines, then status ready unless it found an error
+# (then exit 1, status unchanged). Warnings don't block: fix them, or keep one on purpose.
+yay_plan_ready() {
+  local rel root out
+  root="$(yay_repo_root)"
+  rel="$(yay_artifact_resolve "$1")" || yay_die "no plan '$1'"
+  case "$(yay_fm_get "$root/$rel" status 2>/dev/null)" in draft|ready) ;; *) yay_die "$rel is not draft or ready" ;; esac
+  if ! out="$(yay_plan_check "$rel" 2>&1)"; then printf '%s\n' "$out"; return 1; fi
+  [ -z "$out" ] || printf '%s\n' "$out"
+  yay_fm_set "$root/$rel" status ready >/dev/null
+  printf 'ready\t%s\n' "$rel"
+}
+
+# ---------- context, decide, brainstorm check ----------
+
+# _yay_md_sections <file> <heading>... -> those "## <heading>" sections, HTML comments dropped.
+_yay_md_sections() {
+  local f="$1"; shift
+  awk -v want="$(printf '%s|' "$@")" '
+    BEGIN { n = split(want, w, "|"); for (i = 1; i <= n; i++) if (w[i] != "") keep["## " w[i]] = 1 }
+    /^## / { on = ($0 in keep) }
+    !on { next }
+    /<!--/ && /-->/ { sub(/<!--.*-->/, ""); if ($0 ~ /^[[:space:]]*$/) next }
+    /<!--/ { com = 1; next }
+    com { if (/-->/) com = 0; next }
+    { print }' "$f"
+}
+
+# _yay_artifacts_from <ID> -> TSV (id status title path) of artifacts whose from or roadmap is ID.
+_yay_artifacts_from() {
+  local id="$1" root aid st ti p refs
+  root="$(yay_repo_root)"
+  yay_artifact_list | while IFS="$(printf '\t')" read -r aid st ti p; do
+    [ "$aid" = "$id" ] && continue
+    refs=" $(yay_fm_get "$root/$p" from 2>/dev/null || true) $(yay_fm_get "$root/$p" roadmap 2>/dev/null || true) "
+    case "$refs" in *" $id "*) printf '%s\t%s\t%s\t%s\n' "$aid" "$st" "$ti" "$p" ;; esac
+  done
+}
+
+# yay_artifact_context <ID> -> everything a skill reads before it starts on ID, in one go:
+# the source itself, the roadmap item's brief (the parts that bind), artifacts that come
+# from it, open notes for it, its screenshots and the editions.
+yay_artifact_context() {
+  local id="$1" root rel item f
+  root="$(yay_repo_root)"
+  case "$id" in
+    R-[0-9]*)
+      f="$(_yay_roadmap_need)"
+      local r; r="$(_yay_item_range "$f" "$id")"; [ -n "$r" ] || yay_die "no roadmap item $id"
+      printf '== %s (roadmap item)\n' "$id"
+      sed -n "${r% *},${r#* }p" "$f" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+      item="$id" ;;
+    *)
+      rel="$(yay_artifact_resolve "$id")" || yay_die "no artifact matches '$id'"
+      printf '== %s %s\n' "$id" "$rel"
+      awk 'NR == 1 && /^---$/ { fm = 1 } { print } fm && NR > 1 && /^---$/ { fm = 0 }' "$root/$rel" | sed '/^<!--.*-->$/d'
+      item="$(yay_fm_get "$root/$rel" roadmap 2>/dev/null || true)"
+      case "$item" in R-[0-9]*) ;; *) item="$(yay_fm_get "$root/$rel" from 2>/dev/null || true)" ;; esac
+      case "$item" in R-[0-9]*) ;; *) item="" ;; esac ;;
+  esac
+  if [ -n "$item" ] && f="$(yay_brief_path "$item" 2>/dev/null)"; then
+    printf '\n== brief %s (binds: rules, out of scope, done when)\n' "$f"
+    _yay_md_sections "$root/$f" "In one line" "Rules and edge cases" "Out of scope" "Done when" "Open questions"
+  fi
+  local rows; rows="$(_yay_artifacts_from "$id")"
+  [ -z "$rows" ] || printf '\n== from %s (id, status, title, path)\n%s\n' "$id" "$rows"
+  rows="$(yay_backlog_open --for="$id" 2>/dev/null || true)"
+  [ -z "$rows" ] || printf '\n== open notes (id, kind, from, affects, default, title, path)\n%s\n' "$rows"
+  rows="$(yay_asset_list "$id" 2>/dev/null || true)"
+  [ -z "$rows" ] || printf '\n== screenshots\n%s\n' "$rows"
+  printf '\n== editions: %s\n' "$(yay_config_get editions 2>/dev/null | paste -sd, - | sed 's/,/, /g')"
+}
+
+# yay_artifact_decide <BS-n> "<direction>" -> records the pick: decision + status decided.
+yay_artifact_decide() {
+  local rel root
+  case "$1" in BS-[0-9]*|*brainstorms/*) ;; *) yay_die "decide takes a brainstorm (BS-<n>)" ;; esac
+  [ -n "${2:-}" ] || yay_die "usage: yayh artifact decide <BS-n> \"<direction>\""
+  root="$(yay_repo_root)"
+  rel="$(yay_artifact_resolve "$1")" || yay_die "no brainstorm '$1'"
+  yay_fm_set "$root/$rel" decision "$2" >/dev/null
+  yay_fm_set "$root/$rel" status decided >/dev/null
+  printf 'decided\t%s\t%s\n' "$rel" "$2"
+}
+
+# yay_brainstorm_check <BS> -> "error: …" / "warn: …" lines; exit 1 on any error.
+yay_brainstorm_check() {
+  local rel f root errs=0 st k
+  root="$(yay_repo_root)"
+  rel="$(yay_artifact_resolve "$1")" || yay_die "no brainstorm '$1'"
+  f="$root/$rel"
+  _be() { echo "error: $*"; errs=$((errs+1)); }
+  _bw() { echo "warn: $*"; }
+  for k in id title status created; do yay_fm_get "$f" "$k" >/dev/null 2>&1 || _be "front-matter is missing '$k'"; done
+  st="$(yay_fm_get "$f" status 2>/dev/null || true)"
+  case "$st" in open|decided|dropped) ;; *) _be "status '$st' is not open|decided|dropped" ;; esac
+  [ "$st" != decided ] || [ -n "$(yay_fm_get "$f" decision 2>/dev/null)" ] || _be "status is decided but 'decision' is empty (yayh artifact decide)"
+  # Older brainstorms (Constraints, Options, Recommendation) still read.
+  if ! grep -q '^## Direction' "$f" && grep -q '^## Recommendation' "$f"; then [ "$errs" -eq 0 ]; return; fi
+  for k in "Problem" "Direction" "Discarded" "Risks and edge cases" "Open questions"; do
+    grep -q "^## $k" "$f" || _be "no '## $k' section"
+  done
+  [ -n "$(_yay_md_sections "$f" Direction | grep -v '^## ' | grep '[^[:space:]-]')" ] || _be "'## Direction' is empty: the direction you'd build, its size and why"
+  [ -n "$(_yay_md_sections "$f" Discarded | grep -E '^[[:space:]]*[-*][[:space:]]+[^[:space:]]')" ] || _bw "nothing under '## Discarded': one line each for the directions you threw away, and why"
+  [ -n "$(_yay_md_sections "$f" "Risks and edge cases" | grep -v '^## ' | grep '[^[:space:]-]')" ] || _bw "'## Risks and edge cases' is empty"
+  grep -Eq '^[[:space:]]*[-*][[:space:]]+\[[ xX]\][[:space:]]+T[0-9]+' "$f" && _be "it has a task list (T1…): tasks belong in the plan (/yay:plan)"
   yay_links_path_warns "$f"
   [ "$errs" -eq 0 ]
 }
