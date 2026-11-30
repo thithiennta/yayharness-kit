@@ -1156,3 +1156,82 @@ yay_roadmap_render() {
   out="$(_yay_roadmap_save "$c" $check)" || { printf '%s\n' "$out"; return 1; }
   if [ -n "$out" ]; then printf '%s\n' "$out"; else printf 'unchanged\tdocs/roadmap/\n'; fi
 }
+
+# ---------- /yay:roadmap helpers: where to edit, which capacity, what evidence ----------
+
+# yay_roadmap_branch -> the branch and checkout to edit the roadmap in: this branch when
+# it isn't the base, else today's docs/roadmap-<date> worktree (created or reused). Splits
+# a single-file roadmap there first. TSV: branch, worktree, split.
+yay_roadmap_branch() {
+  local root base cur branch wt
+  root="$(yay_repo_root)"; base="$(yay_base_branch)"; cur="$(git -C "$root" branch --show-current)"
+  if [ -n "$cur" ] && [ "$cur" != "$base" ]; then
+    branch="$cur"; wt="$root"
+  else
+    branch="$(yay_branch_name docs "roadmap $(yay_today)")"
+    wt="$(yay_worktree_create "$branch" "$base")"
+  fi
+  wt="$(cd "$wt" && pwd -P)"
+  printf 'branch\t%s\nworktree\t%s\n' "$branch" "$wt"
+  if [ "$(YAY_REPO="$wt" yay_roadmap_layout)" = single ]; then
+    YAY_REPO="$wt" yay_roadmap_split >/dev/null && printf 'split\tdocs/roadmap.md -> docs/roadmap/\n'
+  fi
+}
+
+# yay_roadmap_capacity [--write] -> the capacity (dev-days per sprint) to plan with:
+#   capacity <value> <current|velocity|pace> <why>
+# Velocity (2+ closed sprints) wins over pace (2+ built items); either replaces the
+# current capacity only when it differs by 2 dev-days or more. --write stores a change.
+yay_roadmap_capacity() {
+  local f len days cur v="" p="" use src why
+  f="$(_yay_roadmap_need)"
+  len="$(yay_fm_get "$f" sprint_length 2>/dev/null || echo 2w)"; days="$( (_yay_length_days "$len") 2>/dev/null || echo 14)"
+  cur="$(yay_fm_get "$f" capacity 2>/dev/null || true)"
+  [ -n "$cur" ] || cur="$(awk -v d="$days" 'BEGIN { printf "%g", 8 * d / 14 }')"
+  use="$cur"; src=current; why="front-matter capacity, or 8 per 2-week sprint"
+  v="$(yay_roadmap_velocity 2>/dev/null | awk -F '\t' '$1 == "velocity" && $4 >= 2 { print $3 "\t" $4 }')"
+  if [ -n "$v" ]; then
+    if awk -v a="${v%%	*}" -v b="$cur" 'BEGIN { d = a - b; exit !(d >= 2 || d <= -2) }'; then
+      use="${v%%	*}"; src=velocity; why="average done over the last closed sprints (${v#*	} closed), current $cur"
+    else why="velocity ${v%%	*} is within 2 of the current $cur"; fi
+  else
+    p="$(yay_roadmap_pace 2>/dev/null | awk -F '\t' '$1 == "capacity" { print $3 }')"
+    if [ -n "$p" ]; then
+      if awk -v a="$p" -v b="$cur" 'BEGIN { d = a - b; exit !(d >= 2 || d <= -2) }'; then
+        use="$p"; src=pace; why="built items' pace (yayh roadmap pace), current $cur"
+      else why="pace suggests $p, within 2 of the current $cur"; fi
+    fi
+  fi
+  printf 'capacity\t%s\t%s\t%s\n' "$use" "$src" "$why"
+  if [ "${1:-}" = --write ] && [ "$src" != current ]; then
+    yay_fm_set "$(yay_repo_root)/$(yay_roadmap_source)" capacity "$use" >/dev/null
+  fi
+}
+
+# yay_roadmap_evidence -> what a roadmap plan reads, in one go: sections headed "== …".
+yay_roadmap_evidence() {
+  local root base out f
+  root="$(yay_repo_root)"; base="$(yay_base_branch)"
+  _ev() { [ -z "$2" ] || printf '\n== %s\n%s\n' "$1" "$2"; }
+  _ev "roadmap status" "$(yay_roadmap_status 2>/dev/null || true)"
+  _ev "roadmap check" "$(yay_roadmap_check 2>&1 || true)"
+  _ev "status drift (roadmap sync --dry-run)" "$(yay_roadmap_sync --dry-run 2>/dev/null || true)"
+  _ev "backlog ideas (id, status, title, path)" "$(yay_artifact_list backlog --status=idea 2>/dev/null || true)"
+  _ev "open notes (id, kind, from, affects, default, title, path)" "$(yay_backlog_open 2>/dev/null || true)"
+  out="$( { yay_artifact_list plan 2>/dev/null; yay_artifact_list brainstorm 2>/dev/null; } | awk -F '\t' '$2 ~ /^(ready|in-progress|draft|open|decided)$/' )"
+  _ev "plans and brainstorms in flight (id, status, title, path)" "$out"
+  _ev "open bugs (id, status, title, path)" "$(yay_artifact_list bug 2>/dev/null | awk -F '\t' '$2 ~ /^(open|root-caused)$/' || true)"
+  f="$root/readme.txt"
+  [ -f "$f" ] && _ev "readme.txt" "$(grep -iE '^(Requires at least|Tested up to|WC tested up to|WC requires at least|Stable tag):' "$f"; awk '/^== Changelog ==/{c=1; next} c && /^= /{n++} c && n<=1 && NF' "$f" | sed -n 1,12p)"
+  for f in docs/knowledge/known-issues.md docs/knowledge/decisions.md; do
+    [ -f "$root/$f" ] && _ev "$f (headings)" "$(grep -E '^#{2,3} ' "$root/$f" | sed -n 1,30p)"
+  done
+  _ev "git log, last 90 days" "$(git -C "$root" log --since=90.days --oneline 2>/dev/null | sed -n 1,40p)"
+  _ev "branches not merged into $base" "$(git -C "$root" branch --no-merged "$base" --format='%(refname:short)' 2>/dev/null | sed -n 1,30p)"
+  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 && git -C "$root" remote get-url origin >/dev/null 2>&1; then
+    _ev "GitHub open issues" "$(cd "$root" && gh issue list --state open --limit 100 2>/dev/null)"
+    _ev "GitHub open PRs" "$(cd "$root" && gh pr list --state open 2>/dev/null)"
+  else
+    printf '\n== GitHub\nskipped: no origin remote or gh not logged in\n'
+  fi
+}

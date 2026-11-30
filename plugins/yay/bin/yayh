@@ -163,6 +163,12 @@ Links (a generated block under an artifact's title: PR, branch, roadmap item, br
 
 Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
   roadmap layout                   split | single | none
+  roadmap branch                   where to edit: this branch, else today's docs/roadmap-<date> worktree
+                                   (splits a single-file roadmap there): branch, worktree, split (TSV)
+  roadmap capacity [--write]       dev-days per sprint to plan with: capacity, value, current|velocity|pace, why
+                                   (velocity wins over pace; either only when 2+ away; --write stores it)
+  roadmap evidence                 what a plan reads, one call: status, check, drift, backlog ideas, open notes,
+                                   plans/brainstorms/bugs in flight, readme versions, git log, branches, gh issues
   roadmap file                     the file with the front-matter (docs/roadmap/README.md or docs/roadmap.md)
   roadmap split                    convert docs/roadmap.md into docs/roadmap/ (one file per sprint) and remove it
   roadmap render [--check]         rewrite the generated README index and v<x.y.z>.md lists after hand
@@ -487,6 +493,9 @@ case "$cmd" in
   roadmap)
     sub="${1:-}"; shift || true
     case "$sub" in
+      branch) yay_roadmap_branch ;;
+      capacity) yay_roadmap_capacity "$@" ;;
+      evidence) yay_roadmap_evidence ;;
       list) yay_roadmap_list "$@" ;;
       get) [ $# -eq 2 ] || yay_die "usage: yayh roadmap get <R-n> <key>"; yay_roadmap_get "$1" "$2" ;;
       set) [ $# -eq 3 ] || yay_die "usage: yayh roadmap set <R-n> <key> <value>"; yay_roadmap_set "$1" "$2" "$3" ;;
