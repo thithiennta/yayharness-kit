@@ -8,6 +8,18 @@ YAY_KIT_ROOT="${YAY_KIT_ROOT:-$(cd "$YAY_LIB_DIR/.." && pwd)}"
 yay_die()  { printf 'yayh: %s\n' "$*" >&2; exit 1; }
 yay_warn() { printf 'yayh: %s\n' "$*" >&2; }
 
+# yay_mktemp [-d]: a temp file (or dir) under $TMPDIR. macOS mktemp ignores TMPDIR
+# without a template and writes to the per-user /var/folders dir, which a sandbox
+# (claude plugin eval, Claude Code's sandbox) blocks; it only allows $TMPDIR.
+yay_mktemp() { mktemp "$@" "${TMPDIR:-/tmp}/yay.XXXXXXXX"; }
+
+# Xcode's /usr/bin/git stub runs xcrun, which caches to the same /var/folders dir and
+# fails or hangs in a sandbox. Point its cache at TMPDIR too.
+if [ -n "${TMPDIR:-}" ] && [ -z "${xcrun_db:-}" ]; then export xcrun_db="${TMPDIR%/}/xcrun_db"; fi
+# In a sandbox the session-start hook sets YAY_GIT to Xcode's real git, which runs by
+# its full path when the /usr/bin/git stub can't.
+if [ -n "${YAY_GIT:-}" ]; then git() { "$YAY_GIT" "$@"; }; fi
+
 # Kit version from the plugin manifest.
 yay_kit_version() {
   sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \

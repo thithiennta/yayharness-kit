@@ -27,7 +27,7 @@ yay_fm_set() {
   local file="$1" key="$2" val="$3" tmp
   [ -f "$file" ] || yay_die "no such file: $file"
   case "$val" in *$'\n'*) yay_die "front-matter values must be one line ($key)";; esac
-  tmp="$(mktemp)"
+  tmp="$(yay_mktemp)"
   if [ "$(head -1 "$file")" != "---" ]; then
     { printf -- '---\n%s: %s\n---\n' "$key" "$val"; cat "$file"; } > "$tmp"
   else

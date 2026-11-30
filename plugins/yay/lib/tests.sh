@@ -216,7 +216,7 @@ EOF
   done
   [ -z "$tcfg" ] || snippet="$snippet${snippet:+,}\"tests\":{$tcfg}"
   if [ -n "$snippet" ]; then
-    tmp="$(mktemp)"; printf '{%s}\n' "$snippet" > "$tmp"
+    tmp="$(yay_mktemp)"; printf '{%s}\n' "$snippet" > "$tmp"
     yay_json_merge "$cfg" "$tmp" > "$tmp.out" && mv "$tmp.out" "$cfg"
     rm -f "$tmp"
   fi

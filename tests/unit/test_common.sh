@@ -34,3 +34,26 @@ test_no_early_exit_consumers_in_pipes() {
   hits="$(grep -nE '(^|[^|])\|[[:space:]]*grep[[:space:]]+-[a-zA-Z]*q' "$KIT"/lib/*.sh "$KIT"/hooks/*.sh "$KIT"/bin/yayh | grep -v "printf '%s'" | grep -v "printf ' %s" | grep -vE ':[0-9]+:[[:space:]]*#' || true)"
   assert_eq "" "$hits" "pipes into grep -q (single printf producers are safe)"
 }
+
+test_temp_files_stay_in_tmpdir() {
+  # A sandbox only allows $TMPDIR; macOS mktemp ignores it without a template.
+  local hits d f
+  hits="$(grep -nE '(^|[^_a-z])mktemp' "$KIT"/lib/*.sh "$KIT"/hooks/*.sh "$KIT"/bin/yayh | grep -v 'yay_mktemp' | grep -vE ':[0-9]+:[[:space:]]*#' || true)"
+  assert_eq "" "$hits" "bare mktemp: use yay_mktemp"
+  d="$(mktemp -d "${TMPDIR:-/tmp}/t.XXXXXX")"
+  f="$(TMPDIR="$d" bash -c ". '$KIT/lib/common.sh'; yay_mktemp")"
+  assert_contains "$f" "$d/yay."
+  assert_file "$f"
+  f="$(TMPDIR="$d" bash -c ". '$KIT/lib/common.sh'; yay_mktemp -d")"
+  assert_ok test -d "$f"
+  assert_eq "$d/xcrun_db" "$(TMPDIR="$d" bash -c "unset xcrun_db; . '$KIT/lib/common.sh'; printf %s \"\$xcrun_db\"")"
+  rm -rf "$d"
+}
+
+test_yay_git_routes_git_calls() {
+  local d; d="$(mktemp -d "${TMPDIR:-/tmp}/t.XXXXXX")"
+  printf '#!/bin/sh\necho fake-git "$@"\n' > "$d/g"; chmod +x "$d/g"
+  assert_eq "fake-git rev-parse" "$(YAY_GIT="$d/g" bash -c ". '$KIT/lib/common.sh'; git rev-parse")"
+  assert_eq "file" "$(env -u YAY_GIT bash -c ". '$KIT/lib/common.sh'; type -t git")"
+  rm -rf "$d"
+}

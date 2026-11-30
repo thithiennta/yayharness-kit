@@ -10,6 +10,7 @@
   - New `yayh brainstorm check <BS-n>`: the sections are there, a direction is written, Discarded has an entry, there's no task list, and a `decided` brainstorm names its decision.
   - `yayh plan check` also warns when a `` `command` → expected `` check ends in a test layer, and when `## Risks` doesn't say how to roll back. An open note listed as `Open: BL-<n>` in the plan no longer warns, since it was parked on purpose.
   - The plan template's Tasks comment now explains the tags (`[risk: 3]` and `[risk: 1]`, `[tier: …]`, `(new)`) that the skill used to spell out.
+- **`yayh` works inside a sandbox.** On macOS, `mktemp` ignores `TMPDIR` and writes to `/var/folders`, and Xcode's `/usr/bin/git` caches `xcrun` there too. A sandbox (Claude Code's, or `claude plugin eval`) blocks that folder, so `yayh artifact new`, `fm set` and other commands failed or hung, and skills fell back to writing files by hand. `yayh` now keeps its temp files and the `xcrun` cache in `$TMPDIR`. Git works there too: the sandbox blocks the `/usr/bin/git` stub but lets Xcode's real git run by its full path, so when git resolves to the stub, the session-start hook sets `YAY_GIT` to that binary and a `git` function for the session's commands, and `yayh` uses it. In the eval, a plan or brainstorm run now takes 80–115 s instead of 250–700 s and 10–17 turns instead of 12–30. Comes with the plugin update.
 
 ## 0.25.0 (2026-11-30)
 - Released without a test run (the kit code is unchanged since the last green full run on 2026-11-30).

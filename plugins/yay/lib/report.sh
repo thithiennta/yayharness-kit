@@ -350,7 +350,7 @@ _plain_render() {
   date="$(yay_fm_get "$f" date 2>/dev/null || yay_fm_get "$f" created 2>/dev/null || true)"
   by="$author${author:+${date:+ · }}$date"
   if [ -z "$html" ]; then _report_md2text "$f" "$title" "$by" "$leadh" "$devh"; return; fi
-  body="$(mktemp)"; mkdir -p "$(dirname "$html")"
+  body="$(yay_mktemp)"; mkdir -p "$(dirname "$html")"
   _report_md2html "$f" "$leadh" "$devh" > "$body"
   T="$title" BY="$by" L="$lang" awk -v body="$body" '
     function esc(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); gsub(/"/, "\\&quot;", s); return s }
