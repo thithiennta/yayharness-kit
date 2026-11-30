@@ -105,7 +105,7 @@ created: 2026-11-10
 ```
 Body: In one line, Problem, What the user sees (numbered), Rules and edge cases, Out of scope, Done when (3-7 `- [ ]` checks), Open questions, and an optional, last For developers (known constraints only). Vietnamese briefs use Tóm tắt, Vấn đề, Người dùng thấy gì, Quy tắc và trường hợp đặc biệt, Ngoài phạm vi, Xong khi, Câu hỏi mở, Dành cho lập trình viên.
 
-What one roadmap item **is**, written by the product manager (`/yay:roadmap --brief`, `reference/briefs.md`) in plain words; how it's built stays in the brainstorm, design and plan. `yayh brief new R-<n>` creates it and sets the item's `- brief:` bullet; the item keeps its one-line `acceptance` as the summary. `yayh brief check` validates it (the report checker: plain words, no code outside For developers, plus 3-7 Done when checks and a real Out of scope), `yayh brief path R-<n>` finds it, and `yayh brief render` shares it as a page (`.yay/briefs/`, gitignored). Skills that start from an item read its brief first, and every Done when check becomes a Verify check in the plan. `/yay:archive` removes it with its item. An item without a brief works as before. Not the release brief (`docs/roadmap/release-<v>.md`, one per version).
+What one roadmap item **is**, in plain words, for the developers. How to write one (`/yay:roadmap --brief`) and how skills use it: `reference/briefs.md`. `yayh brief new R-<n>` creates it and sets the item's `- brief:` bullet, `yayh brief check` validates it, `yayh brief path R-<n>` finds it, `yayh brief render` shares it as a page (`.yay/briefs/`, gitignored), and `/yay:archive` removes it with its item.
 
 ### Brainstorm: `docs/brainstorms/YYYY-MM-DD-<slug>.md`
 ```

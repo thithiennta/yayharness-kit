@@ -36,7 +36,7 @@ Always edit through `yayh roadmap` where a command exists (`add`, `set`, `move`)
 | `--retarget=R-<n>:<x.y.z\|none>` | Quick edit: move an item to another version, or clear its target. Repeatable. |
 | `--multi-agent` / `--plugins=a,b\|all` / `--rounds=1\|2` | Co-plan several plugins. See `reference/roadmap-extras.md`. |
 | `--publish` | Publish the roadmap as a private page. See `reference/roadmap-extras.md`. |
-| `--brief[=R-<n>] "<notes>"` | Write an **item brief**: what one item is (flow, rules, out of scope, done when), for the developers, in `docs/briefs/`. No id: add the item first. See `${CLAUDE_PLUGIN_ROOT}/reference/briefs.md`. Briefs are also offered after every plan, version plan and `--add` (same file, **Offer after planning**). |
+| `--brief[=R-<n>] "<notes>"` | Write an **item brief** (`docs/briefs/`): what one item is, for the developers. No id: add the item first. See `${CLAUDE_PLUGIN_ROOT}/reference/briefs.md`. |
 | `--dry-run` | Show the proposed roadmap and change nothing. |
 | `--no-pr`, `--draft` | As in `/yay:implement`: the PR is opened by default; `--no-pr` finishes locally and prints the commands; draft PR. |
 

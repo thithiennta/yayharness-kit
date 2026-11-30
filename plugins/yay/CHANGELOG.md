@@ -2,6 +2,9 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.24.1)
+- **Item brief guidance is written once.** The brief template's section comments are now the one place that says what each section holds (they gain the 40-word one-liner limit, the label example, "a guest", and "Leaning: …"). `reference/briefs.md` drops the repeated section, asking and commit text, the `reference/artifacts.md` Item brief paragraph points to it, and `/yay:roadmap`'s `--brief` row is shorter. What briefs contain and how they're checked is unchanged. Comes with the plugin update; existing briefs need nothing.
+
 ## 0.24.0 (2026-11-30)
 - Released without a test run (the kit code is unchanged since the last green full run on 2026-11-29).
 - **Roadmap sizes now match AI-assisted work: S = 1 dev-day, M = 1.5, L = 2.5** (were 1.5, 4 and 8). Each is the build time measured across 46 built items in 11 Yay repos (median S 0.5–1, M 1, L 2 working days, about 3× faster than the old sizes), plus half a day for review, QA and release. Capacity stays 8 dev-days per 2-week sprint, so a sprint now holds about three times as many items. Comes with the plugin update.
