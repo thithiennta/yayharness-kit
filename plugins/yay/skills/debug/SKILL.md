@@ -9,64 +9,24 @@ allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 
 Arguments: `$ARGUMENTS`
 
-Find **why**, with evidence, and write it down. This skill doesn't fix product code. `/yay:fix` does that from the report. The report format is in `${CLAUDE_PLUGIN_ROOT}/reference/artifacts.md` (Bug report).
-
-## Options
+Find **why**, with evidence, and write it down; never fix product code (`/yay:fix` does, from the report). Report format: `${CLAUDE_PLUGIN_ROOT}/reference/artifacts.md` (Bug report).
 
 | Option | Effect |
 |---|---|
-| `<input>` | A symptom in words, pasted ticket text, a log file path, or `B-<n>` to continue an existing report. |
-| `--area=<path>` | Limit the search to this subtree. |
-| `--since=<ref\|version>` | It worked at this ref or tag. Diff and log from there first. |
-| `--bisect=<good-ref>` | Run `git bisect` between `<good-ref>` and HEAD. This needs a scriptable check (step 5). |
-| `--logs` | Read the site's logs first: `debug.log` (`yayh config get site.debugLog`), WooCommerce logs (`<wpPath>/wp-content/uploads/wc-logs/`), and the PHP error log. |
-| `--repro` | Try to reproduce on the local site with WP-CLI (`wp --path="$(yayh config get site.wpPath)"`), reading only, unless the user approves a write. |
-| `--agents=N` | Maximum parallel hypothesis checkers (default 3). |
-| `--severity=<s>` | Set the severity, instead of inferring it. |
-| `--quick` | No agents and no repro. Read code, history and logs, then write the report with honest confidence. |
-| `--report-only` | No instrumentation and nothing run against the site. Read-only investigation. |
+| `<input>` | A symptom, pasted ticket text, a log path, or `B-<n>` to continue a report. |
+| `--area=<path>` | Search only this subtree. |
+| `--since=<ref\|version>` | It worked there: diff and log from it first. |
+| `--bisect=<good-ref>` | `git bisect run` a check script between it and HEAD. |
+| `--logs` | Read `debug.log` (`yayh config get site.debugLog`), `<wpPath>/wp-content/uploads/wc-logs/` and the PHP error log first. |
+| `--repro` | Reproduce on the local site with read-only WP-CLI (`wp --path="$(yayh config get site.wpPath)"`); ask once before any write. |
+| `--agents=N` | Parallel hypothesis checkers (default 3). |
+| `--severity=<s>` | Set it instead of inferring it. |
+| `--quick` | No agents, no repro: code, history and logs, then the report with honest confidence. |
+| `--report-only` | No instrumentation, nothing run against the site. |
 
-## Steps
-
-### 1. Intake
-- For `B-<n>`, resolve it, read it, and continue from its current status.
-- Otherwise, before writing anything, pull the facts out of the input: the exact error text, where it shows (storefront, checkout, admin, email, REST), the edition and version, WP/WC/PHP versions, the theme, block vs classic checkout, HPOS, and other plugins involved. Ask with **one** AskUserQuestion only for what blocks the investigation and can't be found out.
-- `yayh artifact new bug "<short symptom>" severity=<s> editions="<e>"`. Fill in Symptoms and Environment now (a screenshot of the bug goes in Symptoms, kept as in `${CLAUDE_PLUGIN_ROOT}/reference/artifacts.md` (Screenshots)), and set `found_in` (`yayh fm set <file> found_in <version>`).
-
-### 2. Ground
-- Read the project block, `docs/knowledge/known-issues.md` (it may already be known), and the knowledge doc for the area.
-- History: `git log --oneline -20 -- <files>`, plus `--since` if given, and `git log -S'<symbol>'` for when a behavior appeared.
-
-### 3. Hypotheses
-Write 2–5 hypotheses, each specific and falsifiable.
-
-### 4. Check them in parallel (skip with `--quick`)
-Spawn one `yay:hypothesis-checker` agent per hypothesis, **in one message**, up to `--agents`, with the Agent tool's `model` and `effort` both set from `yayh model resolve hypothesis` (model routing: `${CLAUDE_PLUGIN_ROOT}/reference/models.md`). Each brief gets the hypothesis, the symptom and environment, the files to start from, and the read-only WP-CLI permission if `--repro`. Weigh the verdicts. Re-check any "supported" verdict yourself, against the cited lines, before relying on it.
-
-### 5. Confirm (as far as the options allow)
-- **Logs** (`--logs`): look for the matching lines and timestamps.
-- **Repro** (`--repro`): read state with WP-CLI (`wp option get`, `wp wc …`, `wp eval` for reads). For anything that writes (creating an order, changing a setting), ask first, as a single question. Otherwise describe the write as a repro step in the report.
-- **Instrumentation** (not with `--report-only`): you may add temporary logging to product code. Every added line must carry a `yay:debug` comment marker, for example `error_log( '…' ); // yay:debug`. Hooks block commits that contain markers.
-- **Bisect** (`--bisect`): `git bisect run` a check script between `<good>` and HEAD, record the first bad commit, and reset.
-
-### 6. Write the report
-Fill in every section:
-- **Repro steps**
-- **Root cause:** what happens, why, `file:line` evidence, the introducing commit or version if known, and **Confidence: high/medium/low** with the reason
-- **Fix options:** 1–3, smallest first, with the files and the edition impact. Mark the recommended one.
-- **Regression test proposal:** the layer where the root cause lives (`[unit]`, `[integration]`, `[js]` or `[e2e]`, by `${CLAUDE_PLUGIN_ROOT}/reference/testing.md`), the test name and file, and the risk it guards. Or "none", with the exact manual check that proves the fix.
-
-Set the status:
-- `root-caused` when confidence is high or medium
-- leave it `open` when low, and say what would settle it
-- `duplicate` or `wontfix` with the reason (link the duplicate)
-
-### 7. Wrap up
-- Run `yayh debug markers`. It must print nothing. `git diff --stat` must be empty: no product files changed.
-- If this is a trap others will hit, say so. `/yay:fix` or `/yay:knowledge-update` adds it to `known-issues.md` in the fix branch.
-- Report the bug ID, the one-paragraph root cause, the confidence, the recommended fix, and end with the **Next** line (`reference/asking.md`), usually `/yay:fix B-<n>` (or `--hotfix` when severity is critical or high and a release is affected).
-
-## Don'ts
-- Don't fix the bug here, not even a one-liner. The fix gets its own branch through `/yay:fix`.
-- Don't write a root cause without `file:line` evidence. "Probably" goes under Confidence, not in the cause.
-- Don't change site data without asking. Don't leave instrumentation behind.
+1. **Intake.** `B-<n>`: `yayh artifact context B-<n>` and continue from its status. Otherwise pull the facts out of the input first: the exact error, where it shows (storefront, checkout, admin, email, REST), edition and version, WP/WC/PHP, theme, block vs classic checkout, HPOS, other plugins. One AskUserQuestion only for what blocks the investigation and can't be found out. Then `yayh artifact new bug "<short symptom>" severity=<s> editions="<e>" found_in=<version>` and fill in Symptoms and Environment (a screenshot goes in Symptoms, kept as `artifacts.md` (Screenshots) says).
+2. **Ground.** The project block, `docs/knowledge/known-issues.md` (it may be known) and the area's knowledge doc; `git log --oneline -20 -- <files>` (from `--since` if given) and `git log -S'<symbol>'`.
+3. **Hypotheses.** 2–5, each specific and falsifiable. Unless `--quick`, check them in parallel: one `yay:hypothesis-checker` per hypothesis in **one message**, up to `--agents`, model and effort from `yayh model resolve hypothesis`, each briefed with the hypothesis, symptom, environment, starting files, and read-only WP-CLI when `--repro`. Re-check any "supported" verdict yourself against its cited lines.
+4. **Confirm** as the options allow: matching log lines (`--logs`); WP-CLI reads, asking once before a write, else the write is a repro step (`--repro`); temporary logging in product code, every line marked `// yay:debug` (not with `--report-only`; hooks block commits with markers); `git bisect run`, record the first bad commit, reset (`--bisect`).
+5. **Write the report.** Repro steps. **Root cause:** what happens, why, `file:line` evidence, the introducing commit or version if known, and **Confidence: high/medium/low** with the reason ("probably" belongs here, not in the cause). **Fix options:** 1–3, smallest first, files and edition impact, the recommended one marked. **Regression test proposal:** the layer where the root cause lives (`[unit]`, `[integration]`, `[js]` or `[e2e]`, `${CLAUDE_PLUGIN_ROOT}/reference/testing.md`), the test name and file, the risk it guards; or "none" with the exact manual check. Status: `root-caused` (high or medium), `open` (low: say what would settle it), or `duplicate`/`wontfix` with the reason.
+6. **Wrap up.** Remove your instrumentation; `yayh debug clean` must pass (no markers, no product file changed). A trap others will hit: say so (`/yay:fix` or `/yay:knowledge-update` adds it to known-issues). Report the bug ID, the root cause in one paragraph, the confidence, the recommended fix, and the **Next** line (`reference/asking.md`), usually `/yay:fix B-<n>` (`--hotfix` when severity is critical or high and a release is affected).

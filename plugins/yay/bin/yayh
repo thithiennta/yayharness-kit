@@ -33,6 +33,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/report.sh"
 . "$YAY_LIB_DIR/brief.sh"
 . "$YAY_LIB_DIR/links.sh"
+. "$YAY_LIB_DIR/flow.sh"
 
 usage() {
   cat <<'EOF'
@@ -91,7 +92,7 @@ Harness
   harness render <template>        render one template with this repo's config
 
 Artifacts (brainstorms, plans, bugs, backlog)
-  artifact new <brainstorm|plan|bug|backlog|design> "<title>" [from=X] [roadmap=R-n] [type=feat] [severity=high] [editions="free, pro"]
+  artifact new <brainstorm|plan|bug|backlog|design> "<title>" [from=X] [roadmap=R-n] [type=feat] [severity=high] [editions="free, pro"] [found_in=x.y.z]
                                    [kind=idea|decision|deferred affects="P-5, R-12" default="<choice for now>"]  (backlog)
                                    create from the template with the next id; prints the path
   artifact resolve <ID|path|slug>  path of one artifact
@@ -118,6 +119,8 @@ Artifacts (brainstorms, plans, bugs, backlog)
   plan tick <plan> <T<n>> [--undo] tick a task's checkbox
   plan check <plan>                structure errors and warnings (exit 1 on errors)
   plan ready <plan>                plan check, then status ready unless it found an error (exit 1)
+  plan done <plan> [--no-commit]   status done, the roadmap item's built date when it's its last open plan,
+                                   commit "docs(plan): P-<n> complete"
   brainstorm check <BS-n>          sections, a direction, discarded ideas, no task list (exit 1 on errors)
   plan risk <plan> [T<n>]          each task's risk from its [risk: 1|2|3] tag (untagged: 2)
   verify <plan> [--run [--mark]]   the plan's Verify items: n, cmd|manual, command, expected (TSV);
@@ -224,10 +227,25 @@ Tests (PHP unit + integration, JS unit; which layer per task: reference/testing.
                                    one layer, or every configured one (integration skipped when its site is down)
   test list [ID]                   test files per layer with counts, or the tests tagged @group ID (PHP) / @ID (JS)
 
+Work on a branch (/yay:implement, /yay:fix)
+  start <P-n|B-n> [--hotfix[=<tag>]] [--base=<branch>] [--no-worktree] [--no-commit]
+                                   branch (+ worktree) named from the artifact, carry its untracked artifacts,
+                                   notes and screenshots in, set branch/status (and the item in-progress),
+                                   report id conflicts, commit "docs(plan): P-<n> start" for a plan.
+                                   TSV: branch, from, worktree, carried, set, conflict, commit
+  check [--base=<ref>] [--plan=P-n] [--quick]
+                                   lint, typecheck, build (each edition), tests (all layers), debug markers,
+                                   unused new symbols: name, passed|failed|skipped|warn, detail (failure log);
+                                   --quick: lint, typecheck, markers, unused. Exit 1 on a failure
+  pr open <P-n|B-n|-> --title="<title>" --body-file=<file> [--draft] [--base=<branch>]
+                                   push, open the PR assigned to you, record pr: on the artifact (committed and
+                                   pushed). No origin or gh: prints the commands (skipped, command lines)
+
 Commands and debugging
   run <name> [version=x] [edition=y]
                                    run commands.<name> from .yay/config.json in the repo root
   debug markers                    yay:debug instrumentation left in the tree (path:line:text)
+  debug clean                      no markers and no changed product file (only docs/): marker/changed lines, exit 1
 
 Versions, changelog, build
   version current                  version from the first versionFiles match
@@ -410,7 +428,8 @@ case "$cmd" in
       check) [ $# -eq 1 ] || yay_die "usage: yayh plan check <plan>"; yay_plan_check "$1" ;;
       risk) [ $# -ge 1 ] && [ $# -le 2 ] || yay_die "usage: yayh plan risk <plan> [T<n>]"; yay_plan_risk "$@" ;;
       ready) [ $# -eq 1 ] || yay_die "usage: yayh plan ready <plan>"; yay_plan_ready "$1" ;;
-      *) yay_die "usage: yayh plan tasks|tick|check|ready|risk" ;;
+      done) [ $# -ge 1 ] || yay_die "usage: yayh plan done <plan> [--no-commit]"; yay_plan_done "$@" ;;
+      *) yay_die "usage: yayh plan tasks|tick|check|ready|done|risk" ;;
     esac ;;
   brainstorm)
     sub="${1:-}"; shift || true
@@ -530,7 +549,11 @@ case "$cmd" in
     esac ;;
   run) [ $# -ge 1 ] || yay_die "usage: yayh run <command-name> [k=v...]"; yay_run "$@" ;;
   debug)
-    case "${1:-}" in markers) yay_debug_markers ;; *) yay_die "usage: yayh debug markers" ;; esac ;;
+    case "${1:-}" in markers) yay_debug_markers ;; clean) yay_debug_clean ;; *) yay_die "usage: yayh debug markers|clean" ;; esac ;;
+  start) yay_start "$@" ;;
+  check) yay_check "$@" ;;
+  pr)
+    case "${1:-}" in open) shift; yay_pr_open "$@" ;; *) yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>]" ;; esac ;;
   changelog)
     sub="${1:-}"; shift || true
     case "$sub" in

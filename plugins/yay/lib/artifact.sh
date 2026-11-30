@@ -39,7 +39,7 @@ yay_artifact_new() {
   case "$title" in -*) yay_die "title '$title' looks like an option; give the title first: yayh artifact new $type \"<title>\" [key=value...]";; esac
   case "$title" in *$'\n'*) yay_die "title must be one line";; esac
   local prefix id slug rel root from="" roadmap="" ptype="feat" severity="medium" editions kv
-  local bl_kind=idea affects="" default="" lane="" tpl
+  local bl_kind=idea affects="" default="" lane="" tpl found_in=""
   prefix="$(_art_prefix "$type")"
   editions="$(yay_config_get editions 2>/dev/null | paste -sd, - | sed 's/,/, /g')"
   for kv in "$@"; do
@@ -48,12 +48,14 @@ yay_artifact_new() {
       type=*) ptype="${kv#type=}" ;; severity=*) severity="${kv#severity=}" ;;
       editions=*) editions="${kv#editions=}" ;; lane=*) lane="${kv#lane=}" ;;
       kind=*) bl_kind="${kv#kind=}" ;; affects=*) affects="${kv#affects=}" ;; default=*) default="${kv#default=}" ;;
-      *) yay_die "unknown key '${kv%%=*}' (from, roadmap, type, lane, severity, editions, kind, affects, default)" ;;
+      found_in=*) found_in="${kv#found_in=}" ;;
+      *) yay_die "unknown key '${kv%%=*}' (from, roadmap, type, lane, severity, editions, kind, affects, default, found_in)" ;;
     esac
   done
   case "$ptype" in feat|fix|chore|refactor|perf|docs|test) ;; *) yay_die "plan type must be feat, fix, chore, refactor, perf, docs or test";; esac
   case "$lane" in ''|standard|small) ;; *) yay_die "lane must be standard or small (a tiny change has no plan file)";; esac
   [ -z "$lane" ] || [ "$type" = plan ] || yay_die "lane is for plans only"
+  [ -z "$found_in" ] || [ "$type" = bug ] || yay_die "found_in is for bugs only"
   tpl="$YAY_TEMPLATES/artifacts/$type.md"
   case "$severity" in critical|high|medium|low) ;; *) yay_die "severity must be critical, high, medium or low";; esac
   case "$bl_kind" in idea|decision|deferred) ;; *) yay_die "backlog kind must be idea, decision or deferred";; esac
@@ -76,6 +78,7 @@ yay_artifact_new() {
     "severity=$severity" "artifact_editions=$editions" "bl_kind=$bl_kind" \
     "bl_status=$([ "$bl_kind" = idea ] && echo idea || echo open)" "affects=$affects" "default=$default" > "$root/$rel"
   yay_id_unlock; trap - EXIT
+  [ -z "$found_in" ] || yay_fm_set "$root/$rel" found_in "$found_in" >/dev/null
   yay_links_refresh "$root/$rel" >/dev/null 2>&1 || true
   printf '%s\n' "$rel"
 }
