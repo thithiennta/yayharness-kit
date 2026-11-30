@@ -17,7 +17,7 @@ created: {{today}}
 <!-- What changes for the user, the decision it builds (from the brainstorm), and "done means…". -->
 
 ## Tasks
-<!-- In build order. Each: what changes, the files it touches, [size: S|M|L], [after: T<n>] when it needs a task that isn't the one before, [risk: 3] when it's hard to undo. -->
+<!-- In build order. Each: what changes, the files it touches (new ones "(new)"), [size: S|M|L], [after: T<n>] when it needs a task that isn't the one before, [risk: 3] when it's hard to undo (stores or deletes data, runs in the background, emails customers, touches money, personal data or permissions) or [risk: 1] for copy or docs, and [tier: veryfast] or [tier: deep] when clearly mechanical or hard. -->
 - [ ] T1 <what> — `path/to/file.php` [size: S]
 
 ## Verify

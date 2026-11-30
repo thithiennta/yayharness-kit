@@ -2,6 +2,15 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.26.0)
+- **`/yay:brainstorm` and `/yay:plan` are about half as long, and `yayh` does their repeated steps.** The skills now say the goal, the limits and why, and leave the how to the model; rules a linter can check moved out of the prose. Brainstorm went from 39 to 18 lines, plan from 59 to 27. The skills do the same job (the eval scores held or rose). Comes with the plugin update.
+  - New `yayh artifact context <ID>`: one call prints the source (for `R-<n>`, its roadmap item), the binding parts of its brief (In one line, Rules and edge cases, Out of scope, Done when, Open questions), artifacts that come from it, open notes, screenshots and editions.
+  - New `yayh artifact decide <BS-n> "<direction>"`: sets `decision` and `status: decided` in one step.
+  - New `yayh plan ready <P-n>`: runs `plan check` and sets `status: ready` unless it found an error. Warnings print but don't block.
+  - New `yayh brainstorm check <BS-n>`: the sections are there, a direction is written, Discarded has an entry, there's no task list, and a `decided` brainstorm names its decision.
+  - `yayh plan check` also warns when a `` `command` → expected `` check ends in a test layer, and when `## Risks` doesn't say how to roll back. An open note listed as `Open: BL-<n>` in the plan no longer warns, since it was parked on purpose.
+  - The plan template's Tasks comment now explains the tags (`[risk: 3]` and `[risk: 1]`, `[tier: …]`, `(new)`) that the skill used to spell out.
+
 ## 0.25.0 (2026-11-30)
 - Released without a test run (the kit code is unchanged since the last green full run on 2026-11-30).
 - **Artifacts link to what they name.** GitHub shows front-matter as plain text, so `pr: 136` or `from: BS-3` couldn't be clicked. Every brainstorm, plan, bug, backlog note, design and brief now has a generated links block under its title, built from its front-matter: the PR (or the branch until there is one), the roadmap item and its brief, the brainstorm, design or bug it came from, and `#<n>` issues. `reference/artifacts.md` (Links). Run `/yay:harness-update` once: it adds the block to existing files and re-renders the roadmap.

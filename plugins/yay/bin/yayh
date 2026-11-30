@@ -96,6 +96,11 @@ Artifacts (brainstorms, plans, bugs, backlog)
                                    create from the template with the next id; prints the path
   artifact resolve <ID|path|slug>  path of one artifact
   artifact list [type] [--status=s] id, status, title, path (TSV)
+  artifact context <ID>            what a skill reads before starting on ID, in one call: the source
+                                   (R-n: its roadmap item), its brief's binding parts, artifacts from it,
+                                   open notes, screenshots, editions
+  artifact decide <BS-n> "<direction>"
+                                   record the pick: decision + status decided
   artifact carry <worktree> <path>...
                                    move new (untracked) artifacts, and their untracked screenshots,
                                    from this checkout into a worktree (a path may be a folder)
@@ -112,6 +117,8 @@ Artifacts (brainstorms, plans, bugs, backlog)
   plan tasks <plan>                T<n>, done|open, text (TSV)
   plan tick <plan> <T<n>> [--undo] tick a task's checkbox
   plan check <plan>                structure errors and warnings (exit 1 on errors)
+  plan ready <plan>                plan check, then status ready unless it found an error (exit 1)
+  brainstorm check <BS-n>          sections, a direction, discarded ideas, no task list (exit 1 on errors)
   plan risk <plan> [T<n>]          each task's risk from its [risk: 1|2|3] tag (untagged: 2)
   verify <plan> [--run [--mark]]   the plan's Verify items: n, cmd|manual, command, expected (TSV);
                                    --run runs the `cmd` → expected ones: pass|fail|manual (exit 1 on a fail);
@@ -383,7 +390,9 @@ case "$cmd" in
       where) [ $# -eq 1 ] || yay_die "usage: yayh artifact where <ID>"; yay_artifact_where "$1" ;;
       tidy) yay_artifact_tidy "$@" ;;
       archive) yay_artifact_archive "$@" ;;
-      *) yay_die "usage: yayh artifact new|resolve|list|carry|where|tidy|archive" ;;
+      context) [ $# -eq 1 ] || yay_die "usage: yayh artifact context <ID>"; yay_artifact_context "$1" ;;
+      decide) [ $# -eq 2 ] || yay_die "usage: yayh artifact decide <BS-n> \"<direction>\""; yay_artifact_decide "$1" "$2" ;;
+      *) yay_die "usage: yayh artifact new|resolve|list|context|decide|carry|where|tidy|archive" ;;
     esac ;;
   asset)
     sub="${1:-}"; shift || true
@@ -400,7 +409,14 @@ case "$cmd" in
       tick) [ $# -ge 2 ] || yay_die "usage: yayh plan tick <plan> <T<n>> [--undo]"; yay_plan_tick "$@" ;;
       check) [ $# -eq 1 ] || yay_die "usage: yayh plan check <plan>"; yay_plan_check "$1" ;;
       risk) [ $# -ge 1 ] && [ $# -le 2 ] || yay_die "usage: yayh plan risk <plan> [T<n>]"; yay_plan_risk "$@" ;;
-      *) yay_die "usage: yayh plan tasks|tick|check|risk" ;;
+      ready) [ $# -eq 1 ] || yay_die "usage: yayh plan ready <plan>"; yay_plan_ready "$1" ;;
+      *) yay_die "usage: yayh plan tasks|tick|check|ready|risk" ;;
+    esac ;;
+  brainstorm)
+    sub="${1:-}"; shift || true
+    case "$sub" in
+      check) [ $# -eq 1 ] || yay_die "usage: yayh brainstorm check <BS-n>"; yay_brainstorm_check "$1" ;;
+      *) yay_die "usage: yayh brainstorm check <BS-n>" ;;
     esac ;;
   backlog)
     sub="${1:-}"; shift || true
