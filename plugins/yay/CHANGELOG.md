@@ -2,7 +2,8 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.25.0)
+## 0.25.0 (2026-11-30)
+- Released without a test run (the kit code is unchanged since the last green full run on 2026-11-30).
 - **Artifacts link to what they name.** GitHub shows front-matter as plain text, so `pr: 136` or `from: BS-3` couldn't be clicked. Every brainstorm, plan, bug, backlog note, design and brief now has a generated links block under its title, built from its front-matter: the PR (or the branch until there is one), the roadmap item and its brief, the brainstorm, design or bug it came from, and `#<n>` issues. `reference/artifacts.md` (Links). Run `/yay:harness-update` once: it adds the block to existing files and re-renders the roadmap.
   - New `yayh links <file|ID>` and `yayh links --all [--check]`. `yayh artifact new`, `yayh brief new` and `yayh fm set` of `pr`, `branch`, `from`, `roadmap`, `design`, `item` or `affects` keep the block current, so `/yay:implement` recording the PR adds its link with no extra step.
   - The roadmap's version lists (`v<x.y.z>.md`) link each item to its heading and its brief. `yayh roadmap check` reports them out of date until `yayh roadmap render` runs (harness-update does it).
