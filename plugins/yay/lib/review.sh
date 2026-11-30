@@ -21,7 +21,7 @@ yay_review_diff() {
   [ -n "$base" ] || base="$(yay_base_branch)"
   mb="$(git -C "$root" merge-base "$base" HEAD 2>/dev/null || true)"
   [ -n "$mb" ] || yay_die "can't find the merge base with '$base'"
-  local out; out="$(mktemp)"
+  local out; out="$(yay_mktemp)"
 
   # 1. New symbols that look like existing ones.
   local news f ln kind name sig doc short hits h

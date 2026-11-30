@@ -151,7 +151,7 @@ _k_stamp_one() {
   yay_git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || yay_die "not a commit: $ref"
   if [ "$doc" = CLAUDE.md ]; then
     [ -f "$root/CLAUDE.md" ] && grep -q '<!-- yay:project:start' "$root/CLAUDE.md" || yay_die "CLAUDE.md has no yay:project block"
-    tmp="$(mktemp)"
+    tmp="$(yay_mktemp)"
     sed "s|<!-- yay:project:start[^>]*-->|<!-- yay:project:start ref=$ref updated=$today -->|" "$root/CLAUDE.md" > "$tmp"
     cat "$tmp" > "$root/CLAUDE.md"; rm -f "$tmp"
   else

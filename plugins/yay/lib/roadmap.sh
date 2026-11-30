@@ -274,7 +274,7 @@ yay_roadmap_set() {
       *) _yay_target_ok "$val" || yay_die "target '$val' must be a version like 1.4.0 (or none to clear it)" ;;
     esac
   fi
-  tmp="$(mktemp)"
+  tmp="$(yay_mktemp)"
   awk -v s="$s" -v e="$e" -v k="$key" -v v="$val" -v drop="$drop" '
     { line[NR] = $0 }
     END {
@@ -333,7 +333,7 @@ yay_roadmap_move() {
   f="$(_yay_roadmap_need)"
   r="$(_yay_item_range "$f" "$id")"; [ -n "$r" ] || yay_die "no roadmap item $id"
   s="${r% *}"; e="${r#* }"
-  tmp="$(mktemp)"; blk="$(mktemp)"
+  tmp="$(yay_mktemp)"; blk="$(yay_mktemp)"
   # trim trailing blank lines from the block
   awk -v s="$s" -v e="$e" 'NR >= s && NR <= e' "$f" | awk '{ l[NR] = $0 } /[^[:space:]]/ { n = NR } END { for (i = 1; i <= n; i++) print l[i] }' > "$blk"
   awk -v s="$s" -v e="$e" 'NR < s || NR > e' "$f" > "$tmp"
@@ -680,7 +680,7 @@ EOF
         printf "lesson\t%s\t%s\t%s\t%s\n", d, k, fr, t }' "$lessons"
   fi
   [ "$dry" = 0 ] || return 0
-  local tmp; tmp="$(mktemp)"
+  local tmp; tmp="$(yay_mktemp)"
   awk -v n="$n" -v line="Closed: $today · $donedd/$planned dev-days" '
     { l[NR] = $0 }
     END {
@@ -1067,7 +1067,7 @@ _yay_roadmap_owned() {
 # docs/roadmap/. --check writes nothing and exits 1, listing the files that differ.
 _yay_roadmap_save() {
   local c="$1" check="${2:-}" dir tmp f name diff=""
-  dir="$(_yay_roadmap_dir)"; tmp="$(mktemp -d)"
+  dir="$(_yay_roadmap_dir)"; tmp="$(yay_mktemp -d)"
   _yay_roadmap_build "$c" "$tmp"
   for f in "$tmp"/*.md; do
     name="${f##*/}"; cmp -s "$f" "$dir/$name" || diff="${diff}write	$name

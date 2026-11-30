@@ -188,7 +188,7 @@ yay_e2e_detect() {
 _e2e_render() {
   local tpl="$1" flags="$2" tmp kv k v
   shift 2
-  tmp="$(mktemp)"
+  tmp="$(yay_mktemp)"
   awk -v flags=",$flags," '
     /^[[:space:]]*#if-[a-z]+[[:space:]]*$/ { f = $0; gsub(/[[:space:]]|#if-/, "", f); skip[++d] = (index(flags, "," f ",") == 0); next }
     /^[[:space:]]*#end-[a-z]+[[:space:]]*$/ { d--; next }
@@ -283,7 +283,7 @@ EOF
     printf 'config\te2e.dir\n'
   fi
   if [ -n "$snippet" ]; then
-    tmp="$(mktemp)"; printf '{%s}\n' "$snippet" > "$tmp"
+    tmp="$(yay_mktemp)"; printf '{%s}\n' "$snippet" > "$tmp"
     yay_json_merge "$cfg" "$tmp" > "$tmp.out" && mv "$tmp.out" "$cfg"
     rm -f "$tmp"
   fi

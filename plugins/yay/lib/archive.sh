@@ -71,7 +71,7 @@ _yay_archive_clean() { # <rel path> [id]: tracked and unchanged since HEAD, and 
 # _yay_archive_records <tag> -> TSV: id type now at-tag clean(1|0) path line refs
 _yay_archive_records() {
   local tag="$1" root d type f rel id now at clean refs tmp doc atdoc
-  root="$(yay_repo_root)"; tmp="$(mktemp)"
+  root="$(yay_repo_root)"; tmp="$(yay_mktemp)"
   for d in brainstorms plans bugs backlog designs; do
     case "$d" in brainstorms) type=brainstorm ;; plans) type=plan ;; bugs) type=bug ;; backlog) type=backlog ;; designs) type=design ;; esac
     for f in "$root/docs/$d"/*.md; do
@@ -86,7 +86,7 @@ _yay_archive_records() {
     done
   done
   if [ "$(yay_roadmap_layout)" != none ]; then
-    doc="$(yay_roadmap_file)"; atdoc="$(mktemp)"
+    doc="$(yay_roadmap_file)"; atdoc="$(yay_mktemp)"
     _yay_archive_roadmap_at "$tag" > "$atdoc"
     _yay_archive_items "$atdoc" | cut -f1,2 > "$tmp"
     _yay_archive_items "$doc" | while IFS="$YAY_TAB" read -r id now line refs; do
@@ -159,7 +159,7 @@ yay_artifact_archive() {
   [ -n "$tag" ] || tag="$(yay_last_tag)"
   [ -n "$tag" ] || yay_die "no release tag yet: archive only removes work a tagged release has shipped (--release=<tag> to pick one)"
   yay_git rev-parse -q --verify "refs/tags/$tag" >/dev/null || yay_git rev-parse -q --verify "$tag^{commit}" >/dev/null || yay_die "no tag or ref '$tag'"
-  rec="$(mktemp)"; dec="$(mktemp)"
+  rec="$(yay_mktemp)"; dec="$(yay_mktemp)"
   _yay_archive_records "$tag" > "$rec"
   _yay_archive_decide "$rec" > "$dec"
   ver="$(yay_version_of_tag "$tag")"
@@ -193,7 +193,7 @@ yay_artifact_archive() {
   fi
 
   local rows kind id type st path line sha title doc ranges
-  rows="$(mktemp)"; ranges="$(mktemp)"
+  rows="$(yay_mktemp)"; ranges="$(yay_mktemp)"
   while IFS="$YAY_TAB" read -r kind id type st path line; do
     [ "$kind" = archive ] || continue
     sha="$(yay_git log -1 --format=%h --abbrev=12 -- "$path")"
@@ -228,7 +228,7 @@ yay_artifact_archive() {
 # _yay_archive_cut <doc> <ranges file>: delete those item line ranges, then every past
 # sprint section left with no items.
 _yay_archive_cut() {
-  local doc="$1" tmp; tmp="$(mktemp)"
+  local doc="$1" tmp; tmp="$(yay_mktemp)"
   awk -v today="$(yay_today)" '
     FNR == NR { for (i = $1; i <= $2; i++) cut[i] = 1; next }
     !(FNR in cut) { l[++n] = $0 }

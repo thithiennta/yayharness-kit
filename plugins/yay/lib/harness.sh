@@ -30,7 +30,7 @@ yay_json_str() { # escape a string as a JSON string literal
 
 # Pretty-print JSON from stdin when an engine can; pass through otherwise.
 yay_json_pretty() {
-  local tmp; tmp="$(mktemp)"; cat > "$tmp"
+  local tmp; tmp="$(yay_mktemp)"; cat > "$tmp"
   case "$(yay_json_engine)" in
     jq) jq . "$tmp" ;;
     node) node -e 'process.stdout.write(JSON.stringify(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")),null,2)+"\n")' "$tmp" ;;
@@ -349,7 +349,7 @@ EOF
   # Files that survive the wipe but name a path it deletes (README links, CI comments, scripts).
   # Only paths that are tracked now and inside the wipe count: a link that was already dead isn't the wipe's doing.
   local ex="" re wiped hit loc ref
-  wiped="$(mktemp)"
+  wiped="$(yay_mktemp)"
   local kitdest nl='
 '; kitdest="$(yay_registry | cut -f2)"
   for t in $(yay_wipe_targets); do
@@ -458,7 +458,7 @@ _rendered() {
   local tpl="$1" dest="$2" mode="$3" tmp extra root
   root="$(yay_repo_root)"
   if [ "$mode" = json ]; then
-    tmp="$(mktemp)"; yay_render "$YAY_TEMPLATES/$tpl" > "$tmp"
+    tmp="$(yay_mktemp)"; yay_render "$YAY_TEMPLATES/$tpl" > "$tmp"
     extra="$root/.yay/$(basename "${dest%.json}").extra.json"
     if [ -f "$extra" ]; then yay_json_merge "$tmp" "$extra"; else yay_json_pretty < "$tmp"; fi
     rm -f "$tmp"
@@ -470,7 +470,7 @@ _rendered() {
 # Replace (or insert) the managed block of <file> with the block in <newblock-file>.
 _write_block() {
   local file="$1" nb="$2" tmp
-  tmp="$(mktemp)"
+  tmp="$(yay_mktemp)"
   if [ -f "$file" ] && grep -q '<!-- yay:managed:start' "$file"; then
     awk -v nb="$nb" '
       /<!-- yay:managed:start/ { while ((getline l < nb) > 0) print l; skip=1; next }
@@ -506,7 +506,7 @@ yay_sync() {
   yay_config_require
   local root pending=0 unresolved=0 tpl dest mode group entry status new cur action tmpnew registered=""
   root="$(yay_repo_root)"
-  tmpnew="$(mktemp)"
+  tmpnew="$(yay_mktemp)"
   while IFS="$(printf '\t')" read -r tpl dest mode group; do
     [ -n "$tpl" ] || continue
     if [ -n "$only" ]; then case ",$only," in *",$group,"*) ;; *) continue;; esac; fi

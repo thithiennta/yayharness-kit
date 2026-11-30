@@ -9,7 +9,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/manifest.sh"
 . "$YAY_LIB_DIR/git.sh"
 
-HOOK_IN="$(mktemp)"; trap 'rm -f "$HOOK_IN"' EXIT
+HOOK_IN="$(yay_mktemp)"; trap 'rm -f "$HOOK_IN"' EXIT
 cat > "$HOOK_IN"
 hook_get() { yay_json_get "$HOOK_IN" "$1" 2>/dev/null || true; }
 

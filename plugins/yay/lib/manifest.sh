@@ -62,7 +62,7 @@ yay_manifest_record() {
   ver="$(yay_kit_version)"; today="$(yay_today)"
   mkdir -p "$(dirname "$file")"
   [ -f "$file" ] || printf '{"kitVersion":"%s","updated":"%s","files":{}}\n' "$ver" "$today" > "$file"
-  local tmp; tmp="$(mktemp)"
+  local tmp; tmp="$(yay_mktemp)"
   case "$(yay_json_engine)" in
     jq) jq --arg e "$entry" --arg s "$sha" --arg t "$tpl" --arg v "$ver" --arg d "$today" \
           '.updated=$d | .files[$e]={sha256:$s, template:$t}' "$file" > "$tmp" ;;
@@ -77,7 +77,7 @@ yay_manifest_record() {
 # Called by a sync that left nothing unresolved.
 yay_manifest_stamp() {
   local file tmp v; file="$(yay_manifest_file)"; [ -f "$file" ] || return 0
-  v="$(yay_kit_version)"; tmp="$(mktemp)"
+  v="$(yay_kit_version)"; tmp="$(yay_mktemp)"
   case "$(yay_json_engine)" in
     jq) jq --arg v "$v" '.kitVersion=$v' "$file" > "$tmp" ;;
     node) node -e 'const fs=require("fs");const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));m.kitVersion=process.argv[2];process.stdout.write(JSON.stringify(m,null,2)+"\n")' "$file" "$v" > "$tmp" ;;
@@ -90,7 +90,7 @@ yay_manifest_stamp() {
 # yay_manifest_forget <entry>
 yay_manifest_forget() {
   local file tmp; file="$(yay_manifest_file)"; [ -f "$file" ] || return 0
-  tmp="$(mktemp)"
+  tmp="$(yay_mktemp)"
   case "$(yay_json_engine)" in
     jq) jq --arg e "$1" 'del(.files[$e])' "$file" > "$tmp" ;;
     node) node -e 'const fs=require("fs");const m=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));delete (m.files||{})[process.argv[2]];process.stdout.write(JSON.stringify(m,null,2)+"\n")' "$file" "$1" > "$tmp" ;;

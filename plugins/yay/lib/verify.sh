@@ -30,7 +30,7 @@ _yay_verify_items() {
 # _yay_verify_mark <file> <marks: "n<TAB>icon" lines; "*<TAB>icon" = every unmarked item>
 # rewrites the icon at the start of those Verify items; returns 1 when nothing changed
 _yay_verify_mark() {
-  local tmp; tmp="$(mktemp)"
+  local tmp; tmp="$(yay_mktemp)"
   YAY_MARKS="$2" awk '
     BEGIN { k = split(ENVIRON["YAY_MARKS"], L, "\n"); for (i = 1; i <= k; i++) if (split(L[i], P, "\t") == 2) m[P[1]] = P[2]
             icon = "^(✅|❌|⚠️|⚠|⏭️|⏭|⬜)[[:space:]]+" }

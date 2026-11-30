@@ -100,7 +100,7 @@ yay_links_refresh() {
   case "$f" in /*) rel="${f#"$root"/}" ;; *) rel="$f"; f="$root/$f" ;; esac
   [ -f "$f" ] || yay_die "no such file: $rel"
   line="$(yay_links_line "$f")"
-  tmp="$(mktemp)"
+  tmp="$(yay_mktemp)"
   awk -v s="$YAY_LINKS_START" -v e="$YAY_LINKS_END" -v l="$line" '
     { L[++n] = $0 }
     END {
@@ -147,7 +147,7 @@ yay_links_all() {
     for f in "$root/docs/$d"/*.md; do
       [ -f "$f" ] || continue
       if [ -n "$check" ]; then
-        tmp="$(mktemp)"; cp "$f" "$tmp"
+        tmp="$(yay_mktemp)"; cp "$f" "$tmp"
         out="$(yay_links_refresh "$f")"
         cmp -s "$tmp" "$f" || { cat "$tmp" > "$f"; stale=1; out="stale	${f#"$root"/}"; }
         rm -f "$tmp"; printf '%s\n' "$out"

@@ -22,7 +22,7 @@ _art_path() {
 # yay_render_vars <template-file> k=v... : substitute {{k}} first, then config keys.
 yay_render_vars() {
   local tpl="$1"; shift
-  local tmp kv k v; tmp="$(mktemp)"; cp "$tpl" "$tmp"
+  local tmp kv k v; tmp="$(yay_mktemp)"; cp "$tpl" "$tmp"
   for kv in "$@"; do
     k="${kv%%=*}"; v="${kv#*=}"
     awk -v k="{{$k}}" -v v="$v" 'BEGIN{gsub(/\\/,"\\\\",v)} { while ((i = index($0, k)) > 0) $0 = substr($0, 1, i-1) v substr($0, i+length(k)); print }' "$tmp" > "$tmp.n" && mv "$tmp.n" "$tmp"
@@ -155,7 +155,7 @@ yay_plan_tick() {
   printf '%s' "$task" | grep -Eq '^T[0-9]+$' || yay_die "task must look like T3"
   if [ "$undo" = --undo ]; then from='x'; to=' '; else from=' '; to='x'; fi
   grep -Eq "^- \[[ xX]\] $task([^0-9]|\$)" "$f" || yay_die "$rel has no task $task"
-  tmp="$(mktemp)"
+  tmp="$(yay_mktemp)"
   awk -v t="$task" -v to="$to" '
     !d && $0 ~ ("^- \\[[ xX]\\] " t "([^0-9]|$)") { $0 = "- [" to "]" substr($0, 6); d=1 }
     { print }' "$f" > "$tmp"

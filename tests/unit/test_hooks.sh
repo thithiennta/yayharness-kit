@@ -239,3 +239,24 @@ test_hint_edit_reuse_and_comments() {
   assert_eq "" "$(_hint "$r" readme.txt 'a' 'b // c // d')"
   assert_eq "" "$(_hint "$(mk_repo)" x.php $'$x;' $'// a\n// b\n$x;')"
 }
+
+test_session_start_points_xcrun_cache_at_tmpdir() {
+  [ "$(uname -s)" = Darwin ] || { _pass; return; }
+  local r env; r="$(_repo)"; env="$(mktemp "${TMPDIR:-/tmp}/env.XXXXXX")"
+  CLAUDE_ENV_FILE="$env" _bash session-start.sh "$r" '' >/dev/null
+  CLAUDE_ENV_FILE="$env" _bash session-start.sh "$r" '' >/dev/null   # resumed session: no second line
+  assert_eq "1" "$(grep -c xcrun_db "$env")"
+  assert_eq "/sbx/xcrun_db" "$(env -u xcrun_db TMPDIR=/sbx bash -c ". '$env'; printf %s \"\$xcrun_db\"")"
+  local dev; dev="$(xcode-select -p 2>/dev/null || true)"
+  if [ -n "$dev" ]; then
+    assert_eq "$dev/usr/bin/git" "$(PATH=/usr/bin:/bin bash -c ". '$env'; printf %s \"\$YAY_GIT\"")"   # stub first: real git
+    assert_eq "function" "$(PATH=/usr/bin:/bin bash -c ". '$env'; type -t git")"
+    mkdir -p "$env.d"; printf '#!/bin/sh\n' > "$env.d/git"; chmod +x "$env.d/git"
+    assert_eq "" "$(PATH="$env.d:/usr/bin:/bin" bash -c "unset YAY_GIT; . '$env'; printf %s \"\${YAY_GIT:-}\"")"   # another git: left alone
+    rm -rf "$env.d"
+  else _pass; fi
+  : > "$env"
+  CLAUDE_ENV_FILE="$env" _bash session-start.sh "$(mk_repo)" '' >/dev/null           # not a yay repo
+  assert_eq "" "$(cat "$env")"
+  rm -f "$env"
+}

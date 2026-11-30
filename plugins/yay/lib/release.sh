@@ -18,7 +18,7 @@ EOF
 }
 # Read one string field from a compact JSON object on stdin (no nesting).
 _json_field() {
-  local tmp; tmp="$(mktemp)"; cat > "$tmp"
+  local tmp; tmp="$(yay_mktemp)"; cat > "$tmp"
   yay_json_get "$tmp" "$1"; local rc=$?; rm -f "$tmp"; return $rc
 }
 
@@ -83,7 +83,7 @@ yay_tested_set() {
 
 # yay_json_set <file> <dotted.path> <string>
 yay_json_set() {
-  local f="$1" path="$2" val="$3" tmp; tmp="$(mktemp)"
+  local f="$1" path="$2" val="$3" tmp; tmp="$(yay_mktemp)"
   case "$(yay_json_engine)" in
     jq) jq --arg p "$path" --arg v "$val" 'setpath($p | split("."); $v)' "$f" > "$tmp" ;;
     node) node -e 'const fs=require("fs");const [f,p,v]=process.argv.slice(1);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;const ks=p.split(".");ks.slice(0,-1).forEach(k=>{o[k]=o[k]&&typeof o[k]==="object"?o[k]:{};o=o[k]});o[ks[ks.length-1]]=v;process.stdout.write(JSON.stringify(j,null,2)+"\n")' "$f" "$path" "$val" > "$tmp" ;;
@@ -203,7 +203,7 @@ yay_changelog_write() {
       # Keep every line already in the entry, as written and in order. A new line
       # goes after the last kept line with the same label ("New:", "Fix:"), else
       # at the end. A new line identical to a kept one is dropped.
-      tmp="$(mktemp)"
+      tmp="$(yay_mktemp)"
       { yay_changelog_entry "$ver"; printf '\036\n'; cat "$bullets"; } | awk '
         function trim(x) { sub(/^[[:space:]]+/, "", x); sub(/[[:space:]]+$/, "", x); return x }
         function label(x) { x = trim(x); sub(/^[*-][[:space:]]+/, "", x); return match(x, /^[A-Za-z][A-Za-z ]*:/) ? substr(x, 1, RLENGTH) : "" }
@@ -226,13 +226,13 @@ yay_changelog_write() {
         case "$old" in *[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*) heading="$old" ;; esac
       fi
     fi
-    tmp="$(mktemp)"
+    tmp="$(yay_mktemp)"
     awk -v v="$ver" '
       /^= .* =/ { skip = index($0, " " v " ") ? 1 : 0 }
       /^== / && !/Changelog/ { skip=0 }
       !skip { print }' "$readme" > "$tmp"; cat "$tmp" > "$readme"; rm -f "$tmp"
   fi
-  tmp="$(mktemp)"
+  tmp="$(yay_mktemp)"
   awk -v h="$heading" -v bf="$bullets" '
     { print }
     /^== *Changelog *==/ && !done {
@@ -320,7 +320,7 @@ F
   fi
 
   # Extract once for content checks.
-  tmp="$(mktemp -d)"; unzip -q "$zip" -d "$tmp" 2>/dev/null
+  tmp="$(yay_mktemp -d)"; unzip -q "$zip" -d "$tmp" 2>/dev/null
   local base="$tmp/$top"
   if [ -f "$base/$main" ]; then
     local hv; hv="$(sed -n 's/^[[:space:]*#@]*Version:[[:space:]]*//p' "$base/$main" | sed -n 1p | tr -d '\r ')"

@@ -270,7 +270,7 @@ _yay_ui_site_up() {
   mkdir -p "$site/plugin" "$out"
   # Refresh the plugin folder in place: a running site has it bind-mounted, and
   # deleting the folder breaks the mount.
-  x="$(mktemp -d)"
+  x="$(yay_mktemp -d)"
   unzip -q "$zip" -d "$x" || { rm -rf "$x"; printf 'FAIL\t%s\tcannot extract %s\n' "$label" "$zip"; return 1; }
   top="$(ls "$x" | sed -n 1p)"
   mkdir -p "$site/plugin/$top"
