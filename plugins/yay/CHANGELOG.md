@@ -2,7 +2,11 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.24.1)
+## Unreleased (0.25.0)
+- **Artifacts link to what they name.** GitHub shows front-matter as plain text, so `pr: 136` or `from: BS-3` couldn't be clicked. Every brainstorm, plan, bug, backlog note, design and brief now has a generated links block under its title, built from its front-matter: the PR (or the branch until there is one), the roadmap item and its brief, the brainstorm, design or bug it came from, and `#<n>` issues. `reference/artifacts.md` (Links). Run `/yay:harness-update` once: it adds the block to existing files and re-renders the roadmap.
+  - New `yayh links <file|ID>` and `yayh links --all [--check]`. `yayh artifact new`, `yayh brief new` and `yayh fm set` of `pr`, `branch`, `from`, `roadmap`, `design`, `item` or `affects` keep the block current, so `/yay:implement` recording the PR adds its link with no extra step.
+  - The roadmap's version lists (`v<x.y.z>.md`) link each item to its heading and its brief. `yayh roadmap check` reports them out of date until `yayh roadmap render` runs (harness-update does it).
+  - `yayh plan check`, `design check` and `brief check` warn about a backticked `docs/plans/….md`-style path in the body: write a relative link instead. Brief and report checks and renders skip the links block.
 - **Item brief guidance is written once.** The brief template's section comments are now the one place that says what each section holds (they gain the 40-word one-liner limit, the label example, "a guest", and "Leaning: …"). `reference/briefs.md` drops the repeated section, asking and commit text, the `reference/artifacts.md` Item brief paragraph points to it, and `/yay:roadmap`'s `--brief` row is shorter. What briefs contain and how they're checked is unchanged. Comes with the plugin update; existing briefs need nothing.
 
 ## 0.24.0 (2026-11-30)

@@ -63,6 +63,7 @@ yay_brief_new() {
       while ((k = index($0, "{{today}}")) > 0)  $0 = substr($0, 1, k-1) d substr($0, k+9)
       print }' "$tpl" > "$root/$rel"
   yay_roadmap_set "$id" brief "$rel" >/dev/null
+  yay_links_refresh "$root/$rel" >/dev/null 2>&1 || true
   printf '%s\n' "$rel"
 }
 
@@ -92,7 +93,8 @@ yay_brief_check() {
   [ -n "$max" ] || max="${lim%% *}"
   case "$max" in *[!0-9]*) yay_die "--max-words must be a number" ;; esac
   _plain_check "$f" brief "$max" "$lim" "$(_report_dev "$lang")" 0 "$(_brief_heading "$lang" 3)" 12 8 \
-    "$(_brief_heading "$lang" 6)" "$(_brief_heading "$lang" 5)" < <(_brief_sections "$lang")
+    "$(_brief_heading "$lang" 6)" "$(_brief_heading "$lang" 5)" < <(_brief_sections "$lang") || { yay_links_path_warns "$f"; return 1; }
+  yay_links_path_warns "$f"
 }
 
 # yay_brief_checks <R-n|path> -> how many - [ ] lines its Done when has (0 when none).

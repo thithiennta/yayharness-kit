@@ -963,9 +963,11 @@ _yay_roadmap_build() {
     function days(sz) { return sz == "S" ? 1 : sz == "M" ? 1.5 : sz == "L" ? 2.5 : 0 }
     function base(st) { sub(/:.*/, "", st); return st }
     function items(k) { return k (k == 1 ? " item" : " items") }
+    # GitHub'"'"'s heading anchor: lowercase, ASCII punctuation but - and _ dropped, spaces to -
+    function anchor(h) { h = tolower(h); gsub(/[!-,.\/:-@[-^`{-~]/, "", h); gsub(/ /, "-", h); return h }
     function flush() {
       if (id == "") return
-      n++; I_id[n] = id; I_ti[n] = title; I_st[n] = st; I_sz[n] = sz; I_tg[n] = tg; I_sec[n] = sec
+      n++; I_id[n] = id; I_ti[n] = title; I_st[n] = st; I_sz[n] = sz; I_tg[n] = tg; I_sec[n] = sec; I_bf[n] = bf
       id = ""
     }
     BEGIN { pre = 1 }
@@ -987,12 +989,12 @@ _yay_roadmap_build() {
     pre { P[++np] = $0; if ($0 ~ /^# / && name == "") { name = substr($0, 3); sub(/^Roadmap:[[:space:]]*/, "", name) } next }
     { S_body[sec] = S_body[sec] $0 "\n" }
     fence { next }
-    /^### R-[0-9]+([[:space:]]|$)/ { flush(); id = $2; title = $0; sub(/^### R-[0-9]+[[:space:]]*/, "", title); st = ""; sz = ""; tg = ""; next }
+    /^### R-[0-9]+([[:space:]]|$)/ { flush(); id = $2; title = $0; sub(/^### R-[0-9]+[[:space:]]*/, "", title); st = ""; sz = ""; tg = ""; bf = ""; next }
     /^#/ { flush(); next }
     id == "" && /^Goal:/ && !(sec in S_goal) { g = $0; sub(/^Goal:[[:space:]]*/, "", g); S_goal[sec] = g; next }
     id != "" && /^- [a-z_]+:/ {
       k = $2; sub(/:$/, "", k); v = $0; sub(/^- [a-z_]+:[[:space:]]*/, "", v); sub(/[[:space:]]+$/, "", v)
-      if (k == "status") st = v; else if (k == "size") sz = v; else if (k == "target") tg = v
+      if (k == "status") st = v; else if (k == "size") sz = v; else if (k == "target") tg = v; else if (k == "brief") bf = v
     }
     END {
       flush()
@@ -1022,7 +1024,9 @@ _yay_roadmap_build() {
         printf "\n| ID | Title | Status | Size | Sprint |\n|---|---|---|---|---|\n" > p
         for (i = 1; i <= n; i++) if (I_tg[i] == v) {
           k = I_sec[i]; sl = (k in S_file) ? "[" S_label[k] "](" S_file[k] ")" : "-"
-          printf "| %s | %s | %s | %s | %s |\n", I_id[i], cell(I_ti[i]), (base(I_st[i]) ~ /^(done|shipped)$/ ? "✅ " : "") cell(I_st[i]), cell(I_sz[i]), sl > p
+          il = (k in S_file) ? "[" I_id[i] "](" S_file[k] "#" anchor(I_id[i] " " I_ti[i]) ")" : I_id[i]
+          if (I_bf[i] ~ /^docs\//) il = il " · [brief](../" substr(I_bf[i], 6) ")"
+          printf "| %s | %s | %s | %s | %s |\n", il, cell(I_ti[i]), (base(I_st[i]) ~ /^(done|shipped)$/ ? "✅ " : "") cell(I_st[i]), cell(I_sz[i]), sl > p
         }
         close(p)
         printf "%s\t| [%s](v%s.md)%s | %s | %s |\n", v, v, v, (hasb ? " · [brief](release-" v ".md)" : ""), V_line[v], V_last[v] > (out "/.versions")
