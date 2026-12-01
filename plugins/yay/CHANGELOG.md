@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.29.0)
+## 0.29.0 (2026-12-02)
 - **`/yay:design --mockup` makes a prototype you can click.** The HTML preview now shows one state at a time with a switcher bar, the primary button runs saving then success (or error with "Simulate an error"), links move between screens along the Flow, and a statechart's transitions are buttons. Still one self-contained file in `.yay/designs/`, nothing saved. The skill is also shorter: section guidance lives in the design template's comments only. Comes with the plugin update.
 
 ## 0.28.1 (2026-12-01)
