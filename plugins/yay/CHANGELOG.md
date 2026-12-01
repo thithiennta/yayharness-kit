@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.28.0)
+## 0.28.0 (2026-12-01)
 - **Questions come with proof, and fewer of them.** `reference/asking.md` is rewritten around how good engineers and recent agent studies say to ask. Comes with the plugin update (the session-start hook loads the rules); nothing to run in plugin repos.
   - **When:** read the request first (a question gets an answer, not a build; two readings make the first question), look in the code, config, artifacts, knowledge and lessons before asking, run a coverage check (reading, customers, Free/Pro, data, money, scope, what ships: Clear, Partial or Missing), ask only one-way doors, and let what can wait wait for the report.
   - **How:** one round of 1–3 questions that stand alone, open with what was found, your pick first, and every option carries its proof (`file:line`, an item id, a brief, a doc, a PR) or says `judgment:` / `no data:`; never an invented citation. The other options say what speaks against them.
