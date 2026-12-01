@@ -144,7 +144,7 @@ Three things check this, and none of them block:
 - `yayh review diff`, at any time
 - the `yay:code-reviewer` agent, before every PR from `/yay:implement` and `/yay:fix`
 
-Findings are fixed, or answered in the PR's "Review" section.
+Findings are fixed, or answered in the PR's "Review" section. `yayh review diff` also lists each new public name (a hook, option, meta key, REST namespace or shortcode), which goes under **Decided** with the reason for it, since other code will depend on it.
 
 ### Correctness review before every PR
 
@@ -159,7 +159,7 @@ Each finding cites `file:line` and the input that breaks. A **blocker** (a secur
 
 ### Asking less, blocking less
 
-Skills ask at most **one round of 1–3 questions**, and only the hardest ones: decisions that are expensive to undo, or that only you can make. Claude decides the rest and lists it under **Decided** in the report or PR, so you can overrule anything afterwards. Skills never stop to confirm a default, a version, a draft or the next step. Finished work is pushed and its PR opened without asking (pass `--no-pr` to keep it local and get the commands instead). Deleting, overwriting and pushing tags are the only things that always wait for a yes. The rules are in [`plugins/yay/reference/asking.md`](plugins/yay/reference/asking.md).
+Skills ask at most **one round of 1–3 questions**, and only the hardest ones: decisions that are expensive to undo (one-way doors), or that only you can make. Before asking, Claude reads the code and docs and checks what's still unclear (the reading of the request, what customers see, Free or Pro, data, money, scope). Every option comes with its proof (`file:line`, an item id, a doc) or says plainly that it's a judgment call. Claude decides the rest and lists it under **Decided** in the report or PR, each with why, so you can overrule anything afterwards. Skills never stop to confirm a default, a version, a draft or the next step. Finished work is pushed and its PR opened without asking (pass `--no-pr` to keep it local and get the commands instead). Deleting, overwriting and pushing tags are the only things that always wait for a yes. The rules are in [`plugins/yay/reference/asking.md`](plugins/yay/reference/asking.md); how work ends (push, PR, `Next:`, result icons) is in [`plugins/yay/reference/reporting.md`](plugins/yay/reference/reporting.md).
 
 ### Parked decisions and later work
 

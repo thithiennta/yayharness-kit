@@ -27,6 +27,9 @@ sed -e '1,/^$/d' "$YAY_KIT_ROOT/reference/code-rules.md"
 echo
 echo "yay asking rules (loaded by the yay plugin for this repo):"
 sed -e '1,/^$/d' "$YAY_KIT_ROOT/reference/asking.md"
+echo
+echo "yay reporting rules (loaded by the yay plugin for this repo):"
+sed -e '1,/^$/d' "$YAY_KIT_ROOT/reference/reporting.md"
 # Where this session picks up: the branch's own work, else the most urgent work in flight.
 work="$("$YAY_KIT_ROOT/bin/yayh" status 2>/dev/null || true)"
 if [ -n "$work" ]; then

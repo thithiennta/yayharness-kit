@@ -36,7 +36,7 @@ A past sprint with no items left goes with its file. A released version's brief 
 4. **Check.** Run `yayh roadmap check` (when there's a roadmap) and `yayh knowledge check`. A knowledge doc or `CLAUDE.md` that links a removed file points at its `docs/archive.md` row instead, or drops the link. Don't edit other text.
 5. **Commit.** Stage by path: `docs/archive.md`, every path on an `archived` line (deleted files stage with `git add -- <path>`), the roadmap files `git status -- docs/roadmap docs/roadmap.md` shows, and any knowledge doc step 4 changed. Then commit `chore(harness): archive work shipped in <tag>`, with one body line per type (`plans: P-3, P-5`).
 6. **PR.** Push and open it as `/yay:implement` step 5 does, with the title as the commit header. The body lists what went per type, the `keep` lines that matter, and "How to test": `yayh artifact resolve <one archived id>` names its `git show` command, and `yayh id next P` doesn't reuse an archived id. With `--no-pr`, print the commands.
-7. **Report.** Give the counts per type, the PR, and the **Next** line (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`).
+7. **Report.** Give the counts per type, the PR, and the **Next** line (`${CLAUDE_PLUGIN_ROOT}/reference/reporting.md`).
 
 ## Don'ts
 - Never archive in the main checkout or on the base branch.

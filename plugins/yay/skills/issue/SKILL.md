@@ -27,7 +27,7 @@ Some work can't wait for the roadmap. Turn the user's request into one issue a d
 3. **Ask, once.** One AskUserQuestion, **1–3 questions, always at least one**: the point of this skill is not to go the wrong way. Pick the ones whose answer changes what gets built:
    - **Your reading first.** Restate the request as you understood it, grounded in what the code does now ("The coupon field is hidden on the block checkout because … — make it show there like on the classic one?"), with the recommended reading first and 1–2 other readings that would be built differently.
    - Then what's still open, in this order: **done when** (the expected behaviour or result, when the request doesn't say), **scope** (which editions, screens, block vs classic checkout, existing data), **urgency** (when it must ship, when the request implies a deadline it doesn't name).
-   - Never ask what the code, the config or the request already answers. Each question has a recommended option first, marked "(Recommended)".
+   - Never ask what the code, the config or the request already answers. Each question has a recommended option first, marked "(Recommended)", and every option carries its proof (`file:line`, a ticket, a doc) or `judgment:` (asking.md).
 4. **Draft it.** Write `.yay/runs/issue-<YYYY-MM-DD>-<slug>.md` (gitignored), English, in this shape:
    - **Title:** `<type>: <the outcome in plain words>`, under 70 characters ("bug: coupon field missing on block checkout", "feature: export gift messages to CSV").
    - **Body** sections, in order, leaving out a section that would be empty:

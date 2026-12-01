@@ -79,7 +79,7 @@ Fix on a branch, never in the zip: `branch="fix/wporg-theme-review-<n>"` (`<n>` 
 
 ## 6. Wrap up
 
-Report the verdict, the counts (Theme Check REQUIRED, distinct required issues), the report folder, the fix branch and PR when there is one, and what didn't run (no site, no Theme Check). End with the **Next** line (`reference/asking.md`): the PR's review after fixes; `/yay:wporg-theme --ticket` when a review arrives; `/yay:release --bundle` once the report is clean.
+Report the verdict, the counts (Theme Check REQUIRED, distinct required issues), the report folder, the fix branch and PR when there is one, and what didn't run (no site, no Theme Check). End with the **Next** line (`reference/reporting.md`): the PR's review after fixes; `/yay:wporg-theme --ticket` when a review arrives; `/yay:release --bundle` once the report is clean.
 
 ## Don'ts
 - Don't review the repo when a package command exists: WordPress.org sees only the zip.

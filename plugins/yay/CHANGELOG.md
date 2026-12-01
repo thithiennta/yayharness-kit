@@ -2,7 +2,14 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.27.1)
+## Unreleased (0.28.0)
+- **Questions come with proof, and fewer of them.** `reference/asking.md` is rewritten around how good engineers and recent agent studies say to ask. Comes with the plugin update (the session-start hook loads the rules); nothing to run in plugin repos.
+  - **When:** read the request first (a question gets an answer, not a build; two readings make the first question), look in the code, config, artifacts, knowledge and lessons before asking, run a coverage check (reading, customers, Free/Pro, data, money, scope, what ships: Clear, Partial or Missing), ask only one-way doors, and let what can wait wait for the report.
+  - **How:** one round of 1–3 questions that stand alone, open with what was found, your pick first, and every option carries its proof (`file:line`, an item id, a brief, a doc, a PR) or says `judgment:` / `no data:`; never an invented citation. The other options say what speaks against them.
+  - **After:** every **Decided** line says `because <proof>`, and a report where the check ran has one `Coverage:` line.
+- **Every report says what was decided, and why.** `/yay:implement` (both lanes) and `/yay:fix` now end with a **Decided** section before Reviews: one line per choice the plan or request left open, each with `because <file:line, an id, or judgment: why>`. The PR template's Decided comment asks for the same. Run `/yay:harness-update` to pick up the PR template.
+  - New `yayh review diff` finding `public-name`: a new hook, option, meta key, REST namespace or shortcode name that the base branch doesn't have yet. Other code will depend on it, so it goes under Decided with its reason.
+- **Reporting rules moved to `reference/reporting.md`.** Push and PR by default, the `Next:` line, result icons, lessons and words-as-options are unchanged, only moved; the session-start hook now loads both files.
 - **`yayh pr open -` works.** The no-artifact form (tiny-lane changes, roadmap edits) failed with `unknown option -`, so those PRs were never opened and the skills printed the commands instead. Comes with the plugin update.
 
 ## 0.27.0 (2026-12-01)

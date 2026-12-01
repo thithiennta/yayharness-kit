@@ -151,3 +151,21 @@ test_outside_plan() {
   case "$out" in *"outside-plan	includes/Settings.php"*|*"outside-plan	docs/"*) _fail "planned file flagged: $out" ;; *) _pass ;; esac
   assert_exit 0 "$YAYH" review diff main --plan=P-1
 }
+
+test_new_public_names_flagged() {
+  export YAY_REPO; YAY_REPO="$(_rvrepo)"
+  printf '<?php\nadd_option( %s, 1 );\n' "'giftly_old'" > "$YAY_REPO/includes/Old.php"
+  git -C "$YAY_REPO" add -A; git -C "$YAY_REPO" commit -qm old; git -C "$YAY_REPO" branch -qf main HEAD
+  cat > "$YAY_REPO/includes/Limit.php" <<'PHP'
+<?php
+function giftly_limit() {
+	update_option( 'giftly_old', 2 );
+	$o->update_meta_data( '_giftly_message', 'x' );
+	return (int) apply_filters( 'giftly_message_max', 200 );
+}
+PHP
+  local out; out="$("$YAYH" review diff main)"
+  assert_contains "$out" "public-name	includes/Limit.php	new filter \`giftly_message_max\`: other code will depend on it. List it under Decided"
+  assert_contains "$out" "public-name	includes/Limit.php	new meta key \`_giftly_message\`"
+  case "$out" in *"giftly_old"*) _fail "an existing option was flagged: $out" ;; *) _pass ;; esac
+}

@@ -210,7 +210,8 @@ Code (reuse before you write)
                                    test-only), file:line, kind, name, note. Leads: delete them or call them
   review diff [base] [--plan=P-n]  flag-only findings on this branch's changes: look-alike new functions,
                                    edited/grown/heavy/cross-file/change-log comments, docblock prose,
-                                   files outside the plan (kind, where, message; always exits 0)
+                                   files outside the plan, new public names (hooks, options, meta keys,
+                                   REST namespaces, shortcodes) for Decided (kind, where, message; always exits 0)
 
 E2E (Playwright + wp-env, one site per checkout; reference/e2e.md)
   e2e status                       setup, deps, docker, env (up|down|external) + URL, port, spec files (TSV)
