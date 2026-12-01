@@ -2,6 +2,10 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.26.1)
+- **`/yay:debug` no longer proposes a fix when it couldn't find the cause.** An `open` report (low confidence) now ends with what would settle the cause instead of a recommended fix, as before 0.26.0. Comes with the plugin update.
+- **`yayh roadmap branch` works where git can't add a worktree.** In a sandbox that blocks `.git/worktrees`, it now creates the docs branch in place, prints a `fallback` line, and still converts a single-file `docs/roadmap.md`, so briefs and edits land in `docs/roadmap/`. Comes with the plugin update.
+
 ## 0.26.0 (2026-12-01)
 - **`/yay:brainstorm` and `/yay:plan` are about half as long, and `yayh` does their repeated steps.** The skills now say the goal, the limits and why, and leave the how to the model; rules a linter can check moved out of the prose. Brainstorm went from 39 to 18 lines, plan from 59 to 27. The skills do the same job (the eval scores held or rose). Comes with the plugin update.
   - New `yayh artifact context <ID>`: one call prints the source (for `R-<n>`, its roadmap item), the binding parts of its brief (In one line, Rules and edge cases, Out of scope, Done when, Open questions), artifacts that come from it, open notes, screenshots and editions.

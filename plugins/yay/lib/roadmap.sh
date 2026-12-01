@@ -1169,7 +1169,11 @@ yay_roadmap_branch() {
     branch="$cur"; wt="$root"
   else
     branch="$(yay_branch_name docs "roadmap $(yay_today)")"
-    wt="$(yay_worktree_create "$branch" "$base")"
+    wt="$( (yay_worktree_create "$branch" "$base") 2>/dev/null || true)"
+    if [ -z "$wt" ] || [ ! -d "$wt" ]; then   # a sandbox can block .git/worktrees: branch in place
+      git -C "$root" switch -q -c "$branch" 2>/dev/null || git -C "$root" switch -q "$branch"
+      wt="$root"; printf 'fallback\tno worktree here, branched in place\n'
+    fi
   fi
   wt="$(cd "$wt" && pwd -P)"
   printf 'branch\t%s\nworktree\t%s\n' "$branch" "$wt"
