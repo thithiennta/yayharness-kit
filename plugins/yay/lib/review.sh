@@ -14,6 +14,7 @@
 #   comment-changelog an added comment reads like a change log ("added for", "fixed", "new:")
 #   docblock-prose   a new docblock has more than two lines of prose besides the summary and tags
 #   outside-plan     a changed file isn't named in the plan's tasks
+#   public-name      a new hook, option, meta key, REST namespace or shortcode name: list it under Decided
 yay_review_diff() {
   local base="" plan="" a root mb
   for a in "$@"; do case "$a" in --plan=*) plan="${a#--plan=}" ;; *) base="$a" ;; esac; done
@@ -140,8 +141,48 @@ $files
 EOF
   fi
 
+  # 4. New public names other code will depend on: a decision to write down.
+  local pkind pname
+  while IFS= read -r f; do
+    [ -n "$f" ] && [ -f "$root/$f" ] || continue
+    case "$f" in *.php|*.js|*.jsx|*.ts|*.tsx|*.mjs) ;; *) continue ;; esac
+    _yay_code_is_test "$f" && continue
+    { if git -C "$root" cat-file -e "$mb:$f" 2>/dev/null; then git -C "$root" diff -U0 "$mb" -- "$f" | LC_ALL=C sed -n 's/^+\([^+]\)/\1/p'
+      else cat "$root/$f"; fi; } | _yay_review_public_names | sort -u \
+    | while IFS="$YAY_TAB" read -r pkind pname; do
+        [ -n "$pname" ] || continue
+        git -C "$root" grep -qF -e "$pname" "$mb" -- 2>/dev/null && continue
+        printf 'public-name\t%s\tnew %s `%s`: other code will depend on it. List it under Decided with why (because <file:line, id or judgment>).\n' "$f" "$pkind" "$pname" >> "$out"
+      done
+  done <<EOF
+$files
+EOF
+
   cat "$out"
   LC_ALL=C awk -F '\t' '{ c[$1]++; n++ } END { printf "summary\t%d finding(s)", n; for (k in c) printf "\t%s=%d", k, c[k]; printf "\n" }' "$out" | sort
   rm -f "$out"
   return 0
+}
+
+# _yay_review_public_names < added source lines -> TSV: kind<TAB>name, for each literal
+# hook, option, meta key, REST route or shortcode name the lines introduce.
+_yay_review_public_names() {
+  LC_ALL=C awk '
+    function grab(re, kind,   t, q) {
+      t = $0
+      while (match(t, re)) {
+        q = substr(t, RSTART, RLENGTH); t = substr(t, RSTART + RLENGTH)
+        sub(/^[^"\x27]*["\x27]/, "", q)
+        if (q != "") printf "%s\t%s\n", kind, q
+      }
+    }
+    {
+      grab("(apply_filters|apply_filters_ref_array|applyFilters)\\([[:space:]]*[\"\x27][^\"\x27]+", "filter")
+      grab("(do_action|do_action_ref_array|doAction)\\([[:space:]]*[\"\x27][^\"\x27]+", "action")
+      grab("(add_option|update_option|get_option)\\([[:space:]]*[\"\x27][^\"\x27]+", "option")
+      grab("(update_meta_data|add_meta_data|get_meta)\\([[:space:]]*[\"\x27][^\"\x27]+", "meta key")
+      grab("(add|update|get)_(post|user|term)_meta\\([^,]+,[[:space:]]*[\"\x27][^\"\x27]+", "meta key")
+      grab("register_rest_route\\([[:space:]]*[\"\x27][^\"\x27]+", "REST namespace")
+      grab("add_shortcode\\([[:space:]]*[\"\x27][^\"\x27]+", "shortcode")
+    }'
 }

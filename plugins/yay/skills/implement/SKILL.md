@@ -39,7 +39,7 @@ For each unticked task (or only `--task`):
 ## 4. Finish
 1. `yayh check --plan=P-<n>`: every configured check, each edition the plan touches. Fix what this branch broke; report pre-existing failures apart.
 2. **E2E** (Verify items ending in `(e2e)`, and `commands.e2e` set): `/yay:e2e P-<n>` steps 1–5 in this worktree, specs tagged `@P-<n>`, `yayh e2e run --grep "@P-<n>|@smoke"`, a product bug fixed now, committed as `test(e2e): P-<n> <flow>` with the trailer, `yayh e2e env stop` after. Without Docker: commit the specs, list them **not run**.
-3. **Verify:** `yayh verify P-<n> --run --mark`; a `fail` is this branch's bug (or a wrong check you correct, under **Decided**). Do the other checks you can by hand and mark them ✅ or ⬜ in the plan ("Mark results", `asking.md`); browser-only ones go in the PR's How to test.
+3. **Verify:** `yayh verify P-<n> --run --mark`; a `fail` is this branch's bug (or a wrong check you correct, under **Decided**). Do the other checks you can by hand and mark them ✅ or ⬜ in the plan ("Mark results", `reporting.md`); browser-only ones go in the PR's How to test.
 4. **Reviews** (not with `--no-review`): `yayh review diff <base> --plan=P-<n>`, then two read-only agents in one message, model and effort from `yayh model resolve review --plan=P-<n>`, none of your reasoning: `yay:bug-reviewer` (worktree, base, the plan's Goal as written, the risk-3 tasks as "the hard-to-undo parts", "review this branch for correctness") and `yay:code-reviewer` (worktree, base, `P-<n>`, "review this branch"). Fix each finding (`fix(<scope>): P-<n> …` or `refactor(<scope>): P-<n> reuse …`, with the trailer, re-running the checks it touches) or answer it with a reason. A **blocker** (security hole, lost or corrupted data) is fixed before the PR; if you can't, open it as a draft with the blocker first. Check the reviewers' questions you can; list the rest.
 5. **Knowledge:** `yayh knowledge stale --since=<base>`; update each doc this branch made wrong (`/yay:knowledge-update`'s rules), `yayh knowledge check`, `yayh knowledge stamp <doc>`, commit `docs(knowledge): P-<n> …`.
 6. `yayh plan done P-<n>`: status done, the item's built date when it's its last plan, committed.
@@ -48,12 +48,15 @@ For each unticked task (or only `--task`):
 Fill a body file from `.github/pull_request_template.md` (its comments say what goes where): link `R-`, `BS-`, `UX-<n>` next to `P-<n>` (and the design's mockup path), the `yayh verify` result and e2e specs in Verified, the plan's manual Verify items in How to test, **Decided** and Review. Then `yayh pr open P-<n> --title="<type>(<scope>): P-<n> <summary>" --body-file=<file> [--draft]`; it pushes, opens it and records `pr:`. With `--no-pr`/`--no-push`, or when it prints `skipped`, give the commands it printed instead.
 
 ## 6. Report
-The plan (and, from step 0, that you wrote it and its **Decided** choices), notes settled and written or still open (`BL-<n>`, kind, default), branch, worktree, commits (one line each), the `yayh check` results, pre-existing failures, knowledge updated, the PR URL, and the manual checks left. Mark results as `asking.md` says. The reviews get their own section, one line per reviewer even when clean, never merged:
+The plan (and, from step 0, that you wrote it), notes settled and written or still open (`BL-<n>`, kind, default), branch, worktree, commits (one line each), the `yayh check` results, pre-existing failures, knowledge updated, the PR URL, and the manual checks left. Mark results as `reporting.md` says. **Decided** gets its own section before the reviews, even for the tiny lane: one line per choice the plan or request left open (the lane, each `public-name` from `yayh review diff`, a default, where it hooks in, what's out of scope), each with its proof (`reference/asking.md`). The reviews get their own section, one line per reviewer even when clean, never merged:
 ```
+**Decided**
+- <the choice> because <file:line, an id, or judgment: why>
+
 **Reviews**
 - ✅ Correctness (`yay:bug-reviewer`, with the risk-3 task reviews): clean, or each finding: ✅ fixed, ⚠️ answered with the reason, or ⏭️ parked as BL-<n>
 - ✅ Reuse and comments (`yay:code-reviewer`): clean, or each finding, the same way
 ```
-End with the **Next** line (`asking.md`): `yayh next P-<n>`.
+End with the **Next** line (`reporting.md`): `yayh next P-<n>`.
 
 Don't add tests beyond the plan's test-layer Verify items without adding the item first, or move a test to a costlier layer. Don't commit on the base branch or work in the main checkout once the worktree exists.

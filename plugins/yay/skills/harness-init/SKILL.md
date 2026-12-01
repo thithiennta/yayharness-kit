@@ -61,7 +61,7 @@ If anything under `docs/` looks like **user-facing documentation** rather than h
 ### 4. Confirm
 Show the plan in one short block: the branch, the config summary (name, slug, editions, base, tag format, commands, generated paths), the delete list, and the kit files that will be written. Then ask **one** AskUserQuestion with at most 3 questions:
 - always first: "Wipe and install the yay harness on branch <branch>?" (**Install**, **Keep more paths**, **Cancel**). On **Keep more paths**, its free-text answer names the paths; add them and re-show the delete list, without asking again unless it changed a lot.
-- then the 1–2 most important detection doubts from step 2, each with your guess first as "(Recommended)".
+- then the 1–2 most important detection doubts from step 2, each with your guess first as "(Recommended)" and what detection found for it (`asking.md`).
 
 With `--yes`, ask nothing: use the guesses, still print the plan, and list the guesses under **Decided**. With `--dry-run`, stop here.
 

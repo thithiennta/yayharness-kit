@@ -83,7 +83,7 @@ Fix on a branch, never in the zip: `branch="fix/wporg-review-<n>"` (`<n>` one pa
 
 ## 6. Wrap up
 
-Report the verdict, the counts (upload blockers, review-email issues), the report folder, the fix branch and PR when there is one, and what didn't run (no site, no Plugin Check). End with the **Next** line (`reference/asking.md`): the PR's review after fixes; `/yay:wporg --email` when an email arrives; `/yay:release --bundle --wporg` once the report is clean.
+Report the verdict, the counts (upload blockers, review-email issues), the report folder, the fix branch and PR when there is one, and what didn't run (no site, no Plugin Check). End with the **Next** line (`reference/reporting.md`): the PR's review after fixes; `/yay:wporg --email` when an email arrives; `/yay:release --bundle --wporg` once the report is clean.
 
 ## Don'ts
 - Don't review the repo when a package command exists: WordPress.org sees only the zip.

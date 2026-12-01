@@ -6,7 +6,7 @@ Read by `/yay:roadmap` only when the run needs one of these. The main flow is in
 
 A **vision** request names a direction or an outcome, not items ("make Giftly the go-to gift plugin for B2B stores", "this quarter is about retention"). Items derived from it shape the whole plan, so the questions come before the candidates, not in the step-5 round.
 
-1. **Ask first, once.** Before Plan step 3, one AskUserQuestion (`asking.md`), at most 3 questions, each with your proposal first marked "(Recommended)". Skip any the request, the README's existing **Vision** paragraph or the evidence already answers. Ask nothing when all three are answered.
+1. **Ask first, once.** Before Plan step 3, one AskUserQuestion (`asking.md`), at most 3 questions, each with your proposal first marked "(Recommended)" and its proof (asking.md). Skip any the request, the README's existing **Vision** paragraph or the evidence already answers. Ask nothing when all three are answered.
    - **Who and which edition:** the merchants it's for, and whether it's Free, Pro or both (`yayh config get editions`).
    - **Must-have and by when:** the one outcome that makes the vision true, and the horizon or target version it's due by.
    - **Out of scope:** what people might expect that this vision doesn't cover.
