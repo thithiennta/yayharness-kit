@@ -2,6 +2,9 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.27.0)
+- **New `/yay:issue`: urgent work off the roadmap, as a GitHub issue.** Give it the request in any words or language. It reads the code first, finds an open issue, roadmap item or bug that already covers it, then asks 1–3 questions (always at least one: its reading of the request, then what "done" means, the scope and the deadline), so the issue doesn't go the wrong way. It writes the issue in English (summary, why now, repro or what to build, scope in and out, acceptance checklist, `file:line` notes), shows the draft and posts it with `gh` only after you say so (`--yes` skips that). It also creates a deferred backlog note `BL-<n>` whose links block points to the issue, which `/yay:fix` and `/yay:implement` carry and settle. `/yay:go` routes "create an issue" to it. Comes with the plugin update; run `/yay:harness-update` for the CLAUDE.md table row.
+
 ## 0.26.1 (2026-12-01)
 - **`/yay:debug` no longer proposes a fix when it couldn't find the cause.** An `open` report (low confidence) now ends with what would settle the cause instead of a recommended fix, as before 0.26.0. Comes with the plugin update.
 - **`yayh roadmap branch` works where git can't add a worktree.** In a sandbox that blocks `.git/worktrees`, it now creates the docs branch in place, prints a `fallback` line, and still converts a single-file `docs/roadmap.md`, so briefs and edits land in `docs/roadmap/`. Comes with the plugin update.
