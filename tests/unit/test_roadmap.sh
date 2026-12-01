@@ -533,3 +533,29 @@ PY
   # a plan id asked for directly still expands its whole item
   assert_contains "$("$YAYH" roadmap queue P-7)" "R-5/P-1	done"
 }
+
+test_roadmap_branch_capacity_evidence() {
+  export YAY_REPO; YAY_REPO="$(fixture_repo bare merged)"
+  local out wt src
+  out="$("$YAYH" roadmap branch)"
+  assert_contains "$out" "branch	docs/roadmap-$(date +%Y-%m-%d)"
+  wt="$(printf '%s\n' "$out" | awk -F '\t' '$1 == "worktree" {print $2}')"
+  assert_ok test -d "$wt/docs"
+  assert_eq "$out" "$("$YAYH" roadmap branch)"                     # reused
+  git -C "$YAY_REPO" switch -q -c docs/my-edit
+  assert_contains "$("$YAYH" roadmap branch)" "branch	docs/my-edit"
+  src="$YAY_REPO/$("$YAYH" roadmap source 2>/dev/null || echo docs/roadmap/README.md)"
+  [ -f "$src" ] || src="$YAY_REPO/docs/roadmap.md"
+  "$YAYH" fm set "$src" capacity 8 >/dev/null
+  assert_contains "$("$YAYH" roadmap capacity)" "capacity	8	current"
+  "$YAYH" fm set "$src" velocity "[3, 4, 3]" >/dev/null
+  out="$("$YAYH" roadmap capacity --write)"
+  assert_contains "$out" "capacity	3.5	velocity"
+  assert_eq "3.5" "$("$YAYH" fm get "$src" capacity)"
+  "$YAYH" fm set "$src" velocity "[7, 7]" >/dev/null; "$YAYH" fm set "$src" capacity 8 >/dev/null
+  assert_contains "$("$YAYH" roadmap capacity)" "capacity	8	current	velocity 7 is within 2"
+  out="$("$YAYH" roadmap evidence)"
+  assert_contains "$out" "== roadmap status"
+  assert_contains "$out" "== git log, last 90 days"
+  assert_contains "$out" "== GitHub"
+}

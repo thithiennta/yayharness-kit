@@ -16,6 +16,10 @@
   - New `yayh pr open <P-n|B-n|-> --title= --body-file= [--draft]`: push, open the PR assigned to you, record `pr:` (committed and pushed); with no `origin` or no logged-in `gh`, it prints the commands instead.
   - New `yayh plan done P-n`: status done, plus the roadmap item's `built` date when it's the item's last open plan, committed.
   - New `yayh debug clean`: no `yay:debug` markers and no changed product file. `yayh artifact new bug` takes `found_in=`.
+- **`/yay:roadmap` is 65 lines instead of 169, and `yayh` gathers what it reads.** The rules (ids, versions, closing a sprint, quick edits, one question round, no invented evidence) are unchanged. Comes with the plugin update.
+  - New `yayh roadmap branch`: where to edit (this branch, else today's `docs/roadmap-<date>` worktree, created or reused), converting a single-file roadmap there.
+  - New `yayh roadmap capacity [--write]`: the capacity to plan with and why. Velocity (2+ closed sprints) wins over pace (2+ built items), and either replaces the current capacity only when it differs by 2 dev-days or more.
+  - New `yayh roadmap evidence`: status, check, drift, backlog ideas, open notes, plans, brainstorms and bugs in flight, readme versions, known issues and decisions, 90 days of git log, unmerged branches and GitHub issues, in one call.
 - **`yayh` works inside a sandbox.** On macOS, `mktemp` ignores `TMPDIR` and writes to `/var/folders`, and Xcode's `/usr/bin/git` caches `xcrun` there too. A sandbox (Claude Code's, or `claude plugin eval`) blocks that folder, so `yayh artifact new`, `fm set` and other commands failed or hung, and skills fell back to writing files by hand. `yayh` now keeps its temp files and the `xcrun` cache in `$TMPDIR`. Git works there too: the sandbox blocks the `/usr/bin/git` stub but lets Xcode's real git run by its full path, so when git resolves to the stub, the session-start hook sets `YAY_GIT` to that binary and a `git` function for the session's commands, and `yayh` uses it. In the eval, a plan or brainstorm run now takes 80–115 s instead of 250–700 s and 10–17 turns instead of 12–30. Comes with the plugin update.
 
 ## 0.25.0 (2026-11-30)
