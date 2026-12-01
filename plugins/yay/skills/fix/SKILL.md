@@ -9,76 +9,17 @@ allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 
 Arguments: `$ARGUMENTS`
 
-Fix one bug, minimally, on its own branch. **No fix without a cause:** the bug report's Root cause must be filled in before product code changes. Git rules are in `${CLAUDE_PLUGIN_ROOT}/reference/git-conventions.md`.
+Fix one bug, minimally, on its own branch. **No fix without a cause:** the report's Root cause is filled in before product code changes. Git rules: `${CLAUDE_PLUGIN_ROOT}/reference/git-conventions.md`. Options: `--hotfix` branches from the last release tag (`--from=<tag>` for another) so `/yay:release --hotfix` ships only released code plus the fix; `--test`/`--no-test` write the regression test without asking or skip it for the manual check (default: write it, unless the repo's rules say tests need approval); `--escalate` hands off to `/yay:plan` at once; `--no-worktree`, `--no-pr`, `--no-push`, `--draft` as in `/yay:implement`.
 
-## Options
-
-| Option | Effect |
-|---|---|
-| `<B-n\|slug>` | The bug report to fix. |
-| `<description>` | No report yet. Run a quick inline diagnosis (step 1), which creates `B-<n>` first. |
-| `--hotfix` | Branch `hotfix/b-<n>-<slug>` from the latest release tag (`yayh git last-tag`), so `/yay:release --hotfix` can ship a patch without unreleased work. |
-| `--from=<tag>` | Branch the hotfix from this tag instead. |
-| `--test` / `--no-test` | Write the proposed regression test without asking, or skip it and rely on the manual check. Default: write it, unless the repo's rules say tests need approval (then it's one question in step 4's round). |
-| `--no-worktree` | Branch in the current checkout instead of a worktree. |
-| `--escalate` | Stop and hand off to `/yay:plan --from=B-<n>`. This also happens automatically when the fix outgrows its scope (step 3). |
-| `--no-pr`, `--draft`, `--no-push` | As in `/yay:implement`: the PR is opened by default; `--no-pr` stops after the commit. |
-
-## Steps
-
-### 1. The cause
-- Resolve the report with `yayh artifact resolve <arg>`.
-  - `root-caused` → go.
-  - `open` with low confidence → this becomes a question in the single round (step 4): investigate more (`/yay:debug B-<n>`), or proceed.
-  - `fixed`, `wontfix` or `duplicate` → stop.
-- **No report, only a description:** do a `/yay:debug --quick` pass inline. Create the report with `yayh artifact new bug …` (an attached screenshot is recorded and kept as in `${CLAUDE_PLUGIN_ROOT}/reference/artifacts.md` (Screenshots)), find the cause with `file:line` evidence, and fill in Root cause and Fix options. If the cause isn't clear within a reasonable read, stop and suggest `/yay:debug`.
-- Choose the fix option: the report's recommended one, unless the user says otherwise.
-- Run `yayh backlog open --for=B-<n>`. Settle the notes the fix answers (in the branch, step 2), and keep the others open.
-
-### 2. Branch
-- `branch="$(yayh git branch-name <fix|hotfix> "<bug title>" --id=B-<n>)"`, which gives `fix/b-<n>-<slug>`
-- Hotfix: `from="${from_tag:-$(yayh git last-tag)}"`. Otherwise use `git.baseBranch`.
-- `wt="$(yayh git worktree "$branch" "$from")"`, then `cd "$wt"`. With `--no-worktree`, `git switch -c "$branch" "$from"` instead.
-- Carry the report if it's untracked: `yayh artifact carry "$wt" <report>` (its untracked screenshots go with it).
-- `yayh fm set <report> branch "$branch"`.
-- For a hotfix, check that the bug exists at the tag: are the root-cause lines present there? If they aren't, it's not a hotfix; say so.
-
-### 3. Fix, minimally
-- Change only what the root cause needs, calling the existing helpers the code already has (`yayh code find <verb> <noun>`) rather than writing new ones. Don't touch comments the fix doesn't make wrong. No refactors and no drive-by fixes; write each as a deferred note (`yayh artifact new backlog "<what>" kind=deferred from=B-<n>`). A call the fix can't make (customer-visible behaviour the report doesn't pin down) becomes a decision note with the default you built (`kind=decision default="…"`); it never stops the fix. Commit the notes with the fix.
-- **Escalate** if the fix needs a schema or data migration, touches more than about 3 modules, changes a public API or hook, or needs a design decision. Stop, commit nothing to product code, and run `/yay:plan --from=B-<n> --type=fix`. A planned fix is then built by `/yay:implement`.
-
-### 4. Regression test
-Read the report's Regression test proposal. Put the test at the layer where the **root cause** lives (`${CLAUDE_PLUGIN_ROOT}/reference/testing.md`, "Bugs"): **unit** for logic, **integration** for hooks, storage, REST or WooCommerce objects, and **js** for front-end logic. Follow `/yay:test B-<n>` steps 3–4. Tag it `B-<n>`. When the bug came from a baseline test marked `markTestIncomplete( 'B-<n>: …' )`, `test.fails` or `test.failing`, remove the mark; that test is the regression test. If the layer isn't set up, use the manual check and suggest `/yay:test-init`.
-- Write it (see `--test` / `--no-test`), unless the repo's rules (the project block or `.claude/rules/`) say tests need approval. Only then ask, in **one** AskUserQuestion round, together with the low-confidence question from step 1 if it applies. It must fail without the fix and pass with it; check both.
-
-Without a test, do the report's manual check exactly and record the result.
-
-**E2E regression** (only when `commands.e2e` is set, the repro is a browser click path, and no unit test can catch it, for example a JS, template or checkout-markup bug): follow `/yay:e2e B-<n>` steps 1–5. Write one spec tagged `@B-<n>`, and prove it fails without the fix and passes with it. It's part of the fix, so don't ask about it. When the bug came from a baseline spec marked `test.fail( true, 'B-<n>: …' )`, remove the mark; that spec is the regression test. Without Docker, write it and mark it **not run**.
-
-### 5. Verify and commit
-1. Run the configured checks for what changed (`yayh run lint`, `typecheck`, the relevant `test`). Report pre-existing failures as in `/yay:implement`.
-2. Run `yayh debug markers`. It must print nothing. Run `yayh code unused <base>` too: a fix adds no symbol that nothing calls, so delete each one it lists (or keep it when WordPress calls it by name, and say so).
-3. **Review**: run `yayh review diff <base>`. Spawn one `yay:bug-reviewer` (brief: worktree path, base, the bug's symptom and root cause as the goal, "review this branch for correctness"). When `review diff` reports findings, or the fix is more than about 20 changed lines, also spawn one `yay:code-reviewer` (brief: worktree path, base, "review this branch") in the same message. Set both agents' `model` and `effort` from `yayh model resolve review` (model routing: `${CLAUDE_PLUGIN_ROOT}/reference/models.md`). Fix each finding, or answer it with a reason for the PR's "Review" section. A `blocker` is fixed before the PR (see `/yay:implement` step 4.5). Nothing else blocks.
-4. Update the report:
-   - append `## Fix` with what changed, why it's enough, and how it was verified
-   - `yayh fm set <report> status fixed` (`fixed_in` is set by `/yay:release`)
-5. If the bug is a trap others could hit, add an entry to `docs/knowledge/known-issues.md` (with the evidence). `yayh knowledge check` must pass; then stamp it with `yayh knowledge stamp`.
-6. Commit, staging by path:
-   ```
-   git add -- <changed files> <report> [docs/assets/B-<n>] [<e2e spec>] [docs/knowledge/known-issues.md]
-   git commit -m "fix(<scope>): B-<n> <what is fixed, user-facing wording>" -m "<root cause in one or two lines>" -m "Fixes: B-<n>"
-   ```
-
-### 6. Push and PR
-As in `/yay:implement` step 5: by default, unless `--no-pr`; then print the commands. These things differ:
-- the title is the fix header, `fix(<scope>): B-<n> <what is fixed>`
-- for a hotfix, the base is `git.baseBranch`, and the body says: "Hotfix from `<tag>`; release with `/yay:release patch --hotfix`"
-- record `pr` in the report
-
-### 7. Report
-Give the bug ID, the branch, the change (files), the test (or the manual check and its result), the checks run, the PR URL, and end with the **Next** line (`reference/asking.md`): `yayh next B-<n>`. For a hotfix: `/yay:release patch --hotfix` from this branch.
-
-## Don'ts
-- Don't fix without a root cause, and don't widen the fix beyond it.
-- Don't skip the failing-first check for a regression test.
-- Don't hotfix from the base branch. A hotfix contains only released code plus the fix.
+1. **The cause.** `yayh artifact context <B-n>`. `root-caused`: go. `open` with low confidence: ask in step 4's round whether to investigate more (`/yay:debug B-<n>`) or proceed. `fixed`, `wontfix`, `duplicate`: stop. **Only a description:** do a `/yay:debug --quick` pass inline (`yayh artifact new bug …`, `file:line` evidence, Root cause and Fix options); if the cause isn't clear within a reasonable read, stop and suggest `/yay:debug`. Take the report's recommended fix option unless the user says otherwise. Open notes in the context that the fix answers are settled in the branch; the others stay open.
+2. **Branch.** `yayh start <B-n> [--hotfix[=<tag>]] [--no-worktree]` makes `fix/b-<n>-…` (or `hotfix/…` from the tag), carries the report in and records the branch. Work in the printed worktree. For a hotfix, check that the root-cause lines exist at the tag; if they don't, it isn't a hotfix: say so.
+3. **Fix, minimally.** Only what the root cause needs, calling the helpers the code already has (`yayh code find <verb> <noun>`). Don't touch comments the fix doesn't make wrong. A refactor or drive-by fix becomes `yayh artifact new backlog "<what>" kind=deferred from=B-<n>`; a call the report doesn't pin down (customer-visible behaviour) becomes a `kind=decision default="<what you built>"` note, and never stops the fix. **Escalate** when it needs a schema or data migration, touches more than about 3 modules, changes a public API or hook, or needs a design decision: commit no product code and run `/yay:plan --from=B-<n> --type=fix` (`/yay:implement` builds it).
+4. **Regression test.** At the layer where the **root cause** lives (`${CLAUDE_PLUGIN_ROOT}/reference/testing.md`, "Bugs"): unit for logic; integration for hooks, storage, REST or WooCommerce objects; js for front-end logic. Follow `/yay:test B-<n>` steps 3–4, tag it `B-<n>`, and **prove it fails without the fix and passes with it**. A baseline test marked `markTestIncomplete( 'B-<n>: …' )`, `test.fails` or `test.failing` is the regression test: remove the mark. Layer not set up: use the report's manual check, record the result, suggest `/yay:test-init`. Ask (one AskUserQuestion, with step 1's question if any) only when the repo's rules say tests need approval. **E2E** only when `commands.e2e` is set, the repro is a browser path and no unit test can catch it: `/yay:e2e B-<n>` steps 1–5, one spec tagged `@B-<n>` (remove a `test.fail( true, 'B-<n>: …' )` mark), failing first; without Docker, write it and mark it **not run**.
+5. **Verify and commit.**
+   - `yayh check`: fix what the fix broke, report pre-existing failures apart; delete each unused symbol it lists (unless WordPress calls it by name; say so).
+   - **Review:** `yayh review diff <base>`, then one `yay:bug-reviewer` (worktree, base, the symptom and root cause as the goal, "review this branch for correctness"); add one `yay:code-reviewer` in the same message when `review diff` has findings or the fix is over about 20 lines. Model and effort from `yayh model resolve review`. Fix or answer each finding; a blocker is fixed before the PR.
+   - In the report: append `## Fix` (what changed, why it's enough, how it was verified), then `yayh fm set <report> status fixed` (`/yay:release` sets `fixed_in`).
+   - A trap others could hit gets an entry in `docs/knowledge/known-issues.md` with the evidence (`yayh knowledge check`, then `yayh knowledge stamp`).
+   - Stage by path (code, report, `docs/assets/B-<n>`, spec, known-issues) and commit `git commit -m "fix(<scope>): B-<n> <what is fixed, user-facing>" -m "<root cause in 1-2 lines>" -m "Fixes: B-<n>"`.
+6. **PR.** Body as `/yay:implement` step 5 (for a hotfix it also says: "Hotfix from `<tag>`; release with `/yay:release patch --hotfix`"). `yayh pr open B-<n> --title="fix(<scope>): B-<n> <what is fixed>" --body-file=<file> [--draft]` (it records `pr:`); with `--no-pr` or `skipped`, give the printed commands.
+7. **Report.** Bug ID, branch, the change (files), the test (or manual check and result), the checks, the PR URL, and the **Next** line (`reference/asking.md`): `yayh next B-<n>`, or `/yay:release patch --hotfix` from this branch for a hotfix.

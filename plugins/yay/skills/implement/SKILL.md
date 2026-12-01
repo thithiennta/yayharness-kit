@@ -9,128 +9,51 @@ allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 
 Arguments: `$ARGUMENTS`
 
-Implement a plan exactly, in a worktree, with one commit per task. Given a requirement instead of a plan, write the plan first (step 0), then build it. The rules for branches, commits and PRs are in `${CLAUDE_PLUGIN_ROOT}/reference/git-conventions.md`.
+Build a plan exactly, in its own worktree, one commit per task, and open the PR. Git rules: `${CLAUDE_PLUGIN_ROOT}/reference/git-conventions.md`. Options: `--task=T<n>` does one task; `--continue` resumes an `in-progress` plan at its first unticked task; `--explore` compares two approaches first when there's no brainstorm; `--lane`, `--type` apply to step 0; `--no-worktree`, `--base` go to `yayh start`; `--no-pr`/`--no-push` stop after the last commit and print the push and PR commands; `--draft`; `--no-review` skips reviews (throwaway branches only).
 
-## Options
+## 0. No plan yet
+A requirement, or an `R-`/`BS-`/`B-<n>` with no plan from it: follow `${CLAUDE_PLUGIN_ROOT}/reference/implement-unplanned.md`. It picks the **tiny** lane (no plan file) or the **plan** lane (writes the plan, then step 1).
 
-| Option | Effect |
-|---|---|
-| `<P-n\|slug>` | The plan to build. |
-| `"<requirement>"` | No plan yet: plan this text first (step 0), then build it. |
-| `R-<n>` / `BS-<n>` / `B-<n>` | Build the plan made from this source, or plan it first when there is none (step 0). |
-| `--type=<t>` | Branch and commit type for a plan written in step 0 (default `feat`; `fix` for a bug). |
-| `--task=T<n>` | Do only this task, then stop (still verify, tick and commit it). |
-| `--explore` | For an `R-<n>` or a requirement with no brainstorm: compare two approaches first (a quick brainstorm), then plan and build, all in this session, with one question round. Default: only when the approach isn't obvious. |
-| `--lane=tiny\|plan` | Whether a requirement gets a plan file in step 0 (`small` and `standard` mean `plan`). Default: you pick (see step 0). |
-| `--continue` | Resume an `in-progress` plan in its existing worktree, starting at the first unticked task. |
-| `--no-worktree` | Create the branch in the current checkout (`git switch -c`) instead of a worktree. |
-| `--base=<branch>` | Branch from here instead of `git.baseBranch`. |
-| `--no-pr` / `--no-push` | Stop after the last commit, and print the push and PR commands. Default: push the branch and open the PR, assigned to you. |
-| `--draft` | Open the PR as a draft. |
-| `--no-review` | Skip the reviews (step 4.5). For throwaway branches only. |
+## 1. Load and gate
+- `yayh artifact context <P-n>` and read the plan in full. `yayh plan check` must show no errors (else suggest `/yay:plan --check` and stop). `draft` is buildable (say so); `in-progress` means `--continue`; `done`/`dropped`: stop.
+- Read the project block, the knowledge docs it touches, every file the tasks name, and its `design: UX-<n>` if any: UI tasks build the design's screens, states and copy exactly.
+- **Open notes** (the context lists them): handle each as `/yay:plan` does (**Open notes**): settle what the code or this round now answers and rewrite the tasks and Verify items it changes; apply `Settles: BL-<n>` lines. Edits and settles happen in the branch. What can't be decided stays open and the plan follows its default; it never stops the run.
+- **Hard questions only, once, now** (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`), with any carried from step 0: only a decision that's expensive to undo or only the user can make, at most 3 in one AskUserQuestion. Decide the rest in the plan's spirit and list it under **Decided** in the PR.
 
-## Steps
+## 2. Branch (skip with `--continue`)
+`yayh start <P-n> [--no-worktree] [--base=<b>]` makes the branch and worktree, carries the plan, its source and its notes in, sets the statuses and commits `docs(plan): P-<n> start …`. Work **only** in the printed worktree from here on. A `conflict` line means an id clashes with the base: renumber this branch's artifact (`yayh id next`, its `id:` and every reference) and rename the branch to match. Settle the notes from step 1 here (`yayh backlog settle …`, with the plan edits), and run `yayh run install` once if the worktree needs it.
 
-### 0. No plan yet
-When the argument isn't a plan (a requirement, or an `R-`/`BS-`/`B-<n>` with no plan made from it), read `${CLAUDE_PLUGIN_ROOT}/reference/implement-unplanned.md` and follow it. It picks the lane: **tiny** builds with no plan file, **plan** writes the plan and then continues at step 1. Skip this step when the argument is a plan (`P-<n>`, or text `yayh artifact resolve` finds under `docs/plans/`).
+## 3. Task loop
+For each unticked task (or only `--task`):
+1. **Route it:** `yayh model resolve task --plan=P-<n> --task=T<n>`. `{}` means do it yourself; otherwise delegate it to one `general-purpose` agent with that model and effort, briefed as `${CLAUDE_PLUGIN_ROOT}/reference/models.md` (Per-task delegation) says (on failure: `opus`, `medium`), then review its diff and carry on from step 2.
+2. **Do exactly the task, reusing what exists:** call the helpers it names; before any new function, `yayh code find <verb> <noun>` and `docs/knowledge/helpers.md`. Follow the code rules loaded at session start: small diffs, and no new, grown or reworded comments beyond what WPCS needs. When the plan turns out wrong (in a `strict` repo, `yayh config get workflow.strictness standard`, every change is the second case):
+   - **Same goal, scope and customer-visible behaviour** (a file moved, a hook renamed, an equivalent approach): adapt, edit the task and its Verify items in the same commit, list it under **Decided**.
+   - **Scope or what customers see would change:** stop and tell the user what you found and propose. With nobody to ask, commit what works and report it blocked.
+   - **A decision you can't responsibly make** (wording, product behaviour): build the default that fits, write `yayh artifact new backlog "<question>" kind=decision from=P-<n> default="<what you built>"`, go on.
+   - **The design doesn't fit the code:** build the closest thing in its spirit, update the design file in the same commit, list it under **Decided**.
+   - **Work the plan doesn't list:** don't build it; write a `kind=deferred` note (`from=P-<n>`).
+3. **Verify it:** `yayh check --quick` (lint, typecheck, debug markers, unused symbols: delete a symbol nothing calls unless a later task wires it up; a test isn't a caller). Write the tests for this task's Verify items ending in `(unit)`, `(integration)` or `(js)` as `/yay:test` steps 3–4 say: tagged `P-<n>`, at that layer, failing without the change; run `yayh test run <layer> --id=P-<n>` (integration needs `yayh e2e env start`; without Docker, mark them **not run**). A failure that also fails on the base is pre-existing: report it, don't fix it.
+4. **Risk-3 task** (`yayh plan risk P-<n> T<n>` prints `3`, not with `--no-review`): one `yay:bug-reviewer` (model and effort from `yayh model resolve review --plan=P-<n>`) on the uncommitted diff, briefed with the worktree, the task text and the plan's Goal, none of your reasoning. Fix or answer each finding; it goes under Review in the PR, marked `T<n>`.
+5. **Tick and commit:** `yayh plan tick <plan> T<n>`, then stage by path (never `-A`, never `--no-verify`) the changed files, the plan and the notes it wrote: `git commit -m "<type>(<scope>): P-<n> <task summary>" -m "<why, if not obvious>" -m "Plan: P-<n>"`. Add `Roadmap: R-<n>` on the commit that completes the item.
 
-### 1. Load and gate
-- `plan="$(yayh artifact resolve <arg>)"` (or the plan step 0 found or wrote) and read it in full.
-- `yayh plan check "$plan"` must have no errors. If it does, stop and suggest `/yay:plan --check`.
-- Check the status:
-  - `ready` → go.
-  - `draft` → proceed, and say so in the report (a draft that passes `plan check` is buildable).
-  - `in-progress` → behave as `--continue`.
-  - `done` or `dropped` → stop.
-- Read the project block, the knowledge docs the plan touches, and every file the tasks name. When the plan has `design: UX-<n>`, read the design too: UI tasks build its screens, states and copy exactly, with the components it names.
-- **Pick up open notes:** run `yayh backlog open --for=P-<n>`. These are decisions and later work that earlier steps parked for this plan, its roadmap item or its source, including notes on other branches. Handle each one as `/yay:plan` step 1 describes (**Open notes**, `${CLAUDE_PLUGIN_ROOT}/skills/plan/SKILL.md`): settle the ones the code, the finished work or this round can now answer, and update the plan to match. That means rewriting the tasks and the Verify items they change, and adding a task where a settled decision differs from what an earlier plan already built. Then run `yayh plan check` again. Also apply any `Settles: BL-<n> …` lines the plan carries under `## Risks`. Plan edits and settles happen in the branch: if there's no branch yet, make them right after step 2. A decision that still can't be made stays open, and the plan follows its default. It never stops the run.
-- **Hard questions only, once, now** (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`). Include any carried over from step 0. Ask only if the plan leaves a decision that's expensive to undo or that only the user can make (for example, customer-visible behaviour the plan doesn't pin down): at most 3, in one AskUserQuestion. Everything else the plan leaves open, decide in its spirit and list under **Decided** in the PR. Usually that means no questions at all. Never stop mid-task to ask, unless the plan turns out wrong in a way that changes scope or what customers see (step 3.1).
+## 4. Finish
+1. `yayh check --plan=P-<n>`: every configured check, each edition the plan touches. Fix what this branch broke; report pre-existing failures apart.
+2. **E2E** (Verify items ending in `(e2e)`, and `commands.e2e` set): `/yay:e2e P-<n>` steps 1–5 in this worktree, specs tagged `@P-<n>`, `yayh e2e run --grep "@P-<n>|@smoke"`, a product bug fixed now, committed as `test(e2e): P-<n> <flow>` with the trailer, `yayh e2e env stop` after. Without Docker: commit the specs, list them **not run**.
+3. **Verify:** `yayh verify P-<n> --run --mark`; a `fail` is this branch's bug (or a wrong check you correct, under **Decided**). Do the other checks you can by hand and mark them ✅ or ⬜ in the plan ("Mark results", `asking.md`); browser-only ones go in the PR's How to test.
+4. **Reviews** (not with `--no-review`): `yayh review diff <base> --plan=P-<n>`, then two read-only agents in one message, model and effort from `yayh model resolve review --plan=P-<n>`, none of your reasoning: `yay:bug-reviewer` (worktree, base, the plan's Goal as written, the risk-3 tasks as "the hard-to-undo parts", "review this branch for correctness") and `yay:code-reviewer` (worktree, base, `P-<n>`, "review this branch"). Fix each finding (`fix(<scope>): P-<n> …` or `refactor(<scope>): P-<n> reuse …`, with the trailer, re-running the checks it touches) or answer it with a reason. A **blocker** (security hole, lost or corrupted data) is fixed before the PR; if you can't, open it as a draft with the blocker first. Check the reviewers' questions you can; list the rest.
+5. **Knowledge:** `yayh knowledge stale --since=<base>`; update each doc this branch made wrong (`/yay:knowledge-update`'s rules), `yayh knowledge check`, `yayh knowledge stamp <doc>`, commit `docs(knowledge): P-<n> …`.
+6. `yayh plan done P-<n>`: status done, the item's built date when it's its last plan, committed.
 
-### 2. Branch and worktree (skip with `--continue`)
-1. Get the branch name: `branch="$(yayh git branch-name <plan type> "<plan title>" --id=P-<n>)"`, which gives `<type>/p-<n>-<slug>`.
-2. Create the branch in one of two ways:
-   - **Worktree (default):** `wt="$(yayh git worktree "$branch" <base>)"`, then `cd "$wt"`. From here on you work **only** in the worktree.
-   - **`--no-worktree`:** `git switch -c "$branch" <base>`.
-3. Carry the new artifacts into the branch: `yayh artifact carry "$wt" <plan file> <its from: brainstorm/bug file if untracked> <untracked backlog notes from P-<n>>`, run from the main checkout. Skip this with `--no-worktree`, because untracked files follow the switch. Then run `yayh artifact tidy --yes` from the main checkout: it removes only untracked copies whose exact twin is already committed in another worktree, the leftovers of an earlier carry that didn't finish.
-4. In the branch:
-   - `yayh fm set <plan> status in-progress`
-   - `yayh fm set <plan> branch "$branch"`
-   - if the plan has `roadmap: R-<n>`, run `yayh roadmap set R-<n> status in-progress`
-   - settle the notes step 1 decided (`yayh backlog settle …`) and apply the plan edits they need
-5. Run `yayh id conflicts`. If an ID clashes with the base branch, renumber this branch's artifact with `yayh id next`, then update its `id:` and every reference to it, and rename the branch to match (`git branch -m <type>/p-<new>-<slug>`; nothing is pushed yet).
-6. Commit: `docs(plan): P-<n> start <title>` with the trailer `Plan: P-<n>`. Include the settled notes, the carried notes and the roadmap files the status change touched (`git status -- docs/roadmap docs/roadmap.md`).
+## 5. PR
+Fill a body file from `.github/pull_request_template.md` (its comments say what goes where): link `R-`, `BS-`, `UX-<n>` next to `P-<n>` (and the design's mockup path), the `yayh verify` result and e2e specs in Verified, the plan's manual Verify items in How to test, **Decided** and Review. Then `yayh pr open P-<n> --title="<type>(<scope>): P-<n> <summary>" --body-file=<file> [--draft]`; it pushes, opens it and records `pr:`. With `--no-pr`/`--no-push`, or when it prints `skipped`, give the commands it printed instead.
 
-Install dependencies if the worktree needs them: `yayh run install`, once.
-
-### 3. Task loop
-For each unticked task in order (or only `--task`):
-0. **Route it.** `yayh model resolve task --plan=P-<n> --task=T<n>`. `{}` (the usual case) means do it inline as below. Anything else means delegate the task to one `general-purpose` agent with that model and effort, briefed as in `${CLAUDE_PLUGIN_ROOT}/reference/models.md` (Per-task delegation). If the command fails, delegate on `opus` with `medium` effort. Then review its diff and carry on from step 2 yourself: verify, tick, commit.
-1. **Do exactly the task, reusing what exists.** Call the existing helpers the task names. Before adding any function the plan didn't name, run `yayh code find <verb> <noun>` and check `docs/knowledge/helpers.md`. Follow the code rules loaded at session start (`${CLAUDE_PLUGIN_ROOT}/reference/code-rules.md`): small diffs, and no new, grown or reworded comments beyond what WPCS needs. If the plan turns out wrong:
-   - In a `strict` repo (`yayh config get workflow.strictness standard`), every plan change is the second case: stop and ask.
-   - **Same goal, same scope, same customer-visible behaviour** (a file moved, a hook or API has another name, an approach fails and an equivalent one works, a task needs one more file): adapt. Edit the task text (and its Verify items) in the same commit as the code, and list the change under **Decided** in the PR. Don't stop.
-   - **The scope or what customers see would change** (a new setting, different behaviour, another edition, a much bigger change): stop and tell the user what you found and what you propose. With their agreement, edit the plan first, then continue. With nobody to ask, commit what works and report it as blocked.
-   - **A decision the plan doesn't settle and you can't responsibly make** (customer-visible wording, a behaviour product must choose, an outcome that depends on other work): don't stop. Take the default that fits the plan, write it as a decision note (`yayh artifact new backlog "<question>" kind=decision from=P-<n> default="<what you built>" [affects=…]`), and go on. Any later plan that touches this one finds the note and settles it.
-   - **The design doesn't fit the code** (a component it names doesn't exist, a state it missed): build the closest thing in the design's spirit, update the design file in the same commit (its Screens, States or Copy), and list it under "Decided" in the PR.
-   - **Work you find that the plan doesn't list** (a follow-up, an adjacent gap, a nice-to-have): don't build it. Write a `kind=deferred` note (`from=P-<n>`, plus `affects=` when you know which item it belongs to).
-2. **Verify the task:** run the configured checks that apply to what changed:
-   - `yayh run lint`, or the linter on the changed files if the project block says how
-   - `yayh run typecheck` for TS changes
-   - the tests for this task's Verify items that end in `(unit)`, `(integration)` or `(js)`. Write them in the same task, following `/yay:test` steps 3–4: tag them `P-<n>`, put them at the layer the item names (an older plan's Tests line counts too: each `[layer]` item on it is a test), and prove that they fail without the change. Run them with `yayh test run <layer> --id=P-<n>`. Integration needs this worktree's tests site (`yayh e2e env start`); without Docker, write the tests and mark them **not run**.
-   - `yayh code unused <base>`: every symbol this task added has a caller. Delete one that doesn't, unless a later task wires it up. A test alone isn't a caller.
-
-   A failure your change can't explain that also fails on the base branch is pre-existing: report it, don't fix it.
-3. **Risk-3 tasks get a review before the commit** (`yayh plan risk P-<n> T<n>` prints `3`; skipped with `--no-review`). Spawn one read-only `yay:bug-reviewer` with the Agent tool's `model` and `effort` both set from `yayh model resolve review --plan=P-<n>`. Its brief: the worktree path, "review the uncommitted diff (`git diff`, plus untracked files) of task T<n>", the task's text, and the plan's **Goal**, with none of your reasoning. Fix each finding before committing, or answer it with a reason. Either way it goes under "Review" in the PR, marked `T<n>`. The final review (step 4.5) still runs on the whole branch; this one catches a data, money or background-job mistake while it's still one task's diff.
-4. **Tick the task:** `yayh plan tick <plan> T<n>`.
-5. **Commit** the code and the ticked plan together:
-   ```
-   git add -- <files you changed> <plan file> [docs/assets/<id> of each carried artifact, on the first commit]
-   git commit -m "<type>(<scope>): P-<n> <task summary>" -m "<why, if not obvious>" -m "Plan: P-<n>"
-   ```
-   Commit the backlog notes the task wrote along with it. Add `Roadmap: R-<n>` on the commit that completes the item. Stage by path. Never use `git add -A` (other people's untracked files, and the generated paths the hooks guard). If a hook rejects the commit, fix the cause; never use `--no-verify`.
-
-### 4. Finish
-1. Run all of `lint`, `typecheck` and `build` that exist in the config (`yayh run <name>`), and the tests with `yayh test run all` (every configured layer: unit, integration when the tests site is up, and js; it falls back to `commands.test`). For `build` with editions, build each edition the plan touches (`edition=<e>`). Report pre-existing failures separately (compare with the base, as in step 3.2).
-2. **E2E** (when Verify has items ending in `(e2e)`, or an older plan's E2E line isn't `none`, and `commands.e2e` is set): follow `/yay:e2e P-<n>` steps 1–5 in this worktree. Write the specs, tagged `@P-<n>`. Run `yayh e2e run --grep "@P-<n>|@smoke"` against this worktree's own site (`yayh e2e env start` gives it its own port). Classify any failure: a product bug is yours to fix now, since it's this branch's code. Commit as `test(e2e): P-<n> <flow>` with the `Plan:` trailer. Without Docker, write and commit the specs anyway, and list them as **not run** in the PR. When you're done, stop the site with `yayh e2e env stop`.
-3. Walk through the plan's **Verify** list (it includes the design's Acceptance checks). Run `yayh verify P-<n> --run --mark`: every ``- `command` → expected`` check runs and gets ✅ or ❌ in the plan, and a `fail` is a bug in this branch to fix now (or a wrong check, which you correct in the plan, saying so under **Decided**). Do the other checks you can by hand (WP-CLI against `yayh config get site.wpPath`, reading the output), and start each one in the plan with ✅ when it passed or ⬜ when it's left for the reviewer ("Mark results" in `${CLAUDE_PLUGIN_ROOT}/reference/asking.md`). List the checks only a human can do (browser flows) for the PR, and paste the `verify` result into its Verified section.
-4. Run `yayh debug markers`. It must be empty. Then run `yayh code unused <base>` and deal with each symbol it lists: delete it, or call it where the plan needs it. Keep one only when WordPress or WooCommerce calls it by name (an override, a callback named in a string), and say so under **Decided** in the PR.
-5. **Review: correctness, then reuse and comments** (skip with `--no-review`):
-   - Run `yayh review diff <base> --plan=P-<n>`.
-   - Spawn two read-only agents in parallel (one message), each with the Agent tool's `model` and `effort` both set from `yayh model resolve review --plan=P-<n>` (model routing: `${CLAUDE_PLUGIN_ROOT}/reference/models.md`). Don't pass your own reasoning to either, so their reads stay independent.
-     - `yay:bug-reviewer`. Its brief: the worktree path, the base branch, and the plan's **Goal** paragraph copied as it is, the tasks `yayh plan risk P-<n>` rates 3 (their text, as "the hard-to-undo parts"), and "review this branch for correctness".
-     - `yay:code-reviewer`. Its brief: the worktree path, the base branch, `P-<n>`, and "review this branch".
-   - For each finding, either fix it or answer it:
-     - **Fix:** the change the finding names. Commit `fix(<scope>): P-<n> <what>` for a correctness finding, or `refactor(<scope>): P-<n> reuse <helper>` / `refactor(<scope>): P-<n> restore comments`, with the `Plan:` trailer, then re-run the checks the change touches. A bug fix gets a test at the cheapest layer that proves it, when it's a real risk.
-     - **Answer:** you disagree, with a reason. It goes in the PR under "Review".
-   - **A `blocker`** (a security hole, or data lost or corrupted) is fixed before the PR, never answered away. If you can't fix it, open the PR as a draft and put the blocker first in its body.
-   - Each reviewer's **Questions**: check the ones you can, and list the rest for the human reviewer.
-6. Run `yayh knowledge stale --since=<base>`. For each doc this branch made wrong, update it now on this branch, following `/yay:knowledge-update`'s rules. Then `yayh knowledge check` must pass, and you run `yayh knowledge stamp <doc>`. Commit it as `docs(knowledge): P-<n> …`.
-7. Run `yayh fm set <plan> status done`. If the plan has `roadmap: R-<n>` and it's the item's last open plan, also run `yayh roadmap set R-<n> built "$(date +%Y-%m-%d)"` (with `started`, set when the item went in-progress, it's the item's pace record for `yayh roadmap pace`). Commit both as `docs(plan): P-<n> complete`, with the roadmap files (`git status -- docs/roadmap docs/roadmap.md`).
-
-### 5. Push and PR
-Do this by default, without asking. With `--no-pr` or `--no-push`, skip it and end the report with the exact commands (`git push -u origin <branch>` and the `gh pr create …` line). If there's no `origin` remote, or `gh` isn't installed or logged in, skip it the same way, and say why (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`).
-```
-git push -u origin "$branch"
-gh pr create --base <base> --head "$branch" --assignee @me [--draft] \
-  --title "<type>(<scope>): P-<n> <plan title, lowercase summary>" --body-file <tmp>
-```
-Fill the PR body from `.github/pull_request_template.md`, following its comments. Also:
-- link `R-<n>`, `BS-<n>` and `UX-<n>` next to `P-<n>`, and a design's mockup path when one exists (reviewers regenerate it with `/yay:design UX-<n> --mockup`)
-- paste the `yayh verify` result into Verified, with e2e specs by tag (passed, or not run), and build How to test from the plan's manual Verify items
-
-Then record the PR number with `yayh fm set <plan> pr <number>`, and commit and push that.
-
-### 6. Report
-Give the plan (and, when step 0 wrote it, that it did, with its task count and any **Decided** planning choices), the notes settled and the notes written or still open (`BL-<n>`, kind, default), the branch, the worktree path, the commits (one line each), the checks and their results, the pre-existing failures, the knowledge updated, the PR URL, and the manual checks left for the reviewer. End with the **Next** line (`reference/asking.md`): `yayh next P-<n>` (the plan is done, so this is the most urgent other work).
-
-Mark the checks and the review lines as "Mark results" says (`reference/asking.md`). The reviews get a section of their own, one line per reviewer, even when a reviewer found nothing. Never merge the two into one list:
+## 6. Report
+The plan (and, from step 0, that you wrote it and its **Decided** choices), notes settled and written or still open (`BL-<n>`, kind, default), branch, worktree, commits (one line each), the `yayh check` results, pre-existing failures, knowledge updated, the PR URL, and the manual checks left. Mark results as `asking.md` says. The reviews get their own section, one line per reviewer even when clean, never merged:
 ```
 **Reviews**
 - ✅ Correctness (`yay:bug-reviewer`, with the risk-3 task reviews): clean, or each finding: ✅ fixed, ⚠️ answered with the reason, or ⏭️ parked as BL-<n>
 - ✅ Reuse and comments (`yay:code-reviewer`): clean, or each finding, the same way
 ```
+End with the **Next** line (`asking.md`): `yayh next P-<n>`.
 
-## Don'ts
-- Don't implement anything the plan doesn't list. Write follow-ups as deferred notes (`yayh artifact new backlog "<what>" kind=deferred from=P-<n>`).
-- Don't stop for a decision you can park: build the default and write the decision note.
-- Don't add tests beyond the plan's test-layer Verify items without adding the item first (with its layer). Don't move a test to a costlier layer than the plan says.
-- Don't work in the main checkout once the worktree exists. Don't commit on the base branch.
+Don't add tests beyond the plan's test-layer Verify items without adding the item first, or move a test to a costlier layer. Don't commit on the base branch or work in the main checkout once the worktree exists.
