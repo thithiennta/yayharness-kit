@@ -154,7 +154,7 @@ status: draft | ready | dropped
 from: BS-3                      # brainstorm, roadmap item, bug or plan
 surfaces: [admin, checkout]     # where it shows: admin, product, cart, checkout, my-account, block, email
 editions: [free, pro]
-mockup: .yay/designs/express-checkout-buttons.html   # optional local preview (gitignored)
+mockup: .yay/designs/express-checkout-buttons.html   # optional clickable local prototype (gitignored)
 created: 2026-11-10
 ```
 Body: Job, Where it lives, Flow, Screens (one `###` per screen, each with an ASCII wireframe in a code block and the existing components it reuses), States (empty, saving, success, error, no permission, Pro in Free), Copy, Accessibility, Decisions, Acceptance. `/yay:design` writes it and `yayh design check` validates it. A plan that builds it sets `design: UX-<n>`. Its UI tasks name the screen they build, and its Verify includes the Acceptance checks.

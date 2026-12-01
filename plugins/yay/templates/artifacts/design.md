@@ -21,7 +21,7 @@ created: {{today}}
 1.
 
 ## Statechart
-<!-- Only when the feature stores a status with 3+ states that change on user or system events (a return request, a points balance, a booking). One ```mermaid block with stateDiagram-v2, states named as the user sees them, each transition labelled with its event. Every transition gets an Acceptance line. Otherwise delete this section. -->
+<!-- Only when the feature stores a status with 3+ states that change on user or system events (a return request, a points balance, a booking). One ```mermaid block with stateDiagram-v2 from the user's point of view: states named as the user sees them, each transition `A --> B: <event>, <who>`, the ways out (cancel, reject, expire) and the end states (`--> [*]`). Behaviour, not classes or tables. Every transition gets an Acceptance line. Otherwise delete this section. -->
 
 ## Screens
 <!-- One ### per screen or state that looks different. Each: a wireframe in a ``` block, then one line per element: what it is, the existing component or pattern it reuses (with its file), and how it behaves. -->

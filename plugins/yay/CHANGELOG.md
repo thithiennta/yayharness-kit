@@ -2,6 +2,9 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.29.0)
+- **`/yay:design --mockup` makes a prototype you can click.** The HTML preview now shows one state at a time with a switcher bar, the primary button runs saving then success (or error with "Simulate an error"), links move between screens along the Flow, and a statechart's transitions are buttons. Still one self-contained file in `.yay/designs/`, nothing saved. The skill is also shorter: section guidance lives in the design template's comments only. Comes with the plugin update.
+
 ## 0.28.1 (2026-12-01)
 - Released without the eval suite (no skill text changed since 0.28.0).
 - **PRs open again when another gh account has a bad token.** `yayh pr open`, `yayh doctor` and the roadmap PR step checked `gh auth status`, which fails when any signed-in gh account (even an inactive one) has an expired token, so skills printed the push and PR commands instead of opening the PR. They now check only the active account (`gh auth status --active`, falling back to the plain check on older gh). Comes with the plugin update.
