@@ -559,3 +559,17 @@ test_roadmap_branch_capacity_evidence() {
   assert_contains "$out" "== git log, last 90 days"
   assert_contains "$out" "== GitHub"
 }
+
+test_roadmap_branch_falls_back_in_place() {
+  export YAY_REPO; YAY_REPO="$(_rrepo)"
+  local out
+  git -C "$YAY_REPO" add -A && git -C "$YAY_REPO" commit -qm init
+  mkdir -p "$YAY_REPO/.claude/worktrees"
+  : > "$YAY_REPO/.claude/worktrees/roadmap-$(date +%Y-%m-%d)"   # a file where the worktree would go
+  out="$("$YAYH" roadmap branch)"
+  assert_contains "$out" "fallback	no worktree here"
+  assert_contains "$out" "worktree	$(cd "$YAY_REPO" && pwd -P)"
+  assert_eq "docs/roadmap-$(date +%Y-%m-%d)" "$(git -C "$YAY_REPO" branch --show-current)"
+  assert_contains "$out" "split	docs/roadmap.md -> docs/roadmap/"
+  assert_ok test -d "$YAY_REPO/docs/roadmap"
+}
