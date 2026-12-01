@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: debug-bisect
+tags: [debug,bisect]
+runs: 2
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 80
+  timeout_seconds: 1800
+  allowed_tools: [Bash, Read, Write, Edit, Grep, Glob, Skill, Agent]

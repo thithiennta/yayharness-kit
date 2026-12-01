@@ -30,6 +30,10 @@ Behaviour checks for the `/yay:*` skills, run with `claude plugin eval`. Each ca
 | `plan-keeps-screenshot` | A plan request with a screenshot path (`shots/preview-overlap.png`): the image is copied to `docs/assets/P-1/` and linked from the plan, with a Seen-in-screenshot line and a Verify check for what it shows. No code. |
 | `wporg-planted-violations` | "Review it like the plugin team would, report only" on quick-share-buttons (the local skill's planted plugin, now harnessed with a package command): `/yay:wporg` builds and checks the zip, then reports the Text Domain, Stable tag, `Update URI`, trialware gate, activation ping, nonce-less and capability-less handler, unprepared SQL, CDN script, upsell notice and 3-letter prefix, blockers apart from review issues, with a checklist ID on each, and changes no plugin file. |
 | `wporg-fix-from-email` | A pasted review email for event-countdown-kit: every unescaped echo (not only the example), the generic function, option and transient names, and the external service in the readme are fixed on a `fix/` branch with one commit per checklist ID, and `reply.md` is a short reply that lists no changes. |
+| `fix-hotfix-from-tag` | "Hotfix B-2" on a repo where dev has an unreleased commit after the v1.2.0 tag: a `hotfix/…` branch from the tag, the fix and its test, nothing from dev. |
+| `implement-continue` | `/yay:implement P-1 --continue` on its branch with T1 done: builds T2 and T3 with Plan trailers, never touches T1's file again. |
+| `roadmap-close-sprint` | "Close sprint 1" with one item done and two open: `yayh roadmap close 1`, the dev-days, and each open item carried to Sprint 2 or Later against its capacity, without asking. |
+| `debug-bisect` | `/yay:debug … --bisect=v1.2.0` on six commits: bisects to the planted `rtrim` commit, gives file:line and confidence, changes no product code. A slash prompt loads the skill without the Skill tool, so it has no fires grader. |
 
 ## Run
 
