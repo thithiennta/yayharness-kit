@@ -2,7 +2,8 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.28.1)
+## 0.28.1 (2026-12-01)
+- Released without the eval suite (no skill text changed since 0.28.0).
 - **PRs open again when another gh account has a bad token.** `yayh pr open`, `yayh doctor` and the roadmap PR step checked `gh auth status`, which fails when any signed-in gh account (even an inactive one) has an expired token, so skills printed the push and PR commands instead of opening the PR. They now check only the active account (`gh auth status --active`, falling back to the plain check on older gh). Comes with the plugin update.
 
 ## 0.28.0 (2026-12-01)
