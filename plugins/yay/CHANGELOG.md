@@ -10,6 +10,7 @@
 - **Every report says what was decided, and why.** `/yay:implement` (both lanes) and `/yay:fix` now end with a **Decided** section before Reviews: one line per choice the plan or request left open, each with `because <file:line, an id, or judgment: why>`. The PR template's Decided comment asks for the same. Run `/yay:harness-update` to pick up the PR template.
   - New `yayh review diff` finding `public-name`: a new hook, option, meta key, REST namespace or shortcode name that the base branch doesn't have yet. Other code will depend on it, so it goes under Decided with its reason.
 - **Reporting rules moved to `reference/reporting.md`.** Push and PR by default, the `Next:` line, result icons, lessons and words-as-options are unchanged, only moved; the session-start hook now loads both files.
+- **`yayh pr open -` works.** The no-artifact form (tiny-lane changes, roadmap edits) failed with `unknown option -`, so those PRs were never opened and the skills printed the commands instead. Comes with the plugin update.
 
 ## 0.27.0 (2026-12-01)
 - Released without a test run (the kit code is unchanged since the last green full run on 2026-12-01).
