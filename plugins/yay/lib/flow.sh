@@ -159,7 +159,7 @@ yay_pr_open() {
   local id="" title="" body="" draft="" base="" a root branch url num rel
   for a in "$@"; do
     case "$a" in --title=*) title="${a#--title=}" ;; --body-file=*) body="${a#--body-file=}" ;;
-      --draft) draft=--draft ;; --base=*) base="${a#--base=}" ;; -*) yay_die "unknown option $a" ;; *) id="$a" ;; esac
+      --draft) draft=--draft ;; --base=*) base="${a#--base=}" ;; -) id=- ;; -*) yay_die "unknown option $a" ;; *) id="$a" ;; esac
   done
   [ -n "$id" ] && [ -n "$title" ] && [ -n "$body" ] || yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>]"
   [ -f "$body" ] || yay_die "no body file $body"

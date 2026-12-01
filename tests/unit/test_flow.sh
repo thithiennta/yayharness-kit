@@ -118,5 +118,7 @@ test_debug_clean_and_pr_open_without_remote() {
   assert_contains "$out" "skipped	no origin remote"
   assert_contains "$out" "command	git push -u origin fix/b-1-something"
   assert_contains "$out" "gh pr create --base dev --head fix/b-1-something"
+  out="$("$YAYH" pr open - --title="chore: tiny" --body-file="$body")"; assert_eq 0 "$?"   # no artifact
+  assert_contains "$out" "skipped	no origin remote"
   rm -f "$body"
 }
