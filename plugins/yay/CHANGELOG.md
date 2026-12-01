@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.26.1)
+## 0.26.1 (2026-12-01)
 - **`/yay:debug` no longer proposes a fix when it couldn't find the cause.** An `open` report (low confidence) now ends with what would settle the cause instead of a recommended fix, as before 0.26.0. Comes with the plugin update.
 - **`yayh roadmap branch` works where git can't add a worktree.** In a sandbox that blocks `.git/worktrees`, it now creates the docs branch in place, prints a `fallback` line, and still converts a single-file `docs/roadmap.md`, so briefs and edits land in `docs/roadmap/`. Comes with the plugin update.
 
