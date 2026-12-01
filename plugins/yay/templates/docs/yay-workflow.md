@@ -63,6 +63,11 @@ Do the same for R-2 and R-3. A small item can go straight to `/yay:implement R-2
   /yay:debug "what you see, in plain words"   # root cause with file:line evidence → B-1
   /yay:fix B-1                                # minimal fix + regression test + PR
   ```
+- **Urgent work that isn't on the roadmap:**
+  ```
+  /yay:issue "what's needed, in your words"   # asks 1-3 questions, shows the draft, posts it → #12 + BL-3
+  /yay:fix "#12 …"  or  /yay:implement "#12 …"  # the PR says Closes #12
+  ```
 - **Tell the lead or the team:**
   ```
   /yay:report idea "your notes, in any order"   # an idea: the problem, the idea, what you need
