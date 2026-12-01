@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.26.0)
+## 0.26.0 (2026-12-01)
 - **`/yay:brainstorm` and `/yay:plan` are about half as long, and `yayh` does their repeated steps.** The skills now say the goal, the limits and why, and leave the how to the model; rules a linter can check moved out of the prose. Brainstorm went from 39 to 18 lines, plan from 59 to 27. The skills do the same job (the eval scores held or rose). Comes with the plugin update.
   - New `yayh artifact context <ID>`: one call prints the source (for `R-<n>`, its roadmap item), the binding parts of its brief (In one line, Rules and edge cases, Out of scope, Done when, Open questions), artifacts that come from it, open notes, screenshots and editions.
   - New `yayh artifact decide <BS-n> "<direction>"`: sets `decision` and `status: decided` in one step.
