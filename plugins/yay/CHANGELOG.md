@@ -2,6 +2,9 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.28.1)
+- **PRs open again when another gh account has a bad token.** `yayh pr open`, `yayh doctor` and the roadmap PR step checked `gh auth status`, which fails when any signed-in gh account (even an inactive one) has an expired token, so skills printed the push and PR commands instead of opening the PR. They now check only the active account (`gh auth status --active`, falling back to the plain check on older gh). Comes with the plugin update.
+
 ## 0.28.0 (2026-12-01)
 - **Questions come with proof, and fewer of them.** `reference/asking.md` is rewritten around how good engineers and recent agent studies say to ask. Comes with the plugin update (the session-start hook loads the rules); nothing to run in plugin repos.
   - **When:** read the request first (a question gets an answer, not a build; two readings make the first question), look in the code, config, artifacts, knowledge and lessons before asking, run a coverage check (reading, customers, Free/Pro, data, money, scope, what ships: Clear, Partial or Missing), ask only one-way doors, and let what can wait wait for the report.

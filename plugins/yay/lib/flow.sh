@@ -169,7 +169,7 @@ yay_pr_open() {
   local why=""
   git -C "$root" remote get-url origin >/dev/null 2>&1 || why="no origin remote"
   [ -n "$why" ] || command -v gh >/dev/null 2>&1 || why="gh isn't installed"
-  [ -n "$why" ] || gh auth status >/dev/null 2>&1 || why="gh isn't logged in"
+  [ -n "$why" ] || yay_gh_logged_in || why="gh isn't logged in"
   if [ -n "$why" ]; then
     printf 'skipped\t%s\n' "$why"
     printf 'command\tgit push -u origin %s\n' "$branch"
