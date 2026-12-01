@@ -8,6 +8,12 @@ YAY_KIT_ROOT="${YAY_KIT_ROOT:-$(cd "$YAY_LIB_DIR/.." && pwd)}"
 yay_die()  { printf 'yayh: %s\n' "$*" >&2; exit 1; }
 yay_warn() { printf 'yayh: %s\n' "$*" >&2; }
 
+# yay_gh_logged_in: the active gh account works. A broken token on another, inactive
+# account makes plain `gh auth status` fail; `--active` (gh 2.40+) checks only the one gh uses.
+yay_gh_logged_in() {
+  gh auth status --active >/dev/null 2>&1 || gh auth status >/dev/null 2>&1
+}
+
 # yay_mktemp [-d]: a temp file (or dir) under $TMPDIR. macOS mktemp ignores TMPDIR
 # without a template and writes to the per-user /var/folders dir, which a sandbox
 # (claude plugin eval, Claude Code's sandbox) blocks; it only allows $TMPDIR.

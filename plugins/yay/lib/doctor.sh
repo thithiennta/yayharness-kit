@@ -23,7 +23,7 @@ yay_doctor() {
   if [ -n "$e" ]; then _yay_doc ok json "reads JSON with $e"
   else _yay_doc fail json "none of jq, node, php or python3" "install jq (brew install jq)"; fi
   if ! command -v gh >/dev/null 2>&1; then _yay_doc warn gh "not installed: PRs stay local" "brew install gh && gh auth login"
-  elif gh auth status >/dev/null 2>&1; then _yay_doc ok gh "logged in"
+  elif yay_gh_logged_in; then _yay_doc ok gh "logged in"
   else _yay_doc warn gh "not logged in: PRs stay local" "gh auth login"; fi
 
   root="$(yay_repo_root 2>/dev/null)" || { _yay_doc fail repo "not inside a git repo" "cd into the plugin repo"; [ "$YAY_DOCTOR_FAILS" -eq 0 ]; return; }

@@ -1232,7 +1232,7 @@ yay_roadmap_evidence() {
   done
   _ev "git log, last 90 days" "$(git -C "$root" log --since=90.days --oneline 2>/dev/null | sed -n 1,40p)"
   _ev "branches not merged into $base" "$(git -C "$root" branch --no-merged "$base" --format='%(refname:short)' 2>/dev/null | sed -n 1,30p)"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1 && git -C "$root" remote get-url origin >/dev/null 2>&1; then
+  if command -v gh >/dev/null 2>&1 && yay_gh_logged_in && git -C "$root" remote get-url origin >/dev/null 2>&1; then
     _ev "GitHub open issues" "$(cd "$root" && gh issue list --state open --limit 100 2>/dev/null)"
     _ev "GitHub open PRs" "$(cd "$root" && gh pr list --state open 2>/dev/null)"
   else

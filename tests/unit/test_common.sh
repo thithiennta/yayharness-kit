@@ -57,3 +57,16 @@ test_yay_git_routes_git_calls() {
   assert_eq "file" "$(env -u YAY_GIT bash -c ". '$KIT/lib/common.sh'; type -t git")"
   rm -rf "$d"
 }
+
+test_gh_logged_in_ignores_a_broken_inactive_account() {
+  local bin; bin="$(mktemp -d "${TMPDIR:-/tmp}/ghbin.XXXXXX")"
+  # gh 2.40+: plain `auth status` fails when any account's token is bad; --active passes.
+  printf '#!/bin/sh\ncase "$*" in "auth status --active") exit 0 ;; "auth status") exit 1 ;; esac\nexit 3\n' > "$bin/gh"; chmod +x "$bin/gh"
+  assert_ok env PATH="$bin:$PATH" bash -c ". '$KIT/lib/common.sh'; yay_gh_logged_in"
+  # older gh without --active: falls back to plain `auth status`.
+  printf '#!/bin/sh\ncase "$*" in "auth status") exit 0 ;; esac\nexit 1\n' > "$bin/gh"
+  assert_ok env PATH="$bin:$PATH" bash -c ". '$KIT/lib/common.sh'; yay_gh_logged_in"
+  printf '#!/bin/sh\nexit 1\n' > "$bin/gh"
+  assert_fails env PATH="$bin:$PATH" bash -c ". '$KIT/lib/common.sh'; yay_gh_logged_in"
+  rm -rf "$bin"
+}
