@@ -1,7 +1,7 @@
 ---
 id: P-10
 title: Yay board: see and run work across the plugins (tmux and web)
-status: in-progress
+status: done
 from: BS-6
 roadmap:
 design:
