@@ -39,6 +39,31 @@ let shown = [];
 let view = "current";
 let query = "";
 let pending = [];
+const busy = new Map();
+const loadingRepos = new Set();
+let loads = 0;
+const key = (it) => it.repo + "/" + it.id;
+const spin = '<span class="spin" aria-hidden="true"></span>';
+
+function track(p) {
+  loads++; $("bar").hidden = false;
+  return p.finally(() => { if (--loads === 0) $("bar").hidden = true; });
+}
+
+async function onCard(it, label, fn) {
+  busy.set(key(it), label); render();
+  try { await track(fn()); } catch (err) { toast(err.message); }
+  await refresh(true);
+  busy.delete(key(it)); render();
+}
+
+async function onButton(b, label, fn) {
+  const was = b.innerHTML; b.disabled = true; b.innerHTML = spin + label;
+  try { await track(fn()); } catch (err) { toast(err.message); }
+  b.disabled = false; b.innerHTML = was;
+}
+
+const skeleton = () => `<section class="lane"><div class="cols">${COLS.map(([k, name], n) => `<section class="col"><div class="col-head">${glyph(k)}${name}</div><div class="stack">${n < 4 ? '<div class="sk"></div>'.repeat(n % 2 + 1) : ""}</div></section>`).join("")}</div></section>`;
 
 const api = {
   load: (repos) => call("GET", "/api/board?repos=" + encodeURIComponent(repos.join(","))),
@@ -106,11 +131,12 @@ function card(it) {
     sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
     it.owner && it.owner !== "-" ? avatar(it.owner) : "",
   ].join("");
-  return `<article class="card${it.session === "waiting" ? " wait" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+  const b = busy.get(key(it));
+  return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
     <div class="c-title">${esc(it.title)}</div>
     ${meta ? `<div class="c-row">${meta}</div>` : ""}
-    ${a ? `<div class="c-act"><button class="act ${a[0]}" data-do="main">${a[1]}</button></div>` : ""}
+    ${b ? `<div class="c-busy">${spin}${esc(b)}</div>` : a ? `<div class="c-act"><button class="act ${a[0]}" data-do="main">${a[1]}</button></div>` : ""}
   </article>`;
 }
 
@@ -135,6 +161,7 @@ function sprintText(r, items) {
 function render() {
   const lanes = shown.map((slug) => {
     const r = repo(slug);
+    if (loadingRepos.has(slug)) return `<div class="lane-head"><h2>${esc(r.name)}</h2><span>${spin}Loading…</span></div>` + skeleton();
     const items = data.items.filter((i) => i.repo === slug && inView(i));
     const cols = COLS.map(([k, name]) => {
       const list = items.filter((i) => col(i) === k);
@@ -153,7 +180,7 @@ function render() {
     const on = shown.includes(r.slug), home = r.slug === data.home;
     const open = on ? data.items.filter((i) => i.repo === r.slug && i.stage !== "done" && !i.dropped).length : "";
     const w = data.items.filter((i) => i.repo === r.slug && i.session === "waiting").length;
-    return `<li><button class="plug${on ? " on" : ""}${home ? " home" : ""}" data-plug="${esc(r.slug)}" aria-pressed="${on}" title="${home ? "This repo" : on ? "Hide" : "Show"}"><span class="box"></span>${esc(r.name)}${w ? `<span class="w">${w}</span>` : ""}<span class="n">${open}</span></button></li>`;
+    return `<li><button class="plug${on ? " on" : ""}${home ? " home" : ""}" data-plug="${esc(r.slug)}" aria-pressed="${on}" title="${home ? "This repo" : on ? "Hide" : "Show"}">${loadingRepos.has(r.slug) ? spin : '<span class="box"></span>'}${esc(r.name)}${w ? `<span class="w">${w}</span>` : ""}<span class="n">${open}</span></button></li>`;
   }).join("");
   const waiting = data.items.filter((i) => shown.includes(i.repo) && i.session === "waiting");
   $("waiting").hidden = !waiting.length;
@@ -195,9 +222,10 @@ function closeMenu() { $("menu").hidden = true; document.querySelectorAll("[aria
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); $("modal").hidden = true; } });
 
-async function edit(it, op, args) {
-  try { await api.roadmap(it.repo, op, { id: it.id, ...args }); } catch (err) { toast(err.message); }
-  return refresh();
+const EDITING = { move: "Moving…", retarget: "Setting version…", drop: "Dropping…" };
+function edit(it, op, args) {
+  if (op === "add") return track(api.roadmap(it.repo, op, { id: it.id, ...args }).catch((err) => toast(err.message))).then(() => refresh(true));
+  return onCard(it, EDITING[op] || "Saving…", () => api.roadmap(it.repo, op, { id: it.id, ...args }));
 }
 
 function itemMenu(btn, it) {
@@ -218,22 +246,22 @@ function itemMenu(btn, it) {
   menu(btn, e.length ? e : [{ label: "No actions for this item", run: () => {} }]);
 }
 
-async function openPr(it) {
-  try { await api.pr(it.repo, it.pr); toast(`Opening PR #${it.pr} in your browser`); } catch (err) { toast(err.message); }
+function openPr(it) {
+  return onCard(it, `Opening PR #${it.pr}…`, async () => { await api.pr(it.repo, it.pr); toast(`Opened PR #${it.pr} in your browser`); });
 }
 
-async function sessionDo(op, it) {
-  try {
+const SESSION = { start: "Starting Claude…", jump: "Opening session…", stop: "Stopping…", brief: "Starting Claude…" };
+function sessionDo(op, it) {
+  return onCard(it, SESSION[op], async () => {
     const r = await api.session(op === "brief" ? "start" : op, it.repo, op === "brief" ? it.id + ":brief" : it.id);
     if (op === "stop") toast(`Stopped Claude on ${it.id}`);
     else toast(r.attach ? `Opened in tmux. In iTerm2: ${r.attach}` : `Claude is on ${it.id}`);
-  } catch (err) { toast(err.message); }
-  await refresh();
+  });
 }
 
 $("lanes").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  const c = b.closest(".card"); const it = c && find(c.dataset.repo, c.dataset.id); if (!it) return;
+  const c = b.closest(".card"); const it = c && find(c.dataset.repo, c.dataset.id); if (!it || busy.has(key(it))) return;
   if (b.dataset.do === "menu") return itemMenu(b, it);
   const kind = (action(it) || [])[2];
   if (kind === "pr") openPr(it); else if (kind) sessionDo(kind, it);
@@ -242,15 +270,15 @@ $("tabs").addEventListener("click", (e) => { const v = e.target.dataset.view; if
 $("q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
 $("plugins").addEventListener("click", (e) => {
   const s = e.target.closest("[data-plug]")?.dataset.plug; if (!s || s === data.home) return;
-  shown = shown.includes(s) ? shown.filter((x) => x !== s) : [...shown, s];
-  refresh();
+  if (shown.includes(s)) { shown = shown.filter((x) => x !== s); render(); return refresh(); }
+  shown = [...shown, s]; loadingRepos.add(s); render();
+  refresh(true).finally(() => { loadingRepos.delete(s); render(); });
 });
 $("waiting").onclick = () => { const w = document.querySelector(".card.wait .act"); if (w) { w.scrollIntoView({ block: "center", behavior: "smooth" }); w.focus(); } };
-$("discard").onclick = async () => {
-  try { for (const r of [...new Set(pending.map((p) => p.repo))]) await api.discard(r); } catch (err) { toast(err.message); }
-  refresh();
-};
-$("save").onclick = async () => {
+$("discard").onclick = () => onButton($("discard"), "Discarding…", async () => {
+  try { for (const r of [...new Set(pending.map((p) => p.repo))]) await api.discard(r); } finally { await refresh(); }
+});
+$("save").onclick = () => onButton($("save"), "Saving and opening PR…", async () => {
   try {
     const out = [];
     let skipped = "", url = "";
@@ -259,9 +287,8 @@ $("save").onclick = async () => {
       if (res.pr) { out.push(`${repo(r).name} #${res.pr}`); url = res.url || url; } else skipped = res.skipped;
     }
     toast(out.length ? `Roadmap PR: ${out.join(", ")}. It waits for a dev's review.` : `Committed on the docs branch, but not pushed (${skipped}). Save again once that's fixed.`, url ? { href: url, text: "Open PR" } : null);
-    refresh();
-  } catch (err) { toast(err.message); }
-};
+  } finally { await refresh(); }
+});
 $("add").onclick = () => {
   const r = repo(shown[0]);
   const opts = r.sprints.filter((s) => s.end >= data.today).map((s) => `<option value="${esc(s.n)}">Sprint ${esc(s.n)} · ${fmt(s.start)}</option>`).join("");
@@ -284,14 +311,16 @@ function legend() {
     <p>Card</p><ul>${row('<span class="size">S</span><span class="size">M</span><span class="size">L</span>', "Size: 1, 1.5, 2.5 days")}${row(`<span class="ver">${ic.tag}v1.2.0</span>`, "Target version")}${row('<span class="lg-card dirty"></span>', "Unsaved change")}${row('<span class="lg-card dropped"></span>', "Dropped")}</ul>`;
 }
 
-async function refresh() {
-  try { const d = await api.load(shown); data = d; pending = d.pending || []; } catch (err) { toast(err.message); }
+async function refresh(visible) {
+  const p = api.load(shown);
+  try { const d = await (visible ? track(p) : p); data = d; pending = d.pending || []; } catch (err) { toast(err.message); }
   render();
 }
 
 (async () => {
   try { const m = location.hash.match(/t=([\w-]+)/); if (m) { sessionStorage.setItem("yay-token", m[1]); history.replaceState(null, "", location.pathname); } } catch (e) {}
-  try { data = await api.load([]); pending = data.pending || []; } catch (err) { toast(err.message); }
+  $("lanes").innerHTML = skeleton();
+  try { data = await track(api.load([])); pending = data.pending || []; } catch (err) { toast(err.message); }
   shown = [data.home || (data.repos[0] || {}).slug].filter(Boolean);
   legend();
   render();
