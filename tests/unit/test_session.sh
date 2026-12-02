@@ -58,6 +58,21 @@ test_session_queue_starts_up_to_the_limit_then_drains() {
   assert_exit 1 "$YAYH" session start R-1 R-2
 }
 
+test_session_max_is_saved_per_machine_and_frees_slots() {
+  local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX YAY_MAX_SESSIONS
+  export YAY_REPO="$p/alpha"
+  assert_eq 3 "$("$YAYH" session max)" "3 by default"
+  "$YAYH" session max 1 >/dev/null
+  assert_eq 1 "$("$YAYH" session max)"
+  "$YAYH" session queue R-1 R-2 >/dev/null
+  assert_contains "$("$YAYH" session slots)" "slots	1	1"
+  assert_contains "$("$YAYH" session max 2)" "started	alpha/R-2" "more room starts what's queued"
+  assert_eq 5 "$(YAY_MAX_SESSIONS=5 "$YAYH" session max)" "the env var wins"
+  assert_exit 1 "$YAYH" session max 0
+  assert_exit 1 "$YAYH" session max abc
+  assert_exit 1 "$YAYH" session max 21
+}
+
 test_session_start_turns_on_remote_control_when_asked() {
   local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
   export YAY_REPO="$p/alpha"

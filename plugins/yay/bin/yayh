@@ -78,8 +78,10 @@ Where am I (all work in flight, every worktree)
                                    YAY_REMOTE_CONTROL=1 starts it with --remote-control <slug>/<id>
   session queue [<id>...] [--repo=<slug>]
                                    queue items (or list the queue) and start them while fewer than
-                                   YAY_MAX_SESSIONS (3) work; a session waiting for you frees its slot
+                                   the limit work; a session waiting for you frees its slot
   session unqueue|drain|slots      take one out / start what fits now / "slots working max"
+  session max [<n>]                how many sessions may work at once on this machine (default 3; saved in
+                                   ~/.yay; YAY_MAX_SESSIONS overrides it)
   session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note, since, active, slug (TSV)
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)

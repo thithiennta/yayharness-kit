@@ -88,13 +88,22 @@ _yay_session_queue_file() { printf '%s/queue.tsv\n' "$(yay_home)"; }
 _yay_session_unlock() { rmdir "$(yay_home)/queue.lock" 2>/dev/null || true; }
 _yay_session_lock() { mkdir -p "$(yay_home)"; yay_mkdir_lock "$(yay_home)/queue.lock" 300 || yay_die "the session queue is busy"; trap _yay_session_unlock EXIT; }
 
-# yay_session_drain -> starts queued items, oldest first, while fewer than $YAY_MAX_SESSIONS (3) work.
+# _yay_session_max -> how many sessions may work at once on this machine: $YAY_MAX_SESSIONS, else what
+# `yayh session max <n>` saved in $YAY_HOME/max-sessions, else 3.
+_yay_session_max() {
+  local n="${YAY_MAX_SESSIONS:-}"
+  [ -n "$n" ] || n="$(cat "$(yay_home)/max-sessions" 2>/dev/null || true)"
+  case "$n" in ""|*[!0-9]*|0) n=3 ;; esac
+  printf '%s\n' "$n"
+}
+
+# yay_session_drain -> starts queued items, oldest first, while fewer than _yay_session_max work.
 # Items that already have a window or have nothing left to do leave the queue.
 yay_session_drain() {
   local f max line slug repo id out rest
   f="$(_yay_session_queue_file)"; [ -s "$f" ] || return 0
   _yay_session_need_tmux; _yay_session_lock
-  max="${YAY_MAX_SESSIONS:-3}"
+  max="$(_yay_session_max)"
   while [ -s "$f" ] && [ "$(_yay_session_working)" -lt "$max" ]; do
     line="$(sed -n 1p "$f")"; rest="$(sed 1d "$f")"
     if [ -n "$rest" ]; then printf '%s\n' "$rest" > "$f"; else : > "$f"; fi
@@ -106,14 +115,26 @@ yay_session_drain() {
 }
 
 # yay_session start|jump|stop <id> [--repo=<slug>] [--yes] | queue [<id>...] [--repo=] | unqueue <id> [--repo=]
-#   | drain | slots | list
+#   | drain | slots | max [<n>] | list
 yay_session() {
   local sub="${1:-}" id="" ids="" repo_arg="" yes="" a repo slug name f
   shift || true
   case "$sub" in
     list) yay_board_sessions; return ;;
     drain) yay_session_drain; return ;;
-    slots) _yay_session_need_tmux; printf 'slots\t%s\t%s\n' "$(_yay_session_working)" "${YAY_MAX_SESSIONS:-3}"; return ;;
+    slots) _yay_session_need_tmux; printf 'slots\t%s\t%s\n' "$(_yay_session_working)" "$(_yay_session_max)"; return ;;
+    max)
+      case "${1:-}" in
+        "") _yay_session_max ;;
+        *[!0-9]*|0) yay_die "usage: yayh session max [<n>]: n from 1 to 20" ;;
+        *) [ "$1" -le 20 ] || yay_die "at most 20 sessions"
+           mkdir -p "$(yay_home)" && printf '%s\n' "$1" > "$(yay_home)/max-sessions"
+           printf 'max\t%s\n' "$1"
+           [ -z "${YAY_MAX_SESSIONS:-}" ] || yay_warn "YAY_MAX_SESSIONS=$YAY_MAX_SESSIONS is set in this shell and wins over the saved value"
+           # More room: start what the queue holds now.
+           ! command -v tmux >/dev/null 2>&1 || yay_session_drain ;;
+      esac
+      return ;;
   esac
   for a in "$@"; do
     case "$a" in --repo=*) repo_arg="${a#--repo=}" ;; --yes) yes=1 ;; -*) yay_die "unknown option $a" ;; *) id="$a"; ids="$ids $a" ;; esac
@@ -121,7 +142,7 @@ yay_session() {
   case "$sub" in
     start|jump|stop|unqueue) [ "$(printf '%s' "$ids" | wc -w | tr -d ' ')" -le 1 ] || yay_die "$sub takes one item" ;;
     queue) ;;
-    *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] | queue [<id>...] | unqueue <id> | drain | slots | list" ;;
+    *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] | queue [<id>...] | unqueue <id> | drain | slots | max [<n>] | list" ;;
   esac
   for a in $ids; do printf '%s' "$a" | grep -Eq '^(R|P|BS|B|UX)-[0-9]+$' || yay_die "expected R-<n>, P-<n>, BS-<n>, B-<n> or UX-<n>, got '$a'"; done
   f="$(_yay_session_queue_file)"
