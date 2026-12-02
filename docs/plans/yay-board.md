@@ -92,7 +92,7 @@ Done means:
   - Files: `plugins/yay/lib/session.sh` (new), `plugins/yay/bin/yayh`, `tests/unit/test_session.sh` (new)
   - Tags: [size: M] [after: T2]
   - Reuse: `yay_next`, `yay_status`, `yay_roadmap_peers`
-- [ ] T4 `yayh doctor` checks:
+- [x] T4 `yayh doctor` checks:
   - `tmux` and `fzf`: warn with `brew install tmux` / `brew install fzf`;
   - `node`: already covered by the json row, so only the board's `--web` hint needs it.
   - Files: `plugins/yay/lib/doctor.sh`, `tests/unit/test_doctor.sh`
