@@ -144,7 +144,7 @@ function render() {
     .map(([k, l]) => `<button role="tab" aria-selected="${view === k}" data-view="${k}">${l}</button>`).join("");
   $("plugins").innerHTML = data.repos.map((r) => {
     const on = shown.includes(r.slug), home = r.slug === data.home;
-    const open = data.items.filter((i) => i.repo === r.slug && i.stage !== "done" && !i.dropped).length;
+    const open = on ? data.items.filter((i) => i.repo === r.slug && i.stage !== "done" && !i.dropped).length : "";
     const w = data.items.filter((i) => i.repo === r.slug && i.session === "waiting").length;
     return `<li><button class="plug${on ? " on" : ""}${home ? " home" : ""}" data-plug="${esc(r.slug)}" aria-pressed="${on}" title="${home ? "This repo" : on ? "Hide" : "Show"}"><span class="box"></span>${esc(r.name)}${w ? `<span class="w">${w}</span>` : ""}<span class="n">${open}</span></button></li>`;
   }).join("");

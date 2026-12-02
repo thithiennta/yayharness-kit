@@ -142,19 +142,19 @@ Done means:
   - Files: `plugins/yay/reference/board.md` (new), `plugins/yay/README.md`, `plugins/yay/CHANGELOG.md`, `plugins/yay/skills/go/SKILL.md`
 
 ## Verify
-- `./tests/run.sh board session hooks doctor` → exit 0
-- `bash -n plugins/yay/lib/board.sh plugins/yay/lib/session.sh plugins/yay/hooks/session-track.sh` → exit 0
-- `node --check plugins/yay/board/server.js` → exit 0
-- `jq -e '.hooks.Notification and .hooks.Stop and .hooks.SessionEnd and .hooks.UserPromptSubmit' plugins/yay/hooks/hooks.json` → exit 0
-- `board data` lists only the current repo by default; `--repos=all` adds every harnessed peer; a second call within 30 s uses the cache (unit)
-- With gh logged out, `board data` still prints rows with empty PR and CI columns and a warning (unit)
-- `session start R-2` twice opens one window, and the second call selects it (stub tmux); a session whose pane is gone lists as `ended` (unit)
-- Session hook: a Notification sets `waiting` and Stop sets `idle`. Outside a yay repo it writes nothing, and it exits 0 on bad input (unit)
-- Web: no token → 401; a foreign Origin → 403; `id=R-1;rm` → 400; with the token → 200 JSON (unit, curl)
-- Web roadmap: a move that breaks `roadmap check` rolls back and returns the error; two edits then Save make one commit and one PR; a second Save adds to the same PR (unit, stub gh)
-- In iTerm2 with `tmux -CC attach -t yay`, `yayh board` → Enter on an item opens a tab running Claude on its next command, and Enter again jumps back to it
-- The mockup (T6) is approved by the user before T7 starts
-- In the browser, a lead moves R-3 to Later and saves. A docs PR opens and is not merged, and the board shows it on the card.
+- ✅ `./tests/run.sh board session hooks doctor` → exit 0
+- ✅ `bash -n plugins/yay/lib/board.sh plugins/yay/lib/session.sh plugins/yay/hooks/session-track.sh` → exit 0
+- ✅ `node --check plugins/yay/board/server.js` → exit 0
+- ✅ `jq -e '.hooks.Notification and .hooks.Stop and .hooks.SessionEnd and .hooks.UserPromptSubmit' plugins/yay/hooks/hooks.json` → exit 0
+- ✅ `board data` lists only the current repo by default; `--repos=all` adds every harnessed peer; a second call within 30 s uses the cache (unit)
+- ✅ With gh logged out, `board data` still prints rows with empty PR and CI columns and a warning (unit)
+- ✅ `session start R-2` twice opens one window, and the second call selects it (stub tmux); a session whose pane is gone lists as `ended` (unit)
+- ✅ Session hook: a Notification sets `waiting` and Stop sets `idle`. Outside a yay repo it writes nothing, and it exits 0 on bad input (unit)
+- ✅ Web: no token → 401; a foreign Origin → 403; `id=R-1;rm` → 400; with the token → 200 JSON (unit, curl)
+- ✅ Web roadmap: a move that breaks `roadmap check` rolls back and returns the error; two edits then Save make one commit and one PR; a second Save adds to the same PR (unit, stub gh)
+- ⬜ In iTerm2 with `tmux -CC attach -t yay`, `yayh board` → Enter on an item opens a tab running Claude on its next command, and Enter again jumps back to it
+- ✅ The mockup (T6) is approved by the user before T7 starts
+- ⬜ In the browser, a lead moves R-3 to Later and saves. A docs PR opens and is not merged, and the board shows it on the card.
 
 ## Risks
 - **The web server can run commands on the dev's machine.** It's limited to 127.0.0.1, the token, the Origin and Host checks, `execFile` with checked arguments and a fixed set of actions. Rollback: `--web` is opt-in, so stop the server.

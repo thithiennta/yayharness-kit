@@ -178,7 +178,7 @@ yay_board_repos_meta() {
     slug="$(yay_plugin_slug "$repo")"
     f="$( (YAY_REPO="$repo" yay_roadmap_file) 2>/dev/null || true)"
     cur="$( (YAY_REPO="$repo" yay_roadmap_current) 2>/dev/null | cut -f1 || true)"
-    printf 'R\t%s\t%s\t%s\t%s\t%s\n' "$slug" "$(YAY_REPO="$repo" yay_config_get plugin.name 2>/dev/null | sed 's/ - .*//' || echo "$slug")" "$repo" \
+    printf 'R\t%s\t%s\t%s\t%s\t%s\n' "$slug" "$(YAY_REPO="$repo" yay_config_get plugin.name 2>/dev/null | sed 's/ [-—–] .*//' || echo "$slug")" "$repo" \
       "$( [ -f "$f" ] && yay_fm_get "$f" capacity 2>/dev/null || echo 8)" "${cur:--}"
     [ -f "$f" ] && YAY_REPO="$repo" yay_roadmap_parse "$f" 2>/dev/null | awk -F '\t' -v OFS='\t' -v s="$slug" '$1 == "S" { print "S", s, $2, $3, $4 }'
   done <<EOT
