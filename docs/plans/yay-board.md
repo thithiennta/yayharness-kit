@@ -18,7 +18,7 @@ A dev, lead or PO sees a plugin's sprint and every item's state in one place, an
 
 Done means:
 - `yayh board data` lists the current repo's items, one row each: plugin, sprint, id, stage, size, title, next command, PR, CI, owner (PR author), session state. `--repos=all` or `--repos=a,b` adds the sibling plugins `yayh roadmap peers` finds.
-- `yayh session start <id>` opens a tmux window `<slug>:<id>` in the item's checkout running `claude "<yayh next id>"`. It switches to the existing window instead of opening a second one. `jump`, `list` and `stop` work, and a session's state (running, waiting, idle, ended) is known from hooks.
+- `yayh session start <id>` opens a tmux window `<slug>/<id>` (tmux reads `:` as a target separator) in the item's checkout running `claude "<yayh next id>"`. It switches to the existing window instead of opening a second one. `jump`, `list` and `stop` work, and a session's state (running, waiting, idle, ended) is known from hooks.
 - `yayh board` in tmux shows the board with fzf: Enter starts or jumps, `p` opens the PR, `r` refreshes, `/` filters. Without fzf it falls back to a numbered menu.
 - `yayh board --web` serves a kanban on 127.0.0.1. Anyone on it can:
   - start, jump to and stop sessions;
@@ -81,8 +81,8 @@ Done means:
   - Files: `plugins/yay/hooks/session-track.sh` (new), `plugins/yay/hooks/hooks.json`, `tests/unit/test_hooks.sh`
   - Tags: [size: M] [after: T1]
   - Reuse: `hook_get`, `hook_use_repo` (`plugins/yay/hooks/_hook.sh`), `yay_mktemp`
-- [ ] T3 `yayh session start|jump|list|stop`:
-  - `start <id> [--repo=<slug>]` resolves the checkout (Approach), creates the `yay` tmux session if it's missing, and opens or reuses the `<slug>:<id>` window with `YAY_ITEM` and `claude "<yayh next id>"`;
+- [x] T3 `yayh session start|jump|list|stop`:
+  - `start <id> [--repo=<slug>]` resolves the checkout (Approach), creates the `yay` tmux session if it's missing, and opens or reuses the `<slug>/<id>` window with `YAY_ITEM` and `claude "<yayh next id>"`;
   - `jump` selects the window;
   - `list` prints TSV `session repo item state pane updated`, after the dead-pane check;
   - `stop` kills the window, but only with `--yes`;

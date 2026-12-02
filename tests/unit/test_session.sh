@@ -1,0 +1,66 @@
+# session: one tmux window per item, started on its next command in its checkout
+
+. "$ROOT/tests/unit/test_board.sh"
+
+_tmux_stub() { # -> dir with a tmux that keeps its windows in $T_TMP/tmux.windows and logs calls
+  local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  cat > "$d/tmux" <<EOT
+#!/usr/bin/env bash
+W="$T_TMP/tmux.windows"; echo "\$*" >> "$T_TMP/tmux.log"
+case "\$1" in
+  has-session) [ -f "\$W" ] ;;
+  new-session) printf 'board\n' >> "\$W" ;;
+  new-window) while [ \$# -gt 0 ]; do [ "\$1" = -n ] && { printf '%s\n' "\$2" >> "\$W"; break; }; shift; done ;;
+  list-windows) [ -f "\$W" ] && cat "\$W" ;;
+  kill-window) n="\${3#*:=}"; grep -Fxv -- "\$n" "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
+  list-panes) printf '%%1\n' ;;
+esac
+exit 0
+EOT
+  chmod +x "$d/tmux"; printf '%s\n' "$d"
+}
+
+test_session_start_opens_one_window_and_jumps_after() {
+  local p out; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha"
+  out="$("$YAYH" session start R-2)"
+  assert_contains "$out" "started	alpha/R-2	$(cd "$YAY_REPO" && pwd -P)	/yay:brainstorm --from=R-2"
+  assert_contains "$out" "attach	tmux -CC attach -t yay"
+  assert_contains "$(cat "$T_TMP/tmux.log")" "-e YAY_ITEM=R-2 -e YAY_REPO_SLUG=alpha claude /yay:brainstorm\\ --from=R-2"
+  assert_contains "$("$YAYH" session start R-2)" "jumped	alpha/R-2"
+  assert_eq 1 "$(grep -c '^new-window' "$T_TMP/tmux.log")" "one window per item"
+  assert_contains "$("$YAYH" session jump R-2)" "jumped	alpha/R-2"
+  assert_exit 1 "$YAYH" session stop R-2
+  assert_contains "$("$YAYH" session stop R-2 --yes)" "stopped	alpha/R-2"
+  assert_exit 1 "$YAYH" session jump R-2
+}
+
+test_session_start_uses_the_items_worktree_and_peers() {
+  local p wt out; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha"
+  wt="$p/alpha-wt"; git -C "$YAY_REPO" worktree add -q -b feat/p-1-coupons "$wt"
+  out="$("$YAYH" session start R-1)"
+  assert_contains "$out" "started	alpha/R-1	$(cd "$wt" && pwd -P)	/yay:implement P-1 --continue"
+  assert_contains "$("$YAYH" session start R-1 --repo=beta)" "started	beta/R-1	$(cd "$p/beta" && pwd -P)	/yay:brainstorm --from=R-1"
+}
+
+test_session_rejects_bad_ids_and_missing_tmux() {
+  local p; p="$(_bpeers)"; export YAY_REPO="$p/alpha"
+  assert_exit 1 "$YAYH" session start 'R-1;rm'
+  assert_exit 1 env PATH="$(_path_no_tmux)" "$YAYH" session start R-2
+  assert_contains "$(env PATH="$(_path_no_tmux)" "$YAYH" session start R-2 2>&1)" "brew install tmux"
+}
+
+_path_no_tmux() { # PATH without tmux
+  local out="" d; IFS=:; for d in $PATH; do [ -x "$d/tmux" ] || out="$out${out:+:}$d"; done; unset IFS; printf '%s' "$out"
+}
+
+test_session_list_marks_gone_panes_ended() {
+  local p root; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"
+  export YAY_REPO="$p/alpha"; root="$(cd "$YAY_REPO" && pwd -P)"
+  mkdir -p "$YAY_HOME/sessions"
+  printf 's1\t%s\talpha\tmain\t%s\tR-2\t%%1\trunning\t2026-12-02T10:00:00Z\n' "$root" "$root" > "$YAY_HOME/sessions/s1.tsv"
+  printf 's2\t%s\talpha\tmain\t%s\tR-3\t%%9\twaiting\t2026-12-02T11:00:00Z\n' "$root" "$root" > "$YAY_HOME/sessions/s2.tsv"
+  assert_eq "s2	$root	R-3	ended	%9	2026-12-02T11:00:00Z
+s1	$root	R-2	running	%1	2026-12-02T10:00:00Z" "$("$YAYH" session list)"
+}

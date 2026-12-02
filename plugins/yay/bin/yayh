@@ -36,6 +36,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/flow.sh"
 . "$YAY_LIB_DIR/cleanup.sh"
 . "$YAY_LIB_DIR/board.sh"
+. "$YAY_LIB_DIR/session.sh"
 
 usage() {
   cat <<'EOF'
@@ -54,6 +55,11 @@ Where am I (all work in flight, every worktree)
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
                                    size, title, next, pr, ci, owner, session (TSV; cached 30 s, PRs and CI 120 s)
+
+  session start|jump|stop <id> [--repo=<slug>] [--yes]
+                                   a tmux window <slug>/<id> in the `yay` tmux session running Claude on the item's
+                                   next command in its checkout; start jumps when it's already open; stop needs --yes
+  session list                     tracked Claude sessions: session, repo, item, state, pane, updated (TSV)
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
   lessons add "<what>" [kind=hook|review|blocked|env|plan|retry|kit|correction] [from=<id>]
@@ -512,6 +518,7 @@ case "$cmd" in
       data) yay_board_data "$@" ;;
       *) yay_die "usage: yayh board data [--repos=all|a,b] [--refresh]" ;;
     esac ;;
+  session) yay_session "$@" ;;
   cleanup) yay_cleanup "$@" ;;
   next) [ $# -le 2 ] || yay_die "usage: yayh next [ID] [--today=YYYY-MM-DD]"; yay_next "$@" ;;
   roadmap)
