@@ -38,6 +38,14 @@ const avatar = (name) => `<span class="av" title="@${esc(name)}">${esc(name.slic
 let data = { today: "", home: "", repos: [], items: [] };
 let shown = [];
 let view = "now";
+const pref = (k, d, ok) => { try { const v = localStorage.getItem(k); return ok.includes(v) ? v : d; } catch (e) { return d; } };
+const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let layout = pref("yay-layout", "list", ["list", "columns"]);
+let scope = pref("yay-scope", "current", ["current", "next", "later", "all"]);
+const folds = new Map();
+// Phones always get the list: six kanban columns don't fit.
+const mode = () => (view === "now" ? "now" : innerWidth <= 600 ? "list" : layout);
+const focusOne = () => mode() !== "columns";
 let nowPlug = "";
 let ended = [];
 const alerted = new Set();
@@ -97,9 +105,9 @@ const find = (slug, id) => data.items.find((i) => i.repo === slug && i.id === id
 const col = (it) => (it.dropped ? "todo" : STAGE[it.stage] || "todo");
 
 function sprintFor(r) {
-  if (view === "current") return r.current;
-  if (view === "next") return String(Number(r.current) + 1);
-  if (view === "later") return "later";
+  if (scope === "current") return r.current;
+  if (scope === "next") return String(Number(r.current) + 1);
+  if (scope === "later") return "later";
   return null;
 }
 
@@ -108,7 +116,7 @@ function inView(it) {
   if (query && !(it.id + " " + it.title).toLowerCase().includes(query)) return false;
   const want = sprintFor(repo(it.repo));
   if (want === null) return true;
-  if (it.sprint === "-") return view === "current";
+  if (it.sprint === "-") return scope === "current";
   return it.sprint === want;
 }
 
@@ -170,7 +178,7 @@ function sprintText(r, items) {
   else if (!sp) parts.push(`Sprint ${want} isn't planned yet`);
   else {
     let t = `Sprint ${sp.n} · ${fmt(sp.start)} – ${fmt(sp.end)}`;
-    if (view === "current") { const left = Math.round((new Date(sp.end) - new Date(data.today)) / 864e5) + 1; t += left > 0 ? ` · ${left} day${left === 1 ? "" : "s"} left` : " · ended"; }
+    if (scope === "current") { const left = Math.round((new Date(sp.end) - new Date(data.today)) / 864e5) + 1; t += left > 0 ? ` · ${left} day${left === 1 ? "" : "s"} left` : " · ended"; }
     parts.push(esc(t));
     const used = items.filter((i) => /^R-/.test(i.id) && !i.dropped).reduce((s, i) => s + (DAYS[i.size] || 0), 0);
     const over = used > r.capacity;
@@ -224,7 +232,7 @@ function nowView() {
     if (!list.length) continue;
     const max = id === "ready" ? 8 : 50;
     const fill = id === "ready" && data.slots ? `<button class="btn fill" data-do="fill" data-n="${Math.min(free || 1, list.length)}" title="Start the top items, or queue them when every slot is busy">${ic.play}${free ? `Start next ${Math.min(free, list.length)}` : "Queue the next one"}</button>` : "";
-    html += `<section class="ngroup g-${id}"><h3>${title}<span class="n">${list.length}</span>${fill}</h3><div class="nlist">${list.slice(0, max).map((i) => nowRow(i, why(i), loud ? ago(id === "stalled" ? i.active : i.since) : "")).join("")}</div>${list.length > max ? `<p class="more-n">and ${list.length - max} more in the sprint tabs</p>` : ""}</section>`;
+    html += `<section class="ngroup g-${id}"><h3>${title}<span class="n">${list.length}</span>${fill}</h3><div class="nlist">${list.slice(0, max).map((i) => nowRow(i, why(i), loud ? ago(id === "stalled" ? i.active : i.since) : "")).join("")}</div>${list.length > max ? `<p class="more-n">and ${list.length - max} more in Roadmap</p>` : ""}</section>`;
   }
   const done = ended.filter((s) => (!nowPlug || s.slug === nowPlug) && Date.now() - new Date(s.updated) < 864e5
     && (!query || (s.item + " " + ((find(s.slug, s.item) || {}).title || "")).toLowerCase().includes(query)));
@@ -250,6 +258,7 @@ function render() {
   notify(all);
   $("notify").hidden = typeof Notification === "undefined" || Notification.permission !== "default";
   if (view === "now") return renderNow();
+  if (mode() === "list") return renderList();
   const lanes = shown.map((slug) => {
     const r = repo(slug);
     if (loadingRepos.has(slug)) return `<div class="lane-head"><h2>${esc(r.name)}</h2><span>${spin}Loading…</span></div>` + skeleton();
@@ -264,7 +273,7 @@ function render() {
   if (lanes !== render.lanes) { $("lanes").innerHTML = lanes; render.lanes = lanes; }
   const one = shown.length === 1 ? repo(shown[0]) : null;
   $("h-title").textContent = one ? one.name : `${shown.length} plugins`;
-  $("h-meta").innerHTML = one ? sprintText(one, data.items.filter((i) => i.repo === one.slug && inView(i))) : `<span>${{ current: "Current sprint of each plugin", next: "Next sprint of each plugin", later: "Later", all: "Every sprint" }[view]}</span>`;
+  $("h-meta").innerHTML = one ? sprintText(one, data.items.filter((i) => i.repo === one.slug && inView(i))) : `<span>${{ current: "Current sprint of each plugin", next: "Next sprint of each plugin", later: "Later", all: "Every sprint" }[scope]}</span>`;
   tabs();
   plugins();
   $("add").hidden = false;
@@ -275,8 +284,77 @@ function render() {
 }
 
 function tabs() {
-  $("tabs").innerHTML = [["now", "Now"], ["current", "Current sprint"], ["next", "Next sprint"], ["later", "Later"], ["all", "All"]]
-    .map(([k, l]) => `<button role="tab" aria-selected="${view === k}" data-view="${k}">${l}</button>`).join("");
+  const seg = (list, on, attr) => list.map(([k, l]) => `<button role="tab" aria-selected="${on === k}" data-${attr}="${k}">${l}</button>`).join("");
+  const t = seg([["now", "Now"], ["roadmap", "Roadmap"]], view, "view");
+  if (t !== tabs.t) { $("tabs").innerHTML = t; tabs.t = t; }
+  const o = view === "now" ? "" : `<div class="seg" role="tablist" aria-label="Layout">${seg([["list", "List"], ["columns", "Columns"]], mode(), "layout")}</div>`
+    + (mode() === "columns" ? `<div class="seg" role="tablist" aria-label="Sprint">${seg([["current", "Current sprint"], ["next", "Next sprint"], ["later", "Later"], ["all", "All"]], scope, "scope")}</div>` : "");
+  if (o !== tabs.o) { $("opts").innerHTML = o; tabs.o = o; }
+}
+
+// The list: one box per plugin, its sprints as groups (the current one open), one line per item.
+const URGENT = /^(waiting|stalled|idle)$/;
+function sprintName(r, n) {
+  if (n === "later") return ["Later", "Not scheduled yet"];
+  const sp = r.sprints.find((x) => x.n === n);
+  return [`Sprint ${n}`, sp ? `${fmt(sp.start)} – ${fmt(sp.end)}` : ""];
+}
+function listRow(it) {
+  const a = action(it), b = busy.get(key(it)), k = col(it);
+  const note = it.session === "waiting" ? (it.ask && it.ask !== "-" ? it.ask : "Needs your answer")
+    : it.session === "stalled" ? `No activity for ${ago(it.active)}` : it.session === "idle" ? "Your turn"
+    : taken(it) ? `Taken by @${it.claim.split(",")[0]}` : (it.tags || []).join(" · ");
+  const live = it.session && it.session !== "-";
+  return `<div class="lrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+    ${glyph(k)}<span class="l-id">${esc(it.id)}</span><span class="l-title">${esc(it.title)}${note ? `<span class="l-note${URGENT.test(it.session) ? " hot" : ""}">${esc(note)}</span>` : ""}</span>
+    <span class="l-meta">${it.size && it.size !== "-" ? `<span class="size">${esc(it.size)}</span>` : ""}${it.target && it.target !== "-" ? `<span class="ver">${ic.tag}v${esc(it.target)}</span>` : ""}${it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") : ""}${/^(running|open)$/.test(it.session) ? `<span class="claude s-${esc(it.session)}" title="${SESS[it.session]}"><i></i></span>` : ""}${it.owner && it.owner !== "-" ? avatar(it.owner) : ""}</span>
+    ${b ? `<span class="c-busy">${spin}${esc(b)}</span>` : live && a ? `<button class="act ${a[0]}" data-do="main">${a[1]}</button>` : ""}
+    <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
+  </div>`;
+}
+function plugBox(r, items) {
+  const open = items.filter((i) => col(i) !== "done" && !i.dropped);
+  const hot = items.filter((i) => URGENT.test(i.session));
+  const working = items.filter((i) => /^(running|open)$/.test(i.session));
+  const state = hot.length ? ["needs", "Needs you"] : working.length ? ["working", `${working.length} working`] : open.length ? ["", ""] : ["done", "Done"];
+  const groups = [...new Set(items.map((i) => (i.sprint === "-" ? r.current || "later" : i.sprint)))]
+    .sort((a, b) => (a === "later") - (b === "later") || Number(a) - Number(b));
+  const body = groups.map((n) => {
+    const list = items.filter((i) => (i.sprint === "-" ? r.current || "later" : i.sprint) === n)
+      .sort((a, b) => (URGENT.test(b.session) - URGENT.test(a.session)) || (COLS.findIndex((c) => c[0] === col(b)) - COLS.findIndex((c) => c[0] === col(a))) || a.id.localeCompare(b.id, "en", { numeric: true }));
+    const done = list.filter((i) => col(i) === "done").length;
+    const g = r.slug + "|" + n;
+    const isOpen = query ? true : folds.has(g) ? folds.get(g) : n === r.current || list.some((i) => i.session && i.session !== "-");
+    const [name, dates] = sprintName(r, n);
+    const past = n !== "later" && Number(n) < Number(r.current);
+    const sum = n === "later" ? `${list.length} item${list.length === 1 ? "" : "s"}` : done === list.length ? "Done" : `${done}/${list.length} done`;
+    return `<div class="sgroup${isOpen ? " open" : ""}${n === r.current ? " cur" : ""}"><button class="s-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}">
+      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${glyph(done === list.length && n !== "later" ? "done" : n === r.current ? "build" : "todo")}<b>${name}</b><span>${sum}</span>${dates ? `<span class="s-dates">${dates}${n === r.current ? " · now" : past ? " · ended" : ""}</span>` : ""}</button>
+      ${isOpen ? `<div class="s-list">${list.map(listRow).join("")}</div>` : ""}</div>`;
+  }).join("");
+  const top = hot[0];
+  const cur = r.sprints.find((x) => x.n === r.current);
+  const used = items.filter((i) => i.sprint === r.current && /^R-/.test(i.id) && !i.dropped).reduce((t, i) => t + (DAYS[i.size] || 0), 0);
+  return `<section class="pbox${state[0] ? " " + state[0] : ""}">
+    <header class="p-head"><h2>${esc(r.name)}</h2>${state[1] ? `<span class="p-state">${state[1]}</span>` : ""}</header>
+    ${cur ? `<p class="p-sprint">Sprint ${esc(cur.n)} · ${fmt(cur.start)} – ${fmt(cur.end)}<span class="cap${used > r.capacity ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used}/${r.capacity}</span></p>` : ""}
+    ${top ? `<div class="p-need" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}"><span>${esc(top.id)}: ${esc(top.session === "waiting" && top.ask && top.ask !== "-" ? top.ask : SESS[top.session])}${hot.length > 1 ? ` <i>and ${hot.length - 1} more</i>` : ""}</span><button class="act answer" data-do="main">${action(top)[1]}</button></div>` : ""}
+    ${body || `<p class="p-empty">No items</p>`}
+  </section>`;
+}
+function renderList() {
+  const rank = (b) => (b.includes("pbox needs") ? 0 : b.includes("pbox working") ? 1 : b.includes("pbox done") ? 3 : 2);
+  const boxes = data.repos.filter((r) => !nowPlug || r.slug === nowPlug).map((r) => {
+    const items = data.items.filter((i) => i.repo === r.slug && (!i.dropped || i.dirty) && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
+    return query && !items.length ? "" : plugBox(r, items);
+  }).filter(Boolean).sort((a, b) => rank(a) - rank(b));
+  const out = !data.repos.length ? (loadError ? `<div class="now"><div class="calm err"><b>Couldn't load the board.</b> ${esc(loadError)}</div></div>` : skeleton())
+    : `<div class="plist">${boxes.join("") || `<div class="calm">Nothing matches.</div>`}</div>`;
+  if (out !== render.lanes) { $("lanes").innerHTML = out; render.lanes = out; }
+  $("h-title").textContent = nowPlug ? repo(nowPlug).name : "Roadmap";
+  $("h-meta").innerHTML = `<span>${nowPlug ? "One plugin" : `${data.repos.length} plugin${data.repos.length === 1 ? "" : "s"}`} · every sprint, the current one open</span>`;
+  tabs(); plugins(); $("add").hidden = false; $("waiting").hidden = true;
+  footer();
 }
 
 function renderNow() {
@@ -299,7 +377,7 @@ function footer() {
 }
 
 function plugins() {
-  const now = view === "now";
+  const now = focusOne();
   const plugs = data.repos.map((r) => {
     const on = now ? !nowPlug || nowPlug === r.slug : shown.includes(r.slug), home = r.slug === data.home;
     const open = on ? data.items.filter((i) => i.repo === r.slug && i.stage !== "done" && !i.dropped).length : "";
@@ -349,6 +427,8 @@ function edit(it, op, args) {
 function itemMenu(btn, it) {
   const r = repo(it.repo);
   const e = [];
+  const a = action(it);
+  if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : sessionDo(a[2], it)) }, "-");
   if (/^R-/.test(it.id)) {
     e.push("Move to");
     r.sprints.filter((s) => s.end >= data.today && s.n !== it.sprint).forEach((s) =>
@@ -404,6 +484,7 @@ function sessionDo(op, it, force) {
 
 $("lanes").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.do === "fold") { const g = b.dataset.g; folds.set(g, b.getAttribute("aria-expanded") !== "true"); return render(); }
   if (b.dataset.do === "fill") {
     const ready = nowGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);
     return onButton(b, "Starting…", () => queueItems(ready));
@@ -416,20 +497,30 @@ $("lanes").addEventListener("click", (e) => {
 });
 $("tabs").addEventListener("click", (e) => {
   const v = e.target.dataset.view; if (!v || v === view) return;
-  const was = view; view = v; render();
-  if (was === "now" || v === "now") refresh(true);
+  const all = focusOne(); view = v; render();
+  if (all !== focusOne() || v === "now") refresh(true);
 });
+$("opts").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const all = focusOne();
+  if (b.dataset.layout) { layout = b.dataset.layout; keep("yay-layout", layout); }
+  else if (b.dataset.scope) { scope = b.dataset.scope; keep("yay-scope", scope); }
+  else return;
+  render();
+  if (all !== focusOne()) refresh(true);
+});
+addEventListener("resize", () => { const all = focusOne(); clearTimeout(render.r); render.r = setTimeout(() => { render(); if (all !== focusOne()) refresh(true); }, 150); });
 $("q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
 $("plugins").addEventListener("click", (e) => {
   const s = e.target.closest("[data-plug]")?.dataset.plug; if (!s) return;
-  if (view === "now") { nowPlug = nowPlug === s ? "" : s; return render(); }
+  if (focusOne()) { nowPlug = nowPlug === s ? "" : s; return render(); }
   if (s === data.home) return;
   if (shown.includes(s)) { shown = shown.filter((x) => x !== s); render(); return refresh(); }
   shown = [...shown, s]; loadingRepos.add(s); render();
   refresh(true).finally(() => { loadingRepos.delete(s); render(); });
 });
 $("notify").onclick = () => { try { Notification.requestPermission().then(render); } catch (e) {} };
-$("waiting").onclick = () => { const w = document.querySelector(".card.wait .act"); if (w) { w.scrollIntoView({ block: "center", behavior: "smooth" }); w.focus(); } };
+$("waiting").onclick = () => { const w = document.querySelector(".wait .act"); if (w) { w.scrollIntoView({ block: "center", behavior: "smooth" }); w.focus(); } };
 $("discard").onclick = () => onButton($("discard"), "Discarding…", async () => {
   try { for (const r of [...new Set(pending.map((p) => p.repo))]) await api.discard(r); } finally { await refresh(); }
 });
@@ -445,7 +536,7 @@ $("save").onclick = () => onButton($("save"), "Saving and opening PR…", async 
   } finally { await refresh(); }
 });
 $("add").onclick = () => {
-  const r = repo(shown[0]);
+  const r = repo(focusOne() ? nowPlug || data.home : shown[0]);
   const opts = r.sprints.filter((s) => s.end >= data.today).map((s) => `<option value="${esc(s.n)}">Sprint ${esc(s.n)} · ${fmt(s.start)}</option>`).join("");
   ask(`New item in ${r.name}`, `<label>Title<input name="title" required placeholder="Gift message on the order email"></label>
     <div class="row"><label>Sprint<select name="sprint">${opts}<option value="later" selected>Later</option></select></label>
@@ -470,7 +561,7 @@ function legend() {
 async function refresh(visible) {
   if (refresh.busy && !visible) return;
   refresh.busy = true;
-  const p = Promise.all([api.load(view === "now" ? ["all"] : shown), view === "now" ? api.sessions().catch(() => []) : Promise.resolve(ended)]);
+  const p = Promise.all([api.load(focusOne() ? ["all"] : shown), view === "now" ? api.sessions().catch(() => []) : Promise.resolve(ended)]);
   try { const [d, s] = await (visible ? track(p) : p); data = d; pending = d.pending || []; ended = (s || []).filter((x) => x.state === "ended"); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
   refresh.busy = false;
   render();
