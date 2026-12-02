@@ -107,7 +107,7 @@ Done means:
   - Files: `plugins/yay/lib/board.sh`, `tests/unit/test_board.sh`
   - Tags: [size: M] [after: T3]
   - Reuse: T1's `board data`, T3's `session start`
-- [ ] T6 Kanban mockup in `plugins/yay/board/`, reviewed by the user before T7.
+- [x] T6 Kanban mockup in `plugins/yay/board/`, reviewed by the user before T7.
   - Static `index.html`, `app.js` and `style.css` that render a `fixtures.json` taken from a real `board data` run.
   - Layout:
     - one column per stage;
