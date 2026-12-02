@@ -1,0 +1,50 @@
+<title>Yay board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<link rel="stylesheet" href="style.css">
+
+<header class="top band">
+  <div class="title">
+    <h1>Yay board</h1>
+    <div class="repos" id="repos"></div>
+  </div>
+  <div class="side">
+    <button class="alert" id="waiting" hidden></button>
+    <button class="btn" id="add">Add item</button>
+  </div>
+</header>
+
+<nav class="band strip" aria-label="Sprint">
+  <div class="tabs" id="tabs" role="tablist"></div>
+  <p class="note" id="note"></p>
+</nav>
+
+<main class="band board-wrap" id="lanes"></main>
+
+<div class="savebar" id="savebar" hidden>
+  <div class="savebar-in">
+    <p id="pending"></p>
+    <div class="savebar-actions">
+      <button class="btn ghost" id="discard">Discard</button>
+      <button class="btn dark" id="save">Save → PR</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<div class="modal" id="modal" hidden>
+  <form class="sheet" id="sheet">
+    <h2 id="m-title"></h2>
+    <div id="m-body"></div>
+    <div class="sheet-actions">
+      <button type="button" class="btn ghost" id="m-cancel">Cancel</button>
+      <button type="submit" class="btn dark" id="m-ok"></button>
+    </div>
+  </form>
+</div>
+
+<div class="menu" id="menu" hidden></div>
+
+<script src="app.js"></script>
