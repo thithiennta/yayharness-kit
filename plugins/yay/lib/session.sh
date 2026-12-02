@@ -54,7 +54,8 @@ _yay_session_show() {
     if [ -n "$(tmux list-clients -t "$YAY_TMUX_SESSION" 2>/dev/null)" ]; then
       osascript -e 'tell application "iTerm2" to activate' >/dev/null 2>&1 && { printf 'shown\titerm2\n'; return; }
     else
-      osascript -e 'tell application "iTerm2"' -e "create window with default profile command \"$attach\"" -e 'activate' -e 'end tell' >/dev/null 2>&1 \
+      # iTerm2 runs the command without a shell or PATH: give tmux by its full path.
+      osascript -e 'tell application "iTerm2"' -e "create window with default profile command \"$(command -v tmux) -CC attach -t $YAY_TMUX_SESSION\"" -e 'activate' -e 'end tell' >/dev/null 2>&1 \
         && { printf 'shown\titerm2\n'; return; }
     fi
   fi
