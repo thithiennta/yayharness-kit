@@ -36,6 +36,28 @@ test_session_start_opens_one_window_and_jumps_after() {
   assert_exit 1 "$YAYH" session jump R-2
 }
 
+test_session_queue_starts_up_to_the_limit_then_drains() {
+  local p out root; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha" YAY_MAX_SESSIONS=1; root="$(cd "$YAY_REPO" && pwd -P)"
+  out="$("$YAYH" session queue R-1 R-2)"
+  assert_contains "$out" "queued	alpha/R-1"
+  assert_contains "$out" "started	alpha/R-1"
+  assert_not_contains "$out" "started	alpha/R-2" "one slot: R-2 waits"
+  assert_contains "$("$YAYH" session slots)" "slots	1	1"
+  assert_contains "$("$YAYH" session queue)" "alpha	$root	R-2	"
+  assert_eq "" "$("$YAYH" session drain)" "no free slot, nothing starts"
+  assert_contains "$("$YAYH" session queue R-1)" "" "already open: not queued again"
+  mkdir -p "$YAY_HOME/sessions"
+  printf 's1\t%s\talpha\tmain\t%s\tR-1\t%%1\twaiting\t%s\tPick one\t%s\n' "$root" "$root" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$YAY_HOME/sessions/s1.tsv"
+  assert_contains "$("$YAYH" session slots)" "slots	0	1" "a session waiting for you leaves its slot"
+  assert_contains "$("$YAYH" session drain)" "started	alpha/R-2"
+  assert_eq "" "$(cat "$YAY_HOME/queue.tsv")" "the queue is empty"
+  "$YAYH" session queue R-3 >/dev/null; "$YAYH" session queue R-1 --repo=beta >/dev/null
+  assert_contains "$("$YAYH" session unqueue R-3)" "unqueued	alpha/R-3"
+  assert_not_contains "$("$YAYH" session queue)" "	R-3	"
+  assert_exit 1 "$YAYH" session start R-1 R-2
+}
+
 test_session_start_turns_on_remote_control_when_asked() {
   local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
   export YAY_REPO="$p/alpha"

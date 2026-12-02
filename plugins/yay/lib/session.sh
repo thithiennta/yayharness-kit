@@ -62,27 +62,89 @@ _yay_session_show() {
   printf 'attach\t%s\n' "$attach"
 }
 
-# yay_session start|jump|stop <id> [--repo=<slug>] [--yes] | list
-yay_session() {
-  local sub="${1:-}" id="" repo_arg="" yes="" a repo slug name dir cmd
-  shift || true
-  if [ "$sub" = list ]; then yay_board_sessions; return; fi
-  for a in "$@"; do
-    case "$a" in --repo=*) repo_arg="${a#--repo=}" ;; --yes) yes=1 ;; -*) yay_die "unknown option $a" ;; *) id="$a" ;; esac
+# _yay_session_launch <repo> <slug> <id> -> "started name dir cmd": a new window running Claude on
+# the item's next command, in the background (nothing selected or shown).
+_yay_session_launch() {
+  local repo="$1" slug="$2" id="$3" name="$2/$3" dir cmd
+  cmd="$(YAY_REPO="$repo" yay_next "$id")" || yay_die "nothing left to do for $id"
+  dir="$(_yay_session_dir "$repo" "$id")"
+  tmux has-session -t "$YAY_TMUX_SESSION" 2>/dev/null || $YAY_SESSION_ENV tmux new-session -d -s "$YAY_TMUX_SESSION" -n board -c "$repo"
+  $YAY_SESSION_ENV tmux new-window -d -t "$YAY_TMUX_SESSION:" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
+    "$YAY_SESSION_ENV claude $([ "${YAY_REMOTE_CONTROL:-}" != 1 ] || printf -- '--remote-control %q ' "$name")$(printf '%q' "$cmd")"
+  printf 'started\t%s\t%s\t%s\n' "$name" "$dir" "$cmd"
+}
+
+# _yay_session_working -> how many board windows hold a session that is working: running, stalled or
+# not tracked. One waiting for you or done with its turn doesn't count.
+_yay_session_working() {
+  local wins; wins="$(tmux list-windows -t "$YAY_TMUX_SESSION" -F '#{window_name}' 2>/dev/null || true)"
+  [ -n "$wins" ] || { echo 0; return; }
+  yay_board_sessions | YAY_WINS="$wins" awk -F '\t' '
+    { if ($4 == "waiting" || $4 == "idle") rest[$10 "/" $3] = 1 }
+    END { n = split(ENVIRON["YAY_WINS"], W, "\n"); c = 0; for (i = 1; i <= n; i++) if (W[i] ~ /\// && !(W[i] in rest)) c++; print c }'
+}
+
+_yay_session_queue_file() { printf '%s/queue.tsv\n' "$(yay_home)"; }
+_yay_session_unlock() { rmdir "$(yay_home)/queue.lock" 2>/dev/null || true; }
+_yay_session_lock() { mkdir -p "$(yay_home)"; yay_mkdir_lock "$(yay_home)/queue.lock" 300 || yay_die "the session queue is busy"; trap _yay_session_unlock EXIT; }
+
+# yay_session_drain -> starts queued items, oldest first, while fewer than $YAY_MAX_SESSIONS (3) work.
+# Items that already have a window or have nothing left to do leave the queue.
+yay_session_drain() {
+  local f max line slug repo id out rest
+  f="$(_yay_session_queue_file)"; [ -s "$f" ] || return 0
+  _yay_session_need_tmux; _yay_session_lock
+  max="${YAY_MAX_SESSIONS:-3}"
+  while [ -s "$f" ] && [ "$(_yay_session_working)" -lt "$max" ]; do
+    line="$(sed -n 1p "$f")"; rest="$(sed 1d "$f")"
+    if [ -n "$rest" ]; then printf '%s\n' "$rest" > "$f"; else : > "$f"; fi
+    slug="$(printf '%s' "$line" | cut -f1)"; repo="$(printf '%s' "$line" | cut -f2)"; id="$(printf '%s' "$line" | cut -f3)"
+    if _yay_session_window "$slug/$id"; then continue; fi
+    out="$( (_yay_session_launch "$repo" "$slug" "$id") 2>&1)" || { printf 'skipped\t%s/%s\t%s\n' "$slug" "$id" "$(printf '%s' "$out" | sed -n '$p')"; continue; }
+    printf '%s\n' "$out"
   done
-  case "$sub" in start|jump|stop) ;; *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] | list" ;; esac
-  printf '%s' "$id" | grep -Eq '^(R|P|BS|B|UX)-[0-9]+$' || yay_die "expected R-<n>, P-<n>, BS-<n>, B-<n> or UX-<n>, got '$id'"
+}
+
+# yay_session start|jump|stop <id> [--repo=<slug>] [--yes] | queue [<id>...] [--repo=] | unqueue <id> [--repo=]
+#   | drain | slots | list
+yay_session() {
+  local sub="${1:-}" id="" ids="" repo_arg="" yes="" a repo slug name f
+  shift || true
+  case "$sub" in
+    list) yay_board_sessions; return ;;
+    drain) yay_session_drain; return ;;
+    slots) _yay_session_need_tmux; printf 'slots\t%s\t%s\n' "$(_yay_session_working)" "${YAY_MAX_SESSIONS:-3}"; return ;;
+  esac
+  for a in "$@"; do
+    case "$a" in --repo=*) repo_arg="${a#--repo=}" ;; --yes) yes=1 ;; -*) yay_die "unknown option $a" ;; *) id="$a"; ids="$ids $a" ;; esac
+  done
+  case "$sub" in
+    start|jump|stop|unqueue) [ "$(printf '%s' "$ids" | wc -w | tr -d ' ')" -le 1 ] || yay_die "$sub takes one item" ;;
+    queue) ;;
+    *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] | queue [<id>...] | unqueue <id> | drain | slots | list" ;;
+  esac
+  for a in $ids; do printf '%s' "$a" | grep -Eq '^(R|P|BS|B|UX)-[0-9]+$' || yay_die "expected R-<n>, P-<n>, BS-<n>, B-<n> or UX-<n>, got '$a'"; done
+  f="$(_yay_session_queue_file)"
+  if [ "$sub" = queue ] && [ -z "$ids" ]; then [ -f "$f" ] && cat "$f"; return 0; fi
   _yay_session_need_tmux
   repo="$(_yay_session_repo "$repo_arg")"; slug="$(yay_plugin_slug "$repo")"; name="$slug/$id"
   case "$sub" in
+    queue)
+      ( _yay_session_lock
+        for a in $ids; do
+          if [ -f "$f" ] && awk -F '\t' -v s="$slug" -v i="$a" '$1 == s && $3 == i { found = 1 } END { exit !found }' "$f"; then continue; fi
+          _yay_session_window "$slug/$a" && continue
+          printf '%s\t%s\t%s\t%s\n' "$slug" "$repo" "$a" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$f"
+          printf 'queued\t%s/%s\n' "$slug" "$a"
+        done )
+      yay_session_drain ;;
+    unqueue)
+      ( _yay_session_lock
+        [ -f "$f" ] && awk -F '\t' -v s="$slug" -v i="$id" '!($1 == s && $3 == i)' "$f" > "$f.$$" && mv "$f.$$" "$f"
+        printf 'unqueued\t%s\n' "$name" ) ;;
     start)
       if _yay_session_window "$name"; then _yay_session_select "$name"; printf 'jumped\t%s\n' "$name"; return; fi
-      cmd="$(YAY_REPO="$repo" yay_next "$id")" || yay_die "nothing left to do for $id"
-      dir="$(_yay_session_dir "$repo" "$id")"
-      tmux has-session -t "$YAY_TMUX_SESSION" 2>/dev/null || $YAY_SESSION_ENV tmux new-session -d -s "$YAY_TMUX_SESSION" -n board -c "$repo"
-      $YAY_SESSION_ENV tmux new-window -t "$YAY_TMUX_SESSION:" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
-        "$YAY_SESSION_ENV claude $([ "${YAY_REMOTE_CONTROL:-}" != 1 ] || printf -- '--remote-control %q ' "$name")$(printf '%q' "$cmd")"
-      printf 'started\t%s\t%s\t%s\n' "$name" "$dir" "$cmd"
+      _yay_session_launch "$repo" "$slug" "$id"
       tmux select-window -t "$YAY_TMUX_SESSION:=$name" 2>/dev/null || true
       [ -n "${TMUX:-}" ] || _yay_session_show ;;
     jump)

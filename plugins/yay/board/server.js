@@ -55,7 +55,9 @@ async function board(q) {
     overlay(slug, items, ps);
     for (const p of ps) pending.push({ repo: slug, id: p.id, label: p.label });
   }
-  return { today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items, pending };
+  const queue = tsv(await yayh(["session", "queue"]).catch(() => "")).map(([repo, , id, added]) => ({ repo, id, added }));
+  const slots = (tsv(await yayh(["session", "slots"]).catch(() => "")).find((l) => l[0] === "slots") || []).slice(1).map(Number);
+  return { today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items, pending, queue, slots: slots.length === 2 ? { working: slots[0], max: slots[1] } : null };
 }
 
 async function knownRepo(slug) {
@@ -75,6 +77,15 @@ async function session(op, body) {
   const attach = (out.find((l) => l[0] === "attach") || [])[1];
   const shown = (out.find((l) => l[0] === "shown") || [])[1];
   return { ok: true, result: (out.find((l) => l[0] !== "attach" && l[0] !== "shown") || [])[0], attach, shown };
+}
+
+// Queue items (explicit ids only, never "all"); they start while fewer than YAY_MAX_SESSIONS work.
+async function queue(op, body) {
+  const r = await knownRepo(body.repo);
+  const ids = op === "queue" ? body.ids : [body.id];
+  if (!Array.isArray(ids) || !ids.length || ids.length > 20 || !ids.every((i) => typeof i === "string" && ID.test(i))) throw Object.assign(new Error("bad item ids"), { code: 400 });
+  const out = tsv(await yayh(["session", op, ...ids, "--repo=" + r.slug], { timeout: 120000 }));
+  return { ok: true, started: out.filter((l) => l[0] === "started").map((l) => l[1]), queued: out.filter((l) => l[0] === "queued").map((l) => l[1]), skipped: out.filter((l) => l[0] === "skipped").map((l) => l.slice(1).join(": ")) };
 }
 
 async function openPr(body) {
@@ -166,6 +177,8 @@ const ROUTES = {
   "POST /api/session/start": (q, b) => session("start", b),
   "POST /api/session/jump": (q, b) => session("jump", b),
   "POST /api/session/stop": (q, b) => session("stop", b),
+  "POST /api/session/queue": (q, b) => queue("queue", b),
+  "POST /api/session/unqueue": (q, b) => queue("unqueue", b),
   "POST /api/pr": (q, b) => openPr(b),
   "POST /api/roadmap": (q, b) => roadmap(b),
   "POST /api/roadmap/discard": (q, b) => discard(b),
@@ -224,6 +237,8 @@ const server = http.createServer((req, res) => {
 server.on("error", (e) => { console.error(`yayh: the board can't listen on port ${PORT}: ${e.code || e.message}`); process.exit(1); });
 
 if (require.main === module) {
+  // The board runs the queue: a slot that frees up goes to the next queued item.
+  setInterval(() => { yayh(["session", "drain"], { timeout: 120000 }).catch(() => {}); }, 15000).unref();
   server.listen(PORT, "127.0.0.1", () => {
     console.log(`board\thttp://127.0.0.1:${PORT}/#t=${TOKEN}`);
     console.log("stop\tctrl-c");

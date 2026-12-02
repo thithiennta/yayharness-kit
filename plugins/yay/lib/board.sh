@@ -264,6 +264,7 @@ _yay_board_fzf() {
   FZF_API_KEY="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"; export FZF_API_KEY
   [ -n "${TMUX:-}" ] || printf 'Claude sessions open in tmux: in iTerm2 run  tmux -CC attach -t yay\n'
   ( while sleep 5; do
+      "$YAY_KIT_ROOT/bin/yayh" session drain >/dev/null 2>&1 || true
       curl -s -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$port" -d "reload($y board lines $repos 2>/dev/null)" >/dev/null 2>&1 || true
     done ) &
   loop=$!

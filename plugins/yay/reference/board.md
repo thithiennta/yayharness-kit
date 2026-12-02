@@ -38,6 +38,8 @@ yayh board --web --port=4400
 
 It opens on **Now**: what needs a person across every plugin next to this repo, most urgent first. Sessions that ask you something (with the question and how long they've waited), sessions running with no tool use for 20 minutes (`YAY_STALL_MIN`), sessions whose turn ended, PRs with failing checks, then what's working, what's ready to start in the sprint, and the sessions that ended in the last day. Each row has its next action. The sidebar narrows it to one plugin, the tab title counts what needs you, and **Notify me** turns on a browser notification when a session starts waiting or goes quiet.
 
+**Run several at once.** **Start next N** on the "Ready to start" group starts the top items into the free slots, or queues them when every slot is busy; any item's menu has **Add to the queue**. At most `YAY_MAX_SESSIONS` (3) sessions work at once on this machine: one waiting for your answer or done with its turn frees its slot, so the queue moves while Claude waits on you. The board starts the next queued item when a slot frees up (every 15 s; the terminal board does it too). Each runs in its own tmux window like any other session, and the skills' own questions are where it stops for a person. The queue lives in `~/.yay/queue.tsv` and takes explicit items only, never "everything".
+
 The sprint tabs are the kanban: one column per stage (To do, Brainstorm, Plan, Build, Review, Done), the current sprint by default with Next sprint, Later and All one click away, and a sidebar to add the other plugins next to this repo. Leads and POs run it on their own machine the same way.
 
 - **Sessions:** Start, Open session, Answer Claude, Stop. Start and Open session bring the session up in iTerm2: the window attached to the `yay` tmux session, or a new one running `tmux -CC attach -t yay` (macOS asks once to let the terminal control iTerm2; `YAY_OPEN_TERMINAL=0` turns this off and the board shows the command instead). A board window counts as an open session even before its Claude session is tracked. A session that asks you something (a question or a permission) turns its card red, shows the question on the card and counts in "N sessions need you"; you answer in its tmux tab. One that finished its turn shows "Your turn".
@@ -57,6 +59,7 @@ Set `export YAY_REMOTE_CONTROL=1` (in `~/.zshrc`, then restart the board) and ev
 | `yayh board repos` | This repo and its harnessed peers, with capacity, current sprint and sprint dates |
 | `yayh session start\|jump\|stop <id> [--repo=<slug>]` | The tmux window `<slug>/<id>` running `claude "<yayh next id>"` in the item's checkout (its branch's worktree, else the repo). `stop` needs `--yes` |
 | `yayh session list` | Tracked Claude sessions and their state |
+| `yayh session queue [<id>…] [--repo=<slug>]` / `unqueue <id>` / `drain` / `slots` | Queue items and start them while fewer than `YAY_MAX_SESSIONS` work / take one out / start what fits now / working and allowed |
 | `yayh board edit <slug> …` / `yayh board save <slug> …` | One roadmap edit on the docs branch / commit and push it to the PR |
 
 ## State on this machine

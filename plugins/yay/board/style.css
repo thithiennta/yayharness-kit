@@ -196,6 +196,8 @@ svg.g{color:var(--sc)}
 .nrow .act.answer{background:var(--red);color:#fff}
 .nrow.quiet .n-title{color:var(--sub)}
 .more-n{margin:6px 2px 0;font-size:12px;color:var(--faint)}
+.ngroup h3 .h-note{font-size:12px;font-weight:400;color:var(--faint)}
+.ngroup h3 .fill{margin-left:auto;height:28px;font-size:12.5px}
 .calm{display:flex;align-items:center;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--sub)}
 .calm svg{color:var(--green)}
 .calm b{color:var(--ink);font-weight:600}

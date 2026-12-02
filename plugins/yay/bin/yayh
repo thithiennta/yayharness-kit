@@ -76,6 +76,10 @@ Where am I (all work in flight, every worktree)
                                    a tmux window <slug>/<id> in the `yay` tmux session running Claude on the item's
                                    next command in its checkout; start jumps when it's already open; stop needs --yes
                                    YAY_REMOTE_CONTROL=1 starts it with --remote-control <slug>/<id>
+  session queue [<id>...] [--repo=<slug>]
+                                   queue items (or list the queue) and start them while fewer than
+                                   YAY_MAX_SESSIONS (3) work; a session waiting for you frees its slot
+  session unqueue|drain|slots      take one out / start what fits now / "slots working max"
   session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note, since, active, slug (TSV)
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
