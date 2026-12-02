@@ -72,11 +72,16 @@ Where am I (all work in flight, every worktree)
   board pending <slug>             the board's unsaved edits: op id label sprint target title size (TSV)
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
-                                   size, title, next, pr, ci, owner, session, target, prstate, ask, since, active (TSV; cached 30 s, PRs and CI 120 s)
+                                   size, title, next, pr, ci, owner, session, target, prstate, ask, since, active, claim,
+                                   mine (TSV; PRs, CI and claims cached 120 s)
 
-  session start|jump|stop <id> [--repo=<slug>] [--yes]
+  session start|jump|stop <id> [--repo=<slug>] [--yes] [--force]
                                    a tmux window <slug>/<id> in the `yay` tmux session running Claude on the item's
                                    next command in its checkout; start jumps when it's already open; stop needs --yes
+                                   start claims the item on origin (yay/claim/<id>/<login>) and refuses one a
+                                   teammate claimed unless --force; YAY_BOARD_CLAIM=0 turns claims off
+  session unclaim <id> [--repo=<slug>]
+                                   release your claim on the item
                                    YAY_REMOTE_CONTROL=1 starts it with --remote-control <slug>/<id>
   session queue [<id>...] [--repo=<slug>]
                                    queue items (or list the queue) and start them while fewer than

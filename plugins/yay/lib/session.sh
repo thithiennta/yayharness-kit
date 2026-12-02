@@ -63,11 +63,18 @@ _yay_session_show() {
   printf 'attach\t%s\n' "$attach"
 }
 
-# _yay_session_launch <repo> <slug> <id> -> "started name dir cmd": a new window running Claude on
-# the item's next command, in the background (nothing selected or shown).
+# _yay_session_launch <repo> <slug> <id> [--force] -> "started name dir cmd": a new window running Claude
+# on the item's next command, in the background (nothing selected or shown). It claims the item on
+# origin first, and refuses one a teammate claimed unless --force.
 _yay_session_launch() {
-  local repo="$1" slug="$2" id="$3" name="$2/$3" dir cmd
+  local repo="$1" slug="$2" id="$3" name="$2/$3" dir cmd me taken
   cmd="$(YAY_REPO="$repo" yay_next "$id")" || yay_die "nothing left to do for $id"
+  if [ "${4:-}" != --force ] && _yay_board_claiming "$repo"; then
+    me="$(_yay_board_me)"
+    taken="$(_yay_board_claims "$repo" | awk -F '\t' -v i="$id" -v me="$me" '$1 == i && $2 != me { printf "%s@%s", (n++ ? ", " : ""), $2 }')"
+    [ -z "$taken" ] || yay_die "$id is claimed by $taken: start it anyway with yayh session start $id --repo=$slug --force"
+  fi
+  _yay_board_claim "$repo" "$id"
   dir="$(_yay_session_dir "$repo" "$id")"
   tmux has-session -t "$YAY_TMUX_SESSION" 2>/dev/null || $YAY_SESSION_ENV tmux new-session -d -s "$YAY_TMUX_SESSION" -n board -c "$repo"
   $YAY_SESSION_ENV tmux new-window -d -t "$YAY_TMUX_SESSION:" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
@@ -115,10 +122,10 @@ yay_session_drain() {
   done
 }
 
-# yay_session start|jump|stop <id> [--repo=<slug>] [--yes] | queue [<id>...] [--repo=] | unqueue <id> [--repo=]
+# yay_session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] | unclaim <id> [--repo=] | queue [<id>...] [--repo=] | unqueue <id> [--repo=]
 #   | drain | slots | max [<n>] | list
 yay_session() {
-  local sub="${1:-}" id="" ids="" repo_arg="" yes="" a repo slug name f
+  local sub="${1:-}" id="" ids="" repo_arg="" yes="" force="" a repo slug name f
   shift || true
   case "$sub" in
     list) yay_board_sessions; return ;;
@@ -138,17 +145,17 @@ yay_session() {
       return ;;
   esac
   for a in "$@"; do
-    case "$a" in --repo=*) repo_arg="${a#--repo=}" ;; --yes) yes=1 ;; -*) yay_die "unknown option $a" ;; *) id="$a"; ids="$ids $a" ;; esac
+    case "$a" in --repo=*) repo_arg="${a#--repo=}" ;; --yes) yes=1 ;; --force) force=--force ;; -*) yay_die "unknown option $a" ;; *) id="$a"; ids="$ids $a" ;; esac
   done
   case "$sub" in
-    start|jump|stop|unqueue) [ "$(printf '%s' "$ids" | wc -w | tr -d ' ')" -le 1 ] || yay_die "$sub takes one item" ;;
+    start|jump|stop|unqueue|unclaim) [ "$(printf '%s' "$ids" | wc -w | tr -d ' ')" -le 1 ] || yay_die "$sub takes one item" ;;
     queue) ;;
-    *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] | queue [<id>...] | unqueue <id> | drain | slots | max [<n>] | list" ;;
+    *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] [--force] | queue [<id>...] | unqueue <id> | unclaim <id> | drain | slots | max [<n>] | list" ;;
   esac
   for a in $ids; do printf '%s' "$a" | grep -Eq '^(R|P|BS|B|UX)-[0-9]+$' || yay_die "expected R-<n>, P-<n>, BS-<n>, B-<n> or UX-<n>, got '$a'"; done
   f="$(_yay_session_queue_file)"
   if [ "$sub" = queue ] && [ -z "$ids" ]; then [ -f "$f" ] && cat "$f"; return 0; fi
-  _yay_session_need_tmux
+  [ "$sub" = unclaim ] || _yay_session_need_tmux
   repo="$(_yay_session_repo "$repo_arg")"; slug="$(yay_plugin_slug "$repo")"; name="$slug/$id"
   case "$sub" in
     queue)
@@ -166,9 +173,11 @@ yay_session() {
         printf 'unqueued\t%s\n' "$name" ) ;;
     start)
       if _yay_session_window "$name"; then _yay_session_select "$name"; printf 'jumped\t%s\n' "$name"; return; fi
-      _yay_session_launch "$repo" "$slug" "$id"
+      _yay_session_launch "$repo" "$slug" "$id" $force
       tmux select-window -t "$YAY_TMUX_SESSION:=$name" 2>/dev/null || true
       [ -n "${TMUX:-}" ] || _yay_session_show ;;
+    unclaim)
+      _yay_board_claim "$repo" "$id" --release; printf 'unclaimed\t%s\n' "$name" ;;
     jump)
       _yay_session_window "$name" || yay_die "no session for $id (yayh session start $id)"
       _yay_session_select "$name"; printf 'jumped\t%s\n' "$name" ;;

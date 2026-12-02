@@ -76,7 +76,7 @@ const api = {
   sessions: () => call("GET", "/api/sessions"),
   queue: (repo, ids) => call("POST", "/api/session/queue", { repo, ids }),
   unqueue: (repo, id) => call("POST", "/api/session/unqueue", { repo, id }),
-  session: (op, repo, id) => call("POST", "/api/session/" + op, { repo, id }),
+  session: (op, repo, id, force) => call("POST", "/api/session/" + op, force ? { repo, id, force: true } : { repo, id }),
   roadmap: (repo, op, args) => call("POST", "/api/roadmap", { repo, op, ...args }),
   save: (repo) => call("POST", "/api/roadmap/save", { repo }),
   discard: (repo) => call("POST", "/api/roadmap/discard", { repo }),
@@ -112,11 +112,14 @@ function inView(it) {
   return it.sprint === want;
 }
 
+// A teammate claimed it: their board started it, so yours doesn't offer to.
+const taken = (it) => !!it.claim && it.claim !== "-" && (!it.session || it.session === "-");
+
 function action(it) {
   if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
   if (it.session === "running" || it.session === "idle" || it.session === "open" || it.session === "stalled") return ["", ic.jump + "Open session", "jump"];
   if (/^gh pr view/.test(it.next)) return ["", ic.pr + "Review PR", "pr"];
-  if (it.stage === "done" || it.dropped) return null;
+  if (it.stage === "done" || it.dropped || taken(it)) return null;
   const n = it.next === "-" ? "/yay:brainstorm" : it.next;
   const label = /^\/yay:brainstorm/.test(n) ? "Brainstorm"
     : /^\/yay:plan/.test(n) ? (it.stage === "decide" ? "Pick a direction" : "Write the plan")
@@ -145,6 +148,7 @@ function card(it) {
     it.pr && it.pr !== "-" ? prBadge(it.pr, st) + (ci ? ciBadge(ci) : "") : "",
     ...(it.tags || []).map((t) => `<span class="pill new">${esc(t)}</span>`),
     sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
+    taken(it) ? `<span class="pill taken" title="Claimed by @${esc(it.claim.split(",").join(", @"))}">Taken by @${esc(it.claim.split(",")[0])}</span>` : "",
     it.owner && it.owner !== "-" ? avatar(it.owner) : "",
   ].join("");
   const b = busy.get(key(it));
@@ -357,6 +361,8 @@ function itemMenu(btn, it) {
   const inQueue = (data.queue || []).some((q) => q.repo === it.repo && q.id === it.id);
   if (inQueue) e.push({ icon: ic.later, label: "Remove from the queue", run: () => onCard(it, "Removing…", () => api.unqueue(it.repo, it.id)) });
   else if ((!it.session || it.session === "-") && (action(it) || [])[2] === "start") e.push({ icon: ic.later, label: "Add to the queue", run: () => onCard(it, "Queueing…", () => queueItems([it])) });
+  if (taken(it) && it.stage !== "done" && !it.dropped) e.push({ icon: ic.play, label: `Start anyway (claimed by @${it.claim.split(",")[0]})…`, run: () => ask(`Start ${it.id} anyway?`, `<p>@${esc(it.claim.split(",").join(", @"))} claimed it from their board. Check with them first, or you may do the same work twice.</p>`, "Start anyway", () => sessionDo("start", it, true), true) });
+  if (it.mine === "yes" && (!it.session || it.session === "-")) e.push({ icon: ic.drop, label: "Release my claim", run: () => onCard(it, "Releasing…", async () => { await api.session("unclaim", it.repo, it.id); toast(`Released ${it.id}: teammates can take it`); }) });
   if (it.session && it.session !== "-") e.push({ icon: ic.stop, label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>The tmux window closes. You can pick the conversation up again with <b>claude --resume</b>.</p>`, "Stop session", () => sessionDo("stop", it), true) });
   if (/^R-/.test(it.id) && !it.dropped) e.push("-", { icon: ic.drop, label: "Drop item…", danger: true, run: () => ask(`Drop ${it.id}?`, `<p>${esc(it.title)}</p><label>Reason<input name="note" required placeholder="Covered by R-12 instead"></label>`, "Drop item", (v) => edit(it, "drop", { note: v.note }), true) });
   menu(btn, e.length ? e : [{ label: "No actions for this item", run: () => {} }]);
@@ -382,13 +388,13 @@ const SESSION = { start: "Starting Claude…", jump: "Opening session…", stop:
 // Opened through Tailscale (yayh board --web --phone): the sessions run on the Mac, so answer them in
 // the Claude app when Remote Control is on.
 const REMOTE = !/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
-function sessionDo(op, it) {
+function sessionDo(op, it, force) {
   if (op === "jump" && REMOTE) {
     if (data.remoteControl) { window.open("https://claude.ai/code", "_blank", "noopener"); return toast(`Open ${repo(it.repo).slug}/${it.id} in the Claude app's session list to answer it.`, null, 9000); }
     return toast("Its session runs in tmux on your Mac. To answer from your phone, start sessions with Remote Control on: export YAY_REMOTE_CONTROL=1, then restart the board.", null, 12000);
   }
   return onCard(it, SESSION[op], async () => {
-    const r = await api.session(op, it.repo, it.id);
+    const r = await api.session(op, it.repo, it.id, force);
     if (op === "stop") toast(`Stopped Claude on ${it.id}`);
     else if (REMOTE) toast(`Started ${it.id} on your Mac${data.remoteControl ? ": it shows up in the Claude app" : ""}`);
     else if (r.shown) toast(`${op === "start" ? "Started" : "Opened"} ${it.id} in iTerm2`);

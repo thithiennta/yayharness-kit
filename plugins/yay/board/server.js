@@ -66,7 +66,7 @@ function board(q) {
 async function loadBoard(q) {
   const want = (q.get("repos") || "").split(",").filter(Boolean);
   if (!want.every((s) => SLUG.test(s))) throw Object.assign(new Error("bad plugin name"), { code: 400 });
-  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active"];
+  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active", "claim", "mine"];
   const [{ repos }, data, qOut, sOut] = await Promise.all([meta(), yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])]),
     yayh(["session", "queue"]).catch(() => ""), yayh(["session", "slots"]).catch(() => "")]);
   const items = tsv(data).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
@@ -96,6 +96,7 @@ async function session(op, body) {
   if (!ID.test(id)) throw Object.assign(new Error("bad item id"), { code: 400 });
   const args = ["session", op, id, "--repo=" + r.slug];
   if (op === "stop") args.push("--yes");
+  if (op === "start" && body.force === true) args.push("--force");
   const out = tsv(await yayh(args));
   const attach = (out.find((l) => l[0] === "attach") || [])[1];
   const shown = (out.find((l) => l[0] === "shown") || [])[1];
@@ -174,7 +175,7 @@ async function save(body) {
 }
 
 function overlay(slug, items, pending) {
-  const added = (p, tag) => { const it = { repo: slug, sprint: p.sprint, id: p.id, stage: "todo", size: p.size, title: p.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", target: p.target || "-", tags: [tag] }; items.push(it); return it; };
+  const added = (p, tag) => { const it = { repo: slug, sprint: p.sprint, id: p.id, stage: "todo", size: p.size, title: p.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", claim: "-", mine: "-", target: p.target || "-", tags: [tag] }; items.push(it); return it; };
   for (const p of Object.values(saved[slug] || {})) {
     const it = items.find((i) => i.repo === slug && i.id === p.id) || (p.op === "add" ? added(p, "new") : null);
     if (it) it.tags = [...(it.tags || []), p.tag];
@@ -201,6 +202,7 @@ const ROUTES = {
   "POST /api/session/start": (q, b) => session("start", b),
   "POST /api/session/jump": (q, b) => session("jump", b),
   "POST /api/session/stop": (q, b) => session("stop", b),
+  "POST /api/session/unclaim": (q, b) => session("unclaim", b),
   "POST /api/session/queue": (q, b) => queue("queue", b),
   "POST /api/session/unqueue": (q, b) => queue("unqueue", b),
   "POST /api/pr": (q, b) => openPr(b),

@@ -47,6 +47,10 @@ The sprint tabs are the kanban: one column per stage (To do, Brainstorm, Plan, B
 
 **Security.** The server listens on 127.0.0.1 only and makes a new token each start. Every API call needs that token, a local `Host` and, when sent, a local `Origin`, so another site in the browser can't drive it. It runs `yayh` with fixed arguments it has checked, never a shell. Stop it with ctrl-c. Without `--phone` it isn't reachable from a phone or another machine.
 
+## Who took an item
+
+Starting an item from the board (or `yayh session start`, or the queue) claims it: it pushes an empty branch `yay/claim/<id>/<your GitHub login>` to the plugin's origin. The branch holds one commit with no parent and no files, so nothing from your machine goes with it. Every teammate's board reads these branches (every 2 minutes) and shows **Taken by @login** on the card, puts the login on its avatar until a PR does, and leaves the item out of "Ready to start" and the queue. Starting a claimed item says who has it; **Start anyway** in its menu (`yayh session start <id> --force`) starts it all the same. Your claim lasts across brainstorm, plan and build, and goes when the item leaves the board (shipped or dropped) or with **Release my claim** (`yayh session unclaim <id>`). A repo with no origin, or `YAY_BOARD_CLAIM=0`, claims nothing. The board only knows sessions on your own machine: a claim is how it knows someone else is on an item.
+
 ## On your phone: `yayh board --web --phone`
 
 Once per person: install Tailscale (free for personal use) on the Mac (`brew install --cask tailscale` or the App Store) and on the phone, sign in to the same account on both, and in the Tailscale admin turn on MagicDNS and HTTPS certificates. Then:
@@ -65,9 +69,10 @@ Set `export YAY_REMOTE_CONTROL=1` (in `~/.zshrc`, then restart the board) and ev
 
 | Command | Does |
 |---|---|
-| `yayh board data [--repos=all\|a,b] [--refresh]` | One TSV row per item: repo, sprint, id, stage, size, title, next, pr, ci, owner, session, target version, PR state (open, draft, merged, closed), what a waiting session asks |
+| `yayh board data [--repos=all\|a,b] [--refresh]` | One TSV row per item: repo, sprint, id, stage, size, title, next, pr, ci, owner, session, target version, PR state (open, draft, merged, closed), what a waiting session asks, since, last activity, teammates who claimed it, yes when you did |
 | `yayh board repos` | This repo and its harnessed peers, with capacity, current sprint and sprint dates |
-| `yayh session start\|jump\|stop <id> [--repo=<slug>]` | The tmux window `<slug>/<id>` running `claude "<yayh next id>"` in the item's checkout (its branch's worktree, else the repo). `stop` needs `--yes` |
+| `yayh session start\|jump\|stop <id> [--repo=<slug>] [--force]` | The tmux window `<slug>/<id>` running `claude "<yayh next id>"` in the item's checkout (its branch's worktree, else the repo). `start` claims the item, and refuses one a teammate claimed unless `--force`. `stop` needs `--yes` |
+| `yayh session unclaim <id> [--repo=<slug>]` | Release your claim on the item |
 | `yayh session list` | Tracked Claude sessions and their state |
 | `yayh session queue [<id>…] [--repo=<slug>]` / `unqueue <id>` / `drain` / `slots` / `max [<n>]` | Queue items and start them while fewer than the limit work / take one out / start what fits now / working and allowed / show or set the limit |
 | `yayh board edit <slug> …` / `yayh board save <slug> …` | One roadmap edit on the docs branch / commit and push it to the PR |
@@ -77,7 +82,8 @@ Set `export YAY_REMOTE_CONTROL=1` (in `~/.zshrc`, then restart the board) and ev
 Everything lives in `~/.yay` (`YAY_HOME`), never in the repos:
 
 - `sessions/<id>.tsv`: one line per Claude session in a yay repo (repo, branch, item, tmux pane, state, time, what it asks while waiting, and when it entered that state; the file's time is its last activity), written by the plugin's session hooks. States: `running` (working), `waiting` (asked you a question or for a permission), `idle` (finished its turn: your turn), `ended`. A session whose tmux pane is gone, or that has been silent for a day, counts as ended; files of sessions silent for a week are removed.
-- `cache/board/`: items for 30 s, PRs and checks for 120 s.
+- `cache/board/`: items until a commit or a docs edit (at most 5 minutes), PRs and checks for 120 s, claims for 120 s.
+- `gh-login`: your GitHub login, the name on your claims.
 - `board-pr-<slug>.md`: the body of the last roadmap PR, for the printed commands when it couldn't be pushed.
 
 Deleting `~/.yay` loses nothing that matters; the board rebuilds it.

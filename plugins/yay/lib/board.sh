@@ -70,6 +70,48 @@ _yay_board_prs() {
        (if .state == "OPEN" then (if .isDraft then "draft" else "open" end) else (.state | ascii_downcase) end)] | @tsv') 2>/dev/null
 }
 
+# Claims: starting an item pushes an empty branch yay/claim/<id>/<login> to origin, so every teammate's
+# board shows who took it before any plan or PR exists. YAY_BOARD_CLAIM=0 turns it off.
+
+# _yay_board_me -> this machine's GitHub login (cached in $YAY_HOME/gh-login; $YAY_BOARD_ME wins).
+_yay_board_me() {
+  local f me="${YAY_BOARD_ME:-}"
+  f="$(yay_home)/gh-login"
+  if [ -z "$me" ]; then
+    [ -s "$f" ] || { mkdir -p "$(yay_home)"; gh api user --jq .login > "$f.$$" 2>/dev/null && mv "$f.$$" "$f"; rm -f "$f.$$"; }
+    me="$(cat "$f" 2>/dev/null || true)"
+  fi
+  printf '%s' "$me" | tr -cd 'A-Za-z0-9-'
+}
+
+_yay_board_claiming() { [ "${YAY_BOARD_CLAIM:-1}" != 0 ] && git -C "$1" remote get-url origin >/dev/null 2>&1; }
+
+# _yay_board_claims <repo> -> id login, one per claim branch on origin.
+_yay_board_claims() {
+  _yay_board_claiming "$1" || return 0
+  git -C "$1" ls-remote --heads origin 'refs/heads/yay/claim/*' 2>/dev/null \
+    | awk -F '\t' -v OFS='\t' '{ n = split($2, p, "/"); if (n == 6) print p[5], p[6] }'
+}
+
+# _yay_board_claim <repo> <id> [--release] -> claims the item for this machine's user (or releases it).
+# The branch holds one empty commit with no parent, so no local work ever leaves the machine.
+_yay_board_claim() {
+  local repo="$1" id="$2" me ref tree c
+  _yay_board_claiming "$repo" || return 0
+  me="$(_yay_board_me)"; [ -n "$me" ] || { yay_warn "can't tell your GitHub login (gh auth login): $id is not claimed"; return 0; }
+  ref="refs/heads/yay/claim/$id/$me"
+  rm -f "$(yay_home)/cache/board/$(_yay_board_key "$repo").claims"
+  if [ "${3:-}" = --release ]; then
+    git -C "$repo" push -q origin ":$ref" 2>/dev/null || yay_warn "couldn't release the claim on $id"
+    return 0
+  fi
+  _yay_board_claims "$repo" | awk -F '\t' -v i="$id" -v me="$me" '$1 == i && $2 == me { f = 1 } END { exit !f }' && return 0
+  tree="$(git -C "$repo" hash-object -t tree -w /dev/null)" \
+    && c="$(printf 'yay: %s claimed by %s\n' "$id" "$me" | git -C "$repo" commit-tree "$tree")" \
+    && git -C "$repo" push -q origin "$c:$ref" 2>/dev/null \
+    || yay_warn "couldn't push the claim on $id: teammates won't see you took it"
+}
+
 # yay_board_sessions -> session repo item state pane updated note since active slug, newest first, one
 # per $YAY_HOME/sessions/<id>.tsv (session repo slug branch cwd item pane state updated note since;
 # its mtime is the last activity). note is what a waiting session asks, else -; since is when it
@@ -98,9 +140,10 @@ yay_board_sessions() {
 }
 
 # yay_board_data [--repos=all|a,b] [--refresh] [--today=] ->
-#   repo sprint id stage size title next pr ci owner session target prstate ask since active
+#   repo sprint id stage size title next pr ci owner session target prstate ask since active claim mine
+# (owner: the PR's author, else who claimed it; claim: teammates who claimed it; mine: yes when you did).
 yay_board_data() {
-  local a repos="" refresh="" today_arg="" dir t i=0 n repo key prs
+  local a repos="" refresh="" today_arg="" dir t i=0 n repo key prs me
   for a in "$@"; do
     case "$a" in
       --repos=*) repos="${a#--repos=}" ;;
@@ -128,6 +171,14 @@ yay_board_data() {
       if [ -z "${YAY_BOARD_NO_GH:-}" ] && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.gh.tsv")" -ge 120 ]; }; then
         _yay_board_prs "$repo" > "$key.gh.tsv.$$" && mv "$key.gh.tsv.$$" "$key.gh.tsv"
       fi
+      if _yay_board_claiming "$repo" && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.claims")" -ge 120 ]; }; then
+        # Your claims on items that left the board (shipped, dropped) are released.
+        me="$(_yay_board_me)"; on="$key.tsv"; [ -f "$on" ] || { on=/dev/null; me=""; }
+        _yay_board_claims "$repo" | awk -F '\t' -v OFS='\t' -v me="$me" 'FILENAME == ARGV[1] { on[$2] = 1; next } me != "" && $2 == me && !($1 in on) { print $1 > "/dev/stderr"; next } { print }' "$on" - \
+          2> "$key.claims.gone" > "$key.claims.$$"
+        while IFS= read -r gone; do _yay_board_claim "$repo" "$gone" --release; done < "$key.claims.gone"
+        mv "$key.claims.$$" "$key.claims"; rm -f "$key.claims.gone"
+      fi
     ) &
   done <<EOT
 $(_yay_board_repos "$repos")
@@ -140,8 +191,11 @@ EOT
   while [ "$n" -lt "$i" ]; do
     n=$((n + 1)); repo="$(cat "$t/$n")"; key="$dir/$(_yay_board_key "$repo")"
     prs="$key.gh.tsv"; { [ -f "$prs" ] && [ -z "${YAY_BOARD_NO_GH:-}" ]; } || prs=/dev/null
-    awk -F '\t' -v OFS='\t' -v slug="$(yay_plugin_slug "$repo")" -v repo="$repo" '
+    me=""; [ ! -s "$key.claims" ] || me="$(_yay_board_me)"
+    YAY_BOARD_CLAIMS="$(cat "$key.claims" 2>/dev/null || true)" awk -F '\t' -v OFS='\t' -v slug="$(yay_plugin_slug "$repo")" -v repo="$repo" -v me="$me" '
       BEGIN {
+        k = split(ENVIRON["YAY_BOARD_CLAIMS"], L, "\n")
+        for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == me) mine[c[1]] = 1; else if (c[2] != "") cl[c[1]] = (c[1] in cl ? cl[c[1]] "," : "") c[2] }
         k = split(ENVIRON["YAY_BOARD_SESS"], L, "\n")
         for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == repo && c[4] != "ended" && !(c[3] in ss)) { ss[c[3]] = c[4]; sn[c[3]] = c[7]; sc[c[3]] = c[8]; sa[c[3]] = c[9] } }
         k = split(ENVIRON["YAY_BOARD_WINS"], L, "\n"); for (j = 1; j <= k; j++) win[L[j]] = 1
@@ -149,7 +203,8 @@ EOT
       FILENAME == ARGV[1] && ARGV[1] != "/dev/null" { if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5; next }
       {
         p = $8; if ($7 != "-" && ($7 in prb)) p = prb[$7]
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), (p in own ? own[p] : "-"), (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-")
+        o = (p in own) ? own[p] : ($2 in cl) ? cl[$2] : ($2 in mine) ? me : "-"; sub(/,.*/, "", o)
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : "-")
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"
@@ -163,7 +218,7 @@ _yay_board_lines() {
       pr = $8 == "-" ? "" : "#" $8 ($13 == "-" ? "" : " " $13) ($9 == "-" ? "" : " " $9)
       sp = $2 ~ /^[0-9]+$/ ? "S" $2 : $2
       st = $4 ~ /^(decide|plan)$/ ? "brainstormed" : $4 ~ /^(implement|draft|ready)$/ ? "planned" : $4 ~ /^(continue|in-progress|debug|fix)$/ ? "building" : $4 ~ /^(finished|in-review)$/ ? "review" : $4 == "brainstorm" ? "todo" : $4
-      print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %-8.8s %s  %s", $1, sp, $3, st, badge($11), $5 == "-" ? "" : $5, $12 == "-" ? "" : "v" $12, $6, pr)
+      print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %-8.8s %s  %s%s", $1, sp, $3, st, badge($11), $5 == "-" ? "" : $5, $12 == "-" ? "" : "v" $12, $6, pr, ($17 == "" || $17 == "-" ? "" : "  @" $17))
     }'
 }
 
@@ -173,6 +228,7 @@ yay_board_preview() {
   YAY_REPO="$repo" yay_board_data 2>/dev/null | awk -F '\t' -v i="$2" '$3 == i {
     printf "%s  %s\nstage: %s · size: %s · sprint: %s · target: %s\nnext:  %s\n", $3, $6, $4, $5, $2, $12, $7
     if ($8 != "-") printf "PR:    #%s  CI: %s  by %s\n", $8, $9, $10
+    if ($17 != "" && $17 != "-") printf "Taken: %s claimed it (start it anyway: yayh session start %s --force)\n", $17, $3
     if ($11 != "-") printf "Claude: %s%s\n", ($11 == "idle" ? "your turn" : $11), ($14 == "-" ? "" : " · " $14)
     exit }'
   echo

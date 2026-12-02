@@ -157,3 +157,29 @@ test_board_preview_shows_the_item_and_its_context() {
 }
 
 _path_no_fzf() { local out="" d; IFS=:; for d in $PATH; do [ -x "$d/fzf" ] || out="$out${out:+:}$d"; done; unset IFS; printf '%s' "$out"; }
+
+test_session_start_claims_the_item_for_teammates() {
+  local p o out; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha" YAY_BOARD_NO_GH=1 YAY_BOARD_ME=me
+  o="$T_TMP/origin.git"; git init -q --bare "$o"; git -C "$YAY_REPO" remote add origin "$o"
+  git -C "$YAY_REPO" add -A && git -C "$YAY_REPO" commit -qm init
+  local before; before="$(git -C "$YAY_REPO" rev-parse HEAD)"
+  "$YAYH" session start R-2 >/dev/null
+  assert_contains "$(git -C "$YAY_REPO" ls-remote origin)" "refs/heads/yay/claim/R-2/me"
+  assert_eq "" "$(git -C "$YAY_REPO" ls-remote origin refs/heads/main)" "no local work is pushed"
+  assert_eq "$before" "$(git -C "$YAY_REPO" rev-parse HEAD)" "the checkout is untouched"
+  local c; c="$(git -C "$YAY_REPO" ls-remote origin refs/heads/yay/claim/R-2/me | cut -f1)"
+  git -C "$YAY_REPO" push -q origin "$c:refs/heads/yay/claim/R-3/bob" "$c:refs/heads/yay/claim/R-99/me"
+  out="$("$YAYH" board data --refresh)"
+  assert_eq "me	-	yes" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-2" { print $10 "\t" $17 "\t" $18 }')" "your claim"
+  assert_eq "bob	bob	-" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-3" { print $10 "\t" $17 "\t" $18 }')" "a teammate's claim"
+  assert_not_contains "$(git -C "$YAY_REPO" ls-remote origin)" "R-99/me" "your claim on an item that left the board is released"
+  assert_contains "$("$YAYH" board lines)" "@bob"
+  out="$("$YAYH" session start R-3 2>&1)"; assert_contains "$out" "R-3 is claimed by @bob"
+  assert_not_contains "$(cat "$T_TMP/tmux.windows")" "alpha/R-3" "a teammate's item doesn't start"
+  assert_contains "$("$YAYH" session start R-3 --force)" "started	alpha/R-3"
+  assert_contains "$("$YAYH" session unclaim R-2)" "unclaimed	alpha/R-2"
+  assert_not_contains "$(git -C "$YAY_REPO" ls-remote origin)" "R-2/me"
+  YAY_BOARD_CLAIM=0 "$YAYH" session start R-1 >/dev/null
+  assert_not_contains "$(git -C "$YAY_REPO" ls-remote origin)" "R-1/" "claims can be turned off"
+}
