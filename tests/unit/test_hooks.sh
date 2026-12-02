@@ -262,3 +262,14 @@ test_session_start_points_xcrun_cache_at_tmpdir() {
   assert_eq "" "$(cat "$env")"
   rm -f "$env"
 }
+
+test_session_start_reports_the_automatic_cleanup() {
+  local r out; r="$(_repo)"
+  mkdir -p "$YAY_CLEANUP_HOME"; touch "$YAY_CLEANUP_HOME/cleanup.stamp"
+  printf '2026-12-02\t3\n' > "$YAY_CLEANUP_HOME/cleanup.last"
+  case "$(_bash session-start.sh "$r" '')" in *"automatic cleanup"*) _fail "reported while YAY_CLEANUP_AUTO=0" ;; *) _pass ;; esac
+  out="$(YAY_CLEANUP_AUTO=1 _bash session-start.sh "$r" '')"
+  assert_contains "$out" "yay: the automatic cleanup removed 3 test site(s) of finished work on 2026-12-02"
+  assert_no_file "$YAY_CLEANUP_HOME/cleanup.last"
+  case "$(YAY_CLEANUP_AUTO=1 _bash session-start.sh "$r" '')" in *"automatic cleanup"*) _fail "reported twice" ;; *) _pass ;; esac
+}

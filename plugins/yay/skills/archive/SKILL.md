@@ -1,6 +1,6 @@
 ---
 name: archive
-description: Clean up finished work a Yay plugin release has shipped, so docs/ stays small over time. Deletes the plans, brainstorms, bugs, backlog notes, designs, roadmap items (with their item briefs), empty past sprints and release briefs that were final in the release, and keeps one row each in docs/archive.md (ids stay taken, text is one git show away). Use when the user says "archive", "clean up the roadmap", "clean up old plans", "docs are too big", "tidy the backlog", or after /yay:release --tag-only.
+description: Clean up finished work a Yay plugin release has shipped, so docs/ stays small over time and the machine keeps no leftovers. Deletes the plans, brainstorms, bugs, backlog notes, designs, roadmap items (with their item briefs), empty past sprints and release briefs that were final in the release, and keeps one row each in docs/archive.md (ids stay taken, text is one git show away); then removes the merged worktrees and their test sites (yayh cleanup --worktrees). Use when the user says "archive", "clean up the roadmap", "clean up old plans", "docs are too big", "tidy the backlog", or after /yay:release --tag-only.
 argument-hint: "[--release=<tag>] [--dry-run] [--no-pr]"
 allowed-tools: Bash(yayh *), Bash(git *), Bash(gh *), Read
 ---
@@ -36,7 +36,8 @@ A past sprint with no items left goes with its file. A released version's brief 
 4. **Check.** Run `yayh roadmap check` (when there's a roadmap) and `yayh knowledge check`. A knowledge doc or `CLAUDE.md` that links a removed file points at its `docs/archive.md` row instead, or drops the link. Don't edit other text.
 5. **Commit.** Stage by path: `docs/archive.md`, every path on an `archived` line (deleted files stage with `git add -- <path>`), the roadmap files `git status -- docs/roadmap docs/roadmap.md` shows, and any knowledge doc step 4 changed. Then commit `chore(harness): archive work shipped in <tag>`, with one body line per type (`plans: P-3, P-5`).
 6. **PR.** Push and open it as `/yay:implement` step 5 does, with the title as the commit header. The body lists what went per type, the `keep` lines that matter, and "How to test": `yayh artifact resolve <one archived id>` names its `git show` command, and `yayh id next P` doesn't reuse an archived id. With `--no-pr`, print the commands.
-7. **Report.** Give the counts per type, the PR, and the **Next** line (`${CLAUDE_PLUGIN_ROOT}/reference/reporting.md`).
+7. **Clean up the machine.** The work this release shipped is merged, so its worktrees and test sites are leftovers too. Don't ask: run `yayh cleanup --worktrees --yes` in `$wt`. It removes this repo's `.claude/worktrees/*` whose branch is pushed and merged and has nothing uncommitted (the archive worktree itself stays: it's in use), then the wp-env and branchpress sites whose checkout is now gone. A `skipped` line is not a failure of the archive: report it. If Docker isn't running, say so and give the command to run later. Skip this step with `--dry-run`.
+8. **Report.** Give the counts per type, the PR, one line for the cleanup (worktrees and sites removed, their total size, any kept with reason), and the **Next** line (`${CLAUDE_PLUGIN_ROOT}/reference/reporting.md`).
 
 ## Don'ts
 - Never archive in the main checkout or on the base branch.

@@ -38,6 +38,20 @@ if [ -n "$work" ]; then
     NR == 1 { print "yay: work in flight (`yayh status` lists all of it, `yayh next` gives the next command):" }
     NR <= 3 { printf "- %s %s (%s, %s): %s\n", $2, $5, $1, $3, $4 }'
 fi
+# Test sites of finished work (checkout gone, branch merged) fill the disk: remove them
+# in the background at most every 12 hours, and say what the last run removed.
+if [ "${YAY_CLEANUP_AUTO:-1}" != 0 ]; then
+  . "$YAY_LIB_DIR/cleanup.sh"
+  last="$(yay_cleanup_state_dir)/cleanup.last"
+  if [ -f "$last" ]; then
+    IFS="$(printf '\t')" read -r cday cn < "$last" || true
+    echo "yay: the automatic cleanup removed ${cn:-some} test site(s) of finished work on ${cday:-a past day} (merged branches, deleted worktrees). \`yayh cleanup\` shows what's left; /yay:cleanup removes stale ones."
+    rm -f "$last"
+  fi
+  if yay_cleanup_due; then
+    ( nohup "$YAY_KIT_ROOT/bin/yayh" cleanup --auto >/dev/null 2>&1 & ) >/dev/null 2>&1
+  fi
+fi
 st="$(yay_harness_status)"
 case "$st" in
   outdated*) echo "yay: this repo's harness is ${st#outdated } (kit-owned files are older than the installed yay plugin). Suggest running /yay:harness-update before other work." ;;
