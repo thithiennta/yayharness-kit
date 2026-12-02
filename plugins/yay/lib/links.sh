@@ -3,7 +3,7 @@
 # from, roadmap, design, item, affects). The front-matter stays plain data for yayh;
 # the links live in a generated block in the body:
 #   <!-- yay:links -->
-#   [PR #136](https://github.com/o/r/pull/136) · [R-12](../roadmap/sprint-2.md#r-12-…) · [BS-3](../brainstorms/…)
+#   [PR #136](https://github.com/o/r/pull/136) · [R-12](../roadmap/v1.5.0.md#r-12-…) · [BS-3](../brainstorms/…)
 #   <!-- /yay:links -->
 
 YAY_LINKS_START='<!-- yay:links -->'

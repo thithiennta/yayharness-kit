@@ -162,7 +162,7 @@ Links (a generated block under an artifact's title: PR, branch, roadmap item, br
                                    and brief new already do it)
   links --all [--check]            every artifact and brief; --check changes nothing, exit 1 when stale
 
-Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
+Roadmap (docs/roadmap/: README.md, sprints.md (the calendar), v<x.y.z>.md with each version's items; or one docs/roadmap.md)
   roadmap layout                   split | single | none
   roadmap branch                   where to edit: this branch, else today's docs/roadmap-<date> worktree
                                    (splits a single-file roadmap there): branch, worktree, split (TSV)
@@ -171,7 +171,9 @@ Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
   roadmap evidence                 what a plan reads, one call: status, check, drift, backlog ideas, open notes,
                                    plans/brainstorms/bugs in flight, readme versions, git log, branches, gh issues
   roadmap file                     the file with the front-matter (docs/roadmap/README.md or docs/roadmap.md)
-  roadmap split                    convert docs/roadmap.md into docs/roadmap/ (one file per sprint) and remove it
+  roadmap split                    convert docs/roadmap.md into docs/roadmap/ and remove it
+  roadmap migrate                  convert an older docs/roadmap/ (one file per sprint) or docs/roadmap.md to
+                                   version files + sprints.md, and point links to items at their new file
   roadmap render [--check]         rewrite the generated README index and v<x.y.z>.md lists after hand
                                    edits to the sprint files (add/set/move do it themselves)
   roadmap brief <x.y.z> [--check]  create the hand-written release brief docs/roadmap/release-<v>.md;
@@ -187,7 +189,8 @@ Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
                                    append an item with the next R id; prints it
   roadmap move <R-n> <n|later>     move an item to another sprint or section
   roadmap sprints start=YYYY-MM-DD length=2w until=YYYY-MM-DD|count=N [first=n] [--md]
-                                   sprint calendar (TSV, or ## headings)
+                                   sprint calendar (TSV, or ## headings); first defaults to the number
+                                   after the last sprint, so a number is never reused
   roadmap current [YYYY-MM-DD]     the sprint containing the date
   roadmap check [--today=]         structure, statuses, overlaps, slipped items, past targets
   roadmap status [--today=]        sprint and target-version counts, slipped items, open bugs, active plans
@@ -525,12 +528,13 @@ case "$cmd" in
       velocity) yay_roadmap_velocity ;;
       queue) yay_roadmap_queue "$@" ;;
       split) yay_roadmap_split ;;
+      migrate) yay_roadmap_migrate ;;
       render) yay_roadmap_render "$@" ;;
       brief) yay_roadmap_brief "$@" ;;
       pace) yay_roadmap_pace ;;
       file) yay_roadmap_source ;;
       layout) yay_roadmap_layout ;;
-      *) yay_die "usage: yayh roadmap list|get|set|add|move|sprints|current|check|status|links|sync|close|velocity|peers|queue|split|render|brief|pace|file|layout" ;;
+      *) yay_die "usage: yayh roadmap list|get|set|add|move|sprints|current|check|status|links|sync|close|velocity|peers|queue|split|migrate|render|brief|pace|file|layout" ;;
     esac ;;
   code)
     sub="${1:-}"; shift || true

@@ -226,10 +226,12 @@ yay_artifact_archive() {
 }
 
 # _yay_archive_cut <doc> <ranges file>: delete those item line ranges, then every past
-# sprint section left with no items.
+# sprint section left with no items. A roadmap that keeps items in version files keeps
+# its sprint calendar whole, so a sprint number never comes back.
 _yay_archive_cut() {
-  local doc="$1" tmp; tmp="$(yay_mktemp)"
-  awk -v today="$(yay_today)" '
+  local doc="$1" tmp keep=0; tmp="$(yay_mktemp)"
+  if [ "$(yay_roadmap_layout)" = split ] && [ "$(_yay_roadmap_store)" = versions ]; then keep=1; fi
+  awk -v today="$(yay_today)" -v keep="$keep" '
     FNR == NR { for (i = $1; i <= $2; i++) cut[i] = 1; next }
     !(FNR in cut) { l[++n] = $0 }
     END {
@@ -241,7 +243,7 @@ _yay_archive_cut() {
           while (j <= n && !(l[j] ~ /^## / && !fence)) { if (l[j] ~ /^```/) fence = !fence; if (!fence && l[j] ~ /^### R-[0-9]+/) items = 1; j++ }
           e = ""; h = l[i]
           if (match(h, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) { h = substr(h, RSTART + 10); if (match(h, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) e = substr(h, RSTART, 10) }
-          if (!items && e != "" && e < today) { i = j; continue }
+          if (!keep && !items && e != "" && e < today) { i = j; continue }
           for (k = i; k < j; k++) out[++m] = l[k]; i = j; continue
         }
         out[++m] = l[i]; i++

@@ -93,7 +93,7 @@ Send the `release/bundles/<slug>-<version>/` folder to QA or the store. It holds
 
 | ID | What | Where |
 |---|---|---|
-| `R-<n>` | Roadmap item | `docs/roadmap/sprint-<n>.md` (one file per sprint; `v<x.y.z>.md` lists each version) |
+| `R-<n>` | Roadmap item | `docs/roadmap/v<x.y.z>.md` of its target version (`unversioned.md` without one; `sprints.md` is the calendar) |
 | `R-<n>` brief | What one item is, written by the product manager | `docs/briefs/R-<n>-<slug>.md` |
 | `BS-<n>` | Brainstorm | `docs/brainstorms/` |
 | `UX-<n>` | UI/UX design | `docs/designs/` |

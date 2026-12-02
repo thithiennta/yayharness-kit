@@ -48,6 +48,12 @@ test_edit_generated_and_kit_owned_blocked() {
   assert_exit 2 _edit guard-edit.sh "$r/docs/roadmap/v1.5.0.md"
   assert_exit 0 _edit guard-edit.sh "$r/docs/roadmap/sprint-2.md"
   assert_exit 0 _edit guard-edit.sh "$r/docs/roadmap/README.md"
+  # versions store: a version file holds its items, so it is edited; a new one is made by yayh
+  mkdir -p "$r/docs/roadmap"; printf '<!-- yay:roadmap-sprints -->\n# Sprints\n' > "$r/docs/roadmap/sprints.md"
+  printf '<!-- yay:roadmap-version:start -->\n<!-- yay:roadmap-version:end -->\n\n## Items\n' > "$r/docs/roadmap/v1.6.0.md"
+  assert_exit 0 _edit guard-edit.sh "$r/docs/roadmap/v1.6.0.md"
+  assert_exit 2 _edit guard-edit.sh "$r/docs/roadmap/v1.7.0.md"
+  assert_exit 0 _edit guard-edit.sh "$r/docs/roadmap/sprints.md"
 }
 
 test_edit_in_worktree_is_guarded_too() {

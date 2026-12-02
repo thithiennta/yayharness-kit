@@ -98,7 +98,7 @@ test_archive_needs_a_release_tag() {
   assert_exit 1 "$YAYH" artifact archive
 }
 
-test_archive_split_roadmap_drops_sprint_file_and_released_brief() {
+test_archive_split_roadmap_keeps_the_sprint_calendar_and_drops_released_version() {
   export YAY_REPO; YAY_REPO="$(mk_repo)"
   mkdir -p "$YAY_REPO/.yay" "$YAY_REPO/docs"
   printf '{"git":{"baseBranch":"main"}}\n' > "$YAY_REPO/.yay/config.json"
@@ -123,6 +123,50 @@ sprint_length: 2w
 - target: 2.0.0
 MD
   "$YAYH" roadmap split >/dev/null
+  "$YAYH" roadmap brief 1.0.0 >/dev/null
+  "$YAYH" roadmap brief 2.0.0 >/dev/null
+  commit_all "$YAY_REPO"
+  git -C "$YAY_REPO" tag -a v1.0.0 -m v1.0.0
+  local dry; dry="$("$YAYH" artifact archive)"
+  assert_contains "$dry" "archive	R-1	shipped:1.0.0	docs/roadmap/v1.0.0.md"
+  assert_contains "$dry" "archive	release-1.0.0	released	docs/roadmap/release-1.0.0.md"
+  case "$dry" in *release-2.0.0*) _fail "unreleased brief listed: $dry" ;; *) _pass ;; esac
+  "$YAYH" artifact archive --yes >/dev/null
+  for f in release-1.0.0.md v1.0.0.md; do [ ! -e "$YAY_REPO/docs/roadmap/$f" ] && _pass || _fail "docs/roadmap/$f still there"; done
+  for f in sprints.md release-2.0.0.md v2.0.0.md; do [ -e "$YAY_REPO/docs/roadmap/$f" ] && _pass || _fail "docs/roadmap/$f removed"; done
+  # the emptied past sprint stays in the calendar, so its number never comes back
+  assert_contains "$(cat "$YAY_REPO/docs/roadmap/sprints.md")" "## Sprint 1 (2020-01-01 → 2020-01-14)"
+  assert_not_contains "$(cat "$YAY_REPO/docs/roadmap/sprints.md")" "R-1"
+  assert_eq "3	2099-01-15	2099-01-28" "$("$YAYH" roadmap sprints start=2099-01-15 count=1)"
+  assert_contains "$(cat "$YAY_REPO/docs/archive.md")" "| release-1.0.0 | Release brief 1.0.0 | released |"
+  "$YAYH" roadmap check >/dev/null && _pass || _fail "roadmap check: $("$YAYH" roadmap check 2>&1)"
+  assert_eq "R-3" "$("$YAYH" id next R)"
+}
+test_archive_sprints_store_drops_sprint_file_and_released_brief() {
+  export YAY_REPO; YAY_REPO="$(mk_repo)"
+  mkdir -p "$YAY_REPO/.yay" "$YAY_REPO/docs"
+  printf '{"git":{"baseBranch":"main"}}\n' > "$YAY_REPO/.yay/config.json"
+  cat > "$YAY_REPO/docs/roadmap.md" <<'MD'
+---
+sprint_length: 2w
+---
+# Roadmap: Fixture
+
+## Sprint 1 (2020-01-01 → 2020-01-14)
+
+### R-1 First thing
+- status: shipped:1.0.0
+- size: S
+- target: 1.0.0
+
+## Sprint 2 (2099-01-01 → 2099-01-14)
+
+### R-2 Future thing
+- status: todo
+- size: M
+- target: 2.0.0
+MD
+  YAY_ROADMAP_STORE=sprints "$YAYH" roadmap split >/dev/null
   "$YAYH" roadmap brief 1.0.0 >/dev/null
   "$YAYH" roadmap brief 2.0.0 >/dev/null
   commit_all "$YAY_REPO"

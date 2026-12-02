@@ -135,5 +135,5 @@ test_version_lists_link_items_and_briefs() {
   "$YAYH" roadmap split >/dev/null
   "$YAYH" brief new R-12 >/dev/null
   assert_contains "$(cat "$YAY_REPO/docs/roadmap/v1.5.0.md")" \
-    "| [R-12](later.md#r-12-express-checkout-buttons-v2) · [brief](../briefs/R-12-express-checkout-buttons-v2.md) | Express checkout: buttons (v2) |"
+    "| [R-12](#r-12-express-checkout-buttons-v2) · [brief](../briefs/R-12-express-checkout-buttons-v2.md) | Express checkout: buttons (v2) |"
 }

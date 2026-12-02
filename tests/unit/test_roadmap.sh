@@ -349,17 +349,54 @@ test_target_status_counts_and_check_warns_on_released() {
 
 # ---------- split layout: docs/roadmap/ ----------
 
-_rsplit() { # the fixture roadmap, split into docs/roadmap/
+_rsplit() { # the fixture roadmap, split into docs/roadmap/ (items in version files)
   local r; r="$(_rrepo)"
   YAY_REPO="$r" "$YAYH" roadmap split >/dev/null
   printf '%s\n' "$r"
 }
 
-test_split_keeps_every_item_and_writes_one_file_per_section() {
+_rsplit_old() { # the fixture roadmap in the older store: one file per sprint
+  local r; r="$(_rrepo)"
+  YAY_REPO="$r" YAY_ROADMAP_STORE=sprints "$YAYH" roadmap split >/dev/null
+  printf '%s\n' "$r"
+}
+
+test_split_keeps_every_item_in_version_files_and_a_sprint_calendar() {
+  export YAY_REPO; YAY_REPO="$(_rrepo)"
+  local before; before="$("$YAYH" roadmap list)"
+  assert_contains "$("$YAYH" roadmap split)" "removed	docs/roadmap.md"
+  assert_eq "split" "$("$YAYH" roadmap layout)"
+  assert_eq "docs/roadmap/README.md" "$("$YAYH" roadmap file)"
+  assert_eq "$before" "$("$YAYH" roadmap list)"
+  local d="$YAY_REPO/docs/roadmap"
+  assert_eq "README.md sprints.md unversioned.md" "$(ls "$d" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+  # the calendar: headings, goals and the order of each section's items, no items
+  assert_contains "$(cat "$d/sprints.md")" "## Sprint 1 (2026-11-10 → 2026-11-23)
+
+Goal: checkout speed before BFCM.
+
+<!-- items: R-1 R-2 -->"
+  assert_not_contains "$(cat "$d/sprints.md")" "### R-"
+  # the items, each with its sprint; a fenced example stays with its item
+  assert_contains "$(cat "$d/unversioned.md")" "### R-3 Coupon UX
+- status: todo
+- sprint: 2
+- size: L"
+  assert_contains "$(cat "$d/unversioned.md")" "- sprint: later"
+  assert_contains "$(cat "$d/unversioned.md")" '### R-0 Example inside a fence'
+  assert_contains "$(cat "$d/README.md")" "| [Sprint 1](sprints.md#sprint-1-2026-11-10--2026-11-23) | 2026-11-10 → 2026-11-23 | checkout speed before BFCM. | 2 (1 shipped) | 2.5 |"
+  assert_eq "R-5" "$("$YAYH" id next R)"
+  assert_eq "docs/roadmap/unversioned.md" "$("$YAYH" artifact resolve R-3)"
+  assert_eq "" "$("$YAYH" roadmap check --today=2026-11-12 | grep -v 'points at P-2' || true)"
+  assert_ok "$YAYH" roadmap render --check
+  assert_exit 1 "$YAYH" roadmap split
+}
+
+test_sprints_store_keeps_every_item_and_writes_one_file_per_section() {
   export YAY_REPO; YAY_REPO="$(_rrepo)"
   local before; before="$("$YAYH" roadmap list)"
   assert_eq "single" "$("$YAYH" roadmap layout)"
-  assert_contains "$("$YAYH" roadmap split)" "removed	docs/roadmap.md"
+  assert_contains "$(YAY_ROADMAP_STORE=sprints "$YAYH" roadmap split)" "removed	docs/roadmap.md"
   assert_eq "split" "$("$YAYH" roadmap layout)"
   assert_eq "docs/roadmap/README.md" "$("$YAYH" roadmap file)"
   assert_eq "$before" "$("$YAYH" roadmap list)"
@@ -373,7 +410,8 @@ test_split_keeps_every_item_and_writes_one_file_per_section() {
   # ids: the sprint files still hold the headings, the index never claims one
   assert_eq "R-5" "$("$YAYH" id next R)"
   assert_eq "docs/roadmap/sprint-2.md" "$("$YAYH" artifact resolve R-3)"
-  assert_eq "" "$("$YAYH" roadmap check --today=2026-11-12 | grep -v 'points at P-2' || true)"
+  assert_contains "$("$YAYH" roadmap check --today=2026-11-12)" "warn: docs/roadmap/ keeps items in sprint files: run yayh roadmap migrate"
+  assert_eq "" "$("$YAYH" roadmap check --today=2026-11-12 | grep -v 'points at P-2' | grep -v 'run yayh roadmap migrate' || true)"
   assert_exit 1 "$YAYH" roadmap split
 }
 
@@ -392,8 +430,47 @@ For: wholesale merchants, pro. Must-have: bulk gift orders by 1.6.0. Out of scop
   assert_eq "" "$("$YAYH" roadmap check --today=2026-11-12 | grep -v 'points at P-2' || true)"
 }
 
-test_split_writes_go_to_the_right_file_and_regenerate_versions() {
+test_split_writes_go_to_the_version_file_and_keep_the_calendar() {
   export YAY_REPO; YAY_REPO="$(_rsplit)"
+  local d="$YAY_REPO/docs/roadmap"
+  "$YAYH" roadmap set R-3 target 1.5.0 >/dev/null
+  assert_contains "$(cat "$d/v1.5.0.md")" "### R-3 Coupon UX"
+  assert_not_contains "$(cat "$d/unversioned.md")" "R-3"
+  assert_eq "R-5" "$("$YAYH" roadmap add "Gift | wrap" sprint=1 size=S target=1.5.0 "acceptance=wrap shows at checkout")"
+  assert_contains "$(cat "$d/v1.5.0.md")" "### R-5 Gift | wrap
+- status: todo
+- sprint: 1"
+  assert_contains "$(cat "$d/v1.5.0.md")" "2 items: 2 open, 0 in progress, 0 shipped, 0 dropped."
+  assert_contains "$(cat "$d/v1.5.0.md")" "| [R-5](#r-5-gift--wrap) | Gift \| wrap | todo | S | [Sprint 1](sprints.md#sprint-1-2026-11-10--2026-11-23) |"
+  assert_contains "$(cat "$d/v1.5.0.md")" "The last open item is in [Sprint 2](sprints.md#sprint-2-2026-11-24--2026-12-07), ends 2026-12-07"
+  assert_contains "$(cat "$d/README.md")" "| [1.5.0](v1.5.0.md) | 2 items:"
+  assert_contains "$(cat "$d/sprints.md")" "<!-- items: R-1 R-2 R-5 -->"
+  # moving changes the item's sprint, and nothing in the calendar but the order line
+  "$YAYH" roadmap move R-4 1 >/dev/null
+  assert_contains "$(cat "$d/unversioned.md")" "### R-4 Import from URL
+- status: planned-in:P-2
+- sprint: 1"
+  assert_eq "R-1 R-2 R-5 R-4" "$("$YAYH" roadmap list --sprint=1 | cut -f1 | tr '\n' ' ' | sed 's/ $//')"
+  assert_contains "$("$YAYH" roadmap set R-4 sprint later)" "R-4	sprint	later"
+  assert_eq "later" "$("$YAYH" roadmap list | awk -F '\t' '$1 == "R-4" { print $4 }')"
+  "$YAYH" roadmap set R-3 status shipped:1.5.0 >/dev/null
+  assert_contains "$(cat "$d/v1.5.0.md")" "| ✅ shipped:1.5.0 |"
+  "$YAYH" roadmap set R-5 status done >/dev/null
+  assert_contains "$(cat "$d/v1.5.0.md")" "| [R-5](#r-5-gift--wrap) | Gift \| wrap | ✅ done | S |"
+  assert_ok "$YAYH" roadmap render --check
+  # a version nobody targets any more loses its file; hand-written files stay
+  printf 'notes\n' > "$d/notes.md"
+  "$YAYH" roadmap set R-3 target none >/dev/null
+  "$YAYH" roadmap set R-5 target 1.6.0 >/dev/null
+  assert_exit 1 test -f "$d/v1.5.0.md"
+  assert_contains "$(cat "$d/v1.6.0.md")" "### R-5 Gift | wrap"
+  assert_contains "$(cat "$d/unversioned.md")" "### R-3 Coupon UX"
+  assert_ok test -f "$d/notes.md"
+  assert_eq "" "$("$YAYH" roadmap check --today=2026-11-12 | grep -v 'points at P-2' || true)"
+}
+
+test_sprints_store_writes_go_to_the_right_file_and_regenerate_versions() {
+  export YAY_REPO; YAY_REPO="$(_rsplit_old)"
   local d="$YAY_REPO/docs/roadmap"
   "$YAYH" roadmap set R-3 target 1.5.0 >/dev/null
   assert_contains "$(cat "$d/sprint-2.md")" "- target: 1.5.0"
@@ -422,11 +499,42 @@ test_split_writes_go_to_the_right_file_and_regenerate_versions() {
   assert_ok test -f "$d/v1.6.0.md"
   assert_ok test -f "$d/notes.md"
   assert_eq "$(date +%Y-%m-%d)" "$("$YAYH" fm get "$d/README.md" updated)"
-  assert_eq "" "$("$YAYH" roadmap check --today=2026-11-12 | grep -v 'points at P-2' || true)"
+  assert_contains "$("$YAYH" roadmap check --today=2026-11-12)" "warn: docs/roadmap/ keeps items in sprint files: run yayh roadmap migrate"
+  assert_eq "" "$("$YAYH" roadmap check --today=2026-11-12 | grep -v 'points at P-2' | grep -v 'run yayh roadmap migrate' || true)"
 }
 
 test_split_reads_hand_edits_and_render_refreshes_the_index() {
   export YAY_REPO; YAY_REPO="$(_rsplit)"
+  local d="$YAY_REPO/docs/roadmap"
+  printf '<!-- yay:roadmap-version:start -->\n<!-- yay:roadmap-version:end -->\n\n## Items\n\n### R-9 Hand added\n- status: todo\n- sprint: later\n- size: S\n- target: 2.0.0\n' > "$d/v2.0.0.md"
+  assert_eq "R-9	todo	S	later	Hand added" "$("$YAYH" roadmap list | tail -1)"
+  assert_contains "$("$YAYH" roadmap check --today=2026-11-12)" "warn: docs/roadmap/ index or version lists are out of date"
+  assert_exit 1 "$YAYH" roadmap render --check
+  assert_contains "$("$YAYH" roadmap render)" "write	docs/roadmap/v2.0.0.md"
+  assert_contains "$(cat "$d/v2.0.0.md")" "| [R-9](#r-9-hand-added) | Hand added | todo | S | [Later](sprints.md#later) |"
+  assert_ok "$YAYH" roadmap render --check
+  assert_eq "unchanged	docs/roadmap/" "$("$YAYH" roadmap render)"
+  # a goal edited in the calendar shows in the index
+  sed -i.bak 's/^Goal: checkout speed before BFCM\./Goal: faster checkout./' "$d/sprints.md"; rm -f "$d/sprints.md.bak"
+  "$YAYH" roadmap render >/dev/null
+  assert_contains "$(cat "$d/README.md")" "| faster checkout. |"
+  # errors name the file and its line
+  printf '\n## Sprint 3 (2026-12-01 → 2026-12-14)\n' >> "$d/sprints.md"
+  printf '\n### R-10 Bad\n- status: nope\n- sprint: 3\n- size: S\n' >> "$d/unversioned.md"
+  local out; out="$("$YAYH" roadmap check --today=2026-11-12 || true)"
+  assert_contains "$out" "error: docs/roadmap/sprints.md:$(grep -n '^## Sprint 3' "$d/sprints.md" | cut -d: -f1): Sprint 3 overlaps the previous sprint"
+  assert_contains "$out" "error: R-10 status 'nope'"
+  # an item whose sprint isn't in the calendar still shows, under a heading of its own
+  printf '\n### R-11 Lost\n- status: todo\n- sprint: 7\n- size: S\n' >> "$d/unversioned.md"
+  assert_eq "R-11	todo	S	7	Lost" "$("$YAYH" roadmap list | grep R-11)"
+  # a leftover single file is reported, not read
+  printf -- '---\n---\n## Later\n\n### R-20 Ghost\n- status: todo\n- size: S\n' > "$YAY_REPO/docs/roadmap.md"
+  assert_contains "$("$YAYH" roadmap check --today=2026-11-12 || true)" "warn: docs/roadmap.md is ignored while docs/roadmap/ exists"
+  assert_not_contains "$("$YAYH" roadmap list)" "R-20"
+}
+
+test_sprints_store_reads_hand_edits_and_render_refreshes_the_index() {
+  export YAY_REPO; YAY_REPO="$(_rsplit_old)"
   local d="$YAY_REPO/docs/roadmap"
   printf '\n### R-9 Hand added\n- status: todo\n- size: S\n- target: 2.0.0\n' >> "$d/later.md"
   assert_eq "R-9	todo	S	later	Hand added" "$("$YAYH" roadmap list | tail -1)"
@@ -572,4 +680,91 @@ test_roadmap_branch_falls_back_in_place() {
   assert_eq "docs/roadmap-$(date +%Y-%m-%d)" "$(git -C "$YAY_REPO" branch --show-current)"
   assert_contains "$out" "split	docs/roadmap.md -> docs/roadmap/"
   assert_ok test -d "$YAY_REPO/docs/roadmap"
+}
+
+# ---------- versions store: migrate, re-plan, sprint numbers ----------
+
+_rcmds() { # every read command, paths in output dropped
+  local c
+  for c in "list" "status --today=2026-11-26" "check --today=2026-11-26" "current 2026-11-12" "queue R-1 R-3" \
+           velocity pace capacity "close 2 --dry-run --today=2026-12-01" links "sync --dry-run"; do
+    printf '== %s\n' "$c"
+    # shellcheck disable=SC2086
+    "$YAYH" roadmap $c 2>&1 | grep -v 'run yayh roadmap migrate' | sed 's|docs/roadmap/[a-z0-9.-]*\.md|<file>|g'
+  done
+}
+
+test_migrate_keeps_every_command_and_relinks_items() {
+  export YAY_REPO; YAY_REPO="$(_rsplit_old)"
+  local d="$YAY_REPO/docs/roadmap" before
+  "$YAYH" roadmap set R-3 target 1.5.0 >/dev/null
+  "$YAYH" roadmap close 1 --today=2026-11-25 >/dev/null
+  mkdir -p "$YAY_REPO/docs/plans"
+  printf -- '---\nid: P-2\nstatus: ready\nroadmap: R-3\n---\n# P-2 Coupons\n\nFor [R-3](../roadmap/sprint-2.md#r-3-coupon-ux) and [R-4](../roadmap/later.md#r-4-import-from-url); see [Sprint 2](../roadmap/sprint-2.md).\n' > "$YAY_REPO/docs/plans/coupons.md"
+  printf '| ID | Title | Status | Archived | File | Commit |\n|---|---|---|---|---|---|\n| R-0 | Old | shipped:1.0.0 | 2026-11-01 | docs/roadmap/sprint-1.md | abc |\n' > "$YAY_REPO/docs/archive.md"
+  before="$(_rcmds)"
+  local out; out="$("$YAYH" roadmap migrate)"
+  assert_contains "$out" "write	docs/roadmap/sprints.md"
+  assert_contains "$out" "remove	docs/roadmap/sprint-1.md"
+  assert_contains "$out" "relinked	docs/plans/coupons.md"
+  assert_eq "README.md sprints.md unversioned.md v1.5.0.md" "$(ls "$d" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+  assert_eq "$before" "$(_rcmds)"
+  local plan; plan="$(cat "$YAY_REPO/docs/plans/coupons.md")"
+  assert_contains "$plan" "[R-3](../roadmap/v1.5.0.md#r-3-coupon-ux)"
+  assert_contains "$plan" "[R-4](../roadmap/unversioned.md#r-4-import-from-url)"
+  assert_contains "$plan" "[Sprint 2](../roadmap/sprints.md)"
+  assert_contains "$(cat "$YAY_REPO/docs/archive.md")" "docs/roadmap/sprint-1.md"     # history keeps its paths
+  assert_contains "$(cat "$d/sprints.md")" "Closed: 2026-11-25"
+  assert_ok "$YAYH" roadmap render --check
+  assert_not_contains "$("$YAYH" roadmap check --today=2026-11-26)" "run yayh roadmap migrate"
+  assert_contains "$("$YAYH" roadmap migrate)" "unchanged	docs/roadmap/ already keeps items in version files"
+}
+
+test_migrate_rewrites_the_template_files_line() {
+  export YAY_REPO; YAY_REPO="$(_rsplit_old)"
+  local f="$YAY_REPO/docs/roadmap/README.md"
+  perl -0 -i -pe 's/^(# Roadmap: Fixture\n)/$1\nOne file per sprint (`sprint-<n>.md`), `later.md` for unscheduled work, and a generated `v<x.y.z>.md` per target version. Plan with `\/yay:roadmap`; the list below is generated.\n/m' "$f"
+  "$YAYH" roadmap migrate >/dev/null
+  assert_not_contains "$(cat "$f")" "One file per sprint"
+  assert_contains "$(cat "$f")" "Items live in one file per target version"
+  assert_ok "$YAYH" roadmap render --check
+}
+
+test_replan_into_the_same_weeks_leaves_the_shipped_version_alone() {
+  # 1.0.0 was planned over three sprints and shipped early; 1.1.0 is planned into the same weeks
+  export YAY_REPO; YAY_REPO="$(_rsplit)"
+  local d="$YAY_REPO/docs/roadmap" v1 id
+  for id in R-1 R-2 R-3; do "$YAYH" roadmap set "$id" target 1.0.0 >/dev/null; "$YAYH" roadmap set "$id" status shipped:1.0.0 >/dev/null; done
+  "$YAYH" roadmap render >/dev/null
+  v1="$(cat "$d/v1.0.0.md")"
+  assert_eq "R-5" "$("$YAYH" roadmap add "Quote-only products" sprint=2 size=M target=1.1.0 "acceptance=x")"
+  assert_eq "R-6" "$("$YAYH" roadmap add "Mini quote list" sprint=2 size=S target=1.1.0 "acceptance=y")"
+  assert_eq "$v1" "$(cat "$d/v1.0.0.md")"
+  assert_eq "R-3 R-5 R-6" "$("$YAYH" roadmap list --sprint=2 | cut -f1 | tr '\n' ' ' | sed 's/ $//')"
+  assert_contains "$(cat "$d/v1.1.0.md")" "### R-5 Quote-only products
+- status: todo
+- sprint: 2"
+  assert_eq "" "$("$YAYH" roadmap check --today=2026-11-12 | grep -v 'points at P-2' | grep '^error' || true)"
+}
+
+test_sprints_numbers_follow_the_last_sprint() {
+  export YAY_REPO; YAY_REPO="$(_rsplit)"
+  assert_eq "3	2026-12-08	2026-12-21
+4	2026-12-22	2027-01-04" "$("$YAYH" roadmap sprints start=2026-12-08 length=2w count=2)"
+  assert_eq "## Sprint 9 (2026-12-08 → 2026-12-21)" "$("$YAYH" roadmap sprints start=2026-12-08 length=2w count=1 first=9 --md)"
+  # a repeated number is an error
+  printf '\n## Sprint 2 (2026-12-08 → 2026-12-21)\n' >> "$YAY_REPO/docs/roadmap/sprints.md"
+  assert_contains "$("$YAYH" roadmap check --today=2026-11-12 || true)" "Sprint 2 is out of order"
+}
+
+test_roadmap_branch_migrates_the_sprints_store() {
+  export YAY_REPO; YAY_REPO="$(_rsplit_old)"
+  local out
+  git -C "$YAY_REPO" add -A && git -C "$YAY_REPO" commit -qm init
+  git -C "$YAY_REPO" switch -q -c docs/roadmap-test
+  out="$("$YAYH" roadmap branch)"
+  assert_contains "$out" "migrate	docs/roadmap/ sprint files -> version files"
+  assert_ok test -f "$YAY_REPO/docs/roadmap/sprints.md"
+  assert_exit 1 test -f "$YAY_REPO/docs/roadmap/sprint-1.md"
+  assert_not_contains "$("$YAYH" roadmap branch)" "migrate"
 }
