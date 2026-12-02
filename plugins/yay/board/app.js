@@ -317,8 +317,14 @@ async function refresh(visible) {
   render();
 }
 
+function readToken() {
+  try { const m = location.hash.match(/t=([\w-]+)/); if (m) { sessionStorage.setItem("yay-token", m[1]); history.replaceState(null, "", location.pathname); return true; } } catch (e) {}
+  return false;
+}
+addEventListener("hashchange", () => { if (readToken()) refresh(true); });
+
 (async () => {
-  try { const m = location.hash.match(/t=([\w-]+)/); if (m) { sessionStorage.setItem("yay-token", m[1]); history.replaceState(null, "", location.pathname); } } catch (e) {}
+  readToken();
   $("lanes").innerHTML = skeleton();
   try { data = await track(api.load([])); pending = data.pending || []; } catch (err) { toast(err.message); }
   shown = [data.home || (data.repos[0] || {}).slug].filter(Boolean);
