@@ -72,7 +72,7 @@ yay_session() {
       fi
       tmux has-session -t "$YAY_TMUX_SESSION" 2>/dev/null || $YAY_SESSION_ENV tmux new-session -d -s "$YAY_TMUX_SESSION" -n board -c "$repo"
       $YAY_SESSION_ENV tmux new-window -t "$YAY_TMUX_SESSION:" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
-        "$YAY_SESSION_ENV claude $(printf '%q' "$cmd")"
+        "$YAY_SESSION_ENV claude $([ "${YAY_REMOTE_CONTROL:-}" != 1 ] || printf -- '--remote-control %q ' "$name")$(printf '%q' "$cmd")"
       printf 'started\t%s\t%s\t%s\n' "$name" "$dir" "$cmd"
       [ -n "${TMUX:-}" ] || printf 'attach\ttmux -CC attach -t %s\n' "$YAY_TMUX_SESSION" ;;
     jump)

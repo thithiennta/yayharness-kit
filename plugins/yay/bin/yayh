@@ -73,7 +73,8 @@ Where am I (all work in flight, every worktree)
   session start|jump|stop <id> [--repo=<slug>] [--yes] [--brief]
                                    a tmux window <slug>/<id> in the `yay` tmux session running Claude on the item's
                                    next command in its checkout; start jumps when it's already open; stop needs --yes
-  session list                     tracked Claude sessions: session, repo, item, state, pane, updated (TSV)
+                                   YAY_REMOTE_CONTROL=1 starts it with --remote-control <slug>/<id>
+  session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note (TSV)
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
   lessons add "<what>" [kind=hook|review|blocked|env|plan|retry|kit|correction] [from=<id>]

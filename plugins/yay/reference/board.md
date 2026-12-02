@@ -39,6 +39,10 @@ The kanban has one column per stage (To do, Brainstorm, Plan, Build, Review, Don
 
 **Security.** The server listens on 127.0.0.1 only and makes a new token each start. Every API call needs that token, a local `Host` and, when sent, a local `Origin`, so another site in the browser can't drive it. It runs `yayh` with fixed arguments it has checked, never a shell. Stop it with ctrl-c. It isn't reachable from a phone or another machine (BL-3).
 
+## Answer a session from your phone
+
+Set `export YAY_REMOTE_CONTROL=1` (in `~/.zshrc`, then restart the board) and every session the board starts runs `claude --remote-control <slug>/<id>`: it shows up under that name at claude.ai/code and in the Claude app, where you can read it and answer its questions and permission prompts. Off unless set. It needs a claude.ai login on a Pro, Max, Team or Enterprise plan (on Team and Enterprise an Owner turns Remote Control on first), not an API key, and this machine and its tmux session must stay up. Sessions you start yourself aren't affected; `/remote-control` turns it on in any one of them.
+
 ## The commands behind it
 
 | Command | Does |

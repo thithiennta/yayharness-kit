@@ -36,6 +36,17 @@ test_session_start_opens_one_window_and_jumps_after() {
   assert_exit 1 "$YAYH" session jump R-2
 }
 
+test_session_start_turns_on_remote_control_when_asked() {
+  local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha"
+  YAY_REMOTE_CONTROL=1 "$YAYH" session start R-2 >/dev/null
+  assert_contains "$(cat "$T_TMP/tmux.log")" "claude --remote-control alpha/R-2 /yay:brainstorm\\ --from=R-2"
+  YAY_REMOTE_CONTROL=1 "$YAYH" session start R-1 --brief >/dev/null
+  assert_contains "$(cat "$T_TMP/tmux.log")" "claude --remote-control alpha/R-1-brief /yay:roadmap\\ --brief=R-1"
+  YAY_REMOTE_CONTROL=0 "$YAYH" session start R-3 >/dev/null
+  assert_not_contains "$(grep 'R-3' "$T_TMP/tmux.log")" "remote-control" "off unless set to 1"
+}
+
 test_session_start_uses_the_items_worktree_and_peers() {
   local p wt out; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
   export YAY_REPO="$p/alpha"
