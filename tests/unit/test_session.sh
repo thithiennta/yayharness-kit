@@ -73,7 +73,7 @@ test_session_list_marks_gone_panes_ended() {
   printf 's1\t%s\talpha\tmain\t%s\tR-2\t%%1\trunning\t%s\t-\n' "$root" "$root" "$t1" > "$YAY_HOME/sessions/s1.tsv"
   printf 's2\t%s\talpha\tmain\t%s\tR-3\t%%9\twaiting\t%s\tWhich way?\n' "$root" "$root" "$t2" > "$YAY_HOME/sessions/s2.tsv"
   assert_eq "s2	$root	R-3	ended	%9	$t2	-
-s1	$root	R-2	running	%1	$t1	-" "$("$YAYH" session list)"
+s1	$root	R-2	running	%1	$t1	-" "$("$YAYH" session list | cut -f1-7)"
 }
 
 test_board_menu_without_fzf_starts_the_picked_item() {

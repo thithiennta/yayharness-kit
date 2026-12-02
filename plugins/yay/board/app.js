@@ -37,7 +37,11 @@ const avatar = (name) => `<span class="av" title="@${esc(name)}">${esc(name.slic
 
 let data = { today: "", home: "", repos: [], items: [] };
 let shown = [];
-let view = "current";
+let view = "now";
+let nowPlug = "";
+let ended = [];
+const alerted = new Set();
+let firstLoad = true;
 let query = "";
 let pending = [];
 const busy = new Map();
@@ -68,6 +72,7 @@ const skeleton = () => `<section class="lane"><div class="cols">${COLS.map(([k, 
 
 const api = {
   load: (repos) => call("GET", "/api/board?repos=" + encodeURIComponent(repos.join(","))),
+  sessions: () => call("GET", "/api/sessions"),
   session: (op, repo, id) => call("POST", "/api/session/" + op, { repo, id }),
   roadmap: (repo, op, args) => call("POST", "/api/roadmap", { repo, op, ...args }),
   save: (repo) => call("POST", "/api/roadmap/save", { repo }),
@@ -106,7 +111,7 @@ function inView(it) {
 
 function action(it) {
   if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
-  if (it.session === "running" || it.session === "idle" || it.session === "open") return ["", ic.jump + "Open session", "jump"];
+  if (it.session === "running" || it.session === "idle" || it.session === "open" || it.session === "stalled") return ["", ic.jump + "Open session", "jump"];
   if (/^gh pr view/.test(it.next)) return ["", ic.pr + "Review PR", "pr"];
   if (it.stage === "done" || it.dropped) return null;
   const n = it.next === "-" ? "/yay:brainstorm" : it.next;
@@ -128,7 +133,7 @@ const ciBadge = (c) => `<span class="cib ${c}" title="${CIS[c]}">${ic[c]}</span>
 function card(it) {
   const a = action(it);
   const k = col(it);
-  const sess = { running: "Claude working", waiting: "Needs your answer", idle: "Your turn", open: "Session open" }[it.session];
+  const sess = SESS[it.session];
   const ci = CIS[it.ci] ? it.ci : "";
   const st = PRS[it.prstate] ? it.prstate : "open";
   const meta = [
@@ -167,7 +172,71 @@ function sprintText(r, items) {
   return parts.map((p) => `<span>${p}</span>`).join("");
 }
 
+const SESS = { running: "Claude working", waiting: "Needs your answer", idle: "Your turn", open: "Session open", stalled: "No activity" };
+const ago = (iso) => {
+  if (!iso || iso === "-") return "";
+  const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 6e4));
+  return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
+};
+
+// The Now view: what needs a person, across every plugin, most urgent first.
+function nowGroups() {
+  const items = data.items.filter((i) => !i.dropped && (!nowPlug || i.repo === nowPlug) && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
+  const by = (s) => items.filter((i) => i.session === s).sort((a, b) => (a.since || "").localeCompare(b.since || ""));
+  const cur = (i) => i.sprint === "-" || i.sprint === repo(i.repo).current;
+  return [
+    ["needs", "Needs your answer", by("waiting"), (i) => i.ask && i.ask !== "-" ? i.ask : "Asked for a permission or a choice", true],
+    ["stalled", "No activity", by("stalled"), () => "Running, but no tool use for a while: stuck, or a long command", true],
+    ["turn", "Your turn", by("idle"), () => "Finished its turn: read it, then reply or move on", true],
+    ["pr", "Pull requests that need you", items.filter((i) => i.ci === "fail" && /^(open|draft)$/.test(i.prstate) && i.stage !== "done"), () => "Checks failing", true],
+    ["working", "Working", items.filter((i) => /^(running|open)$/.test(i.session)), () => "", false],
+    ["ready", "Ready to start in this sprint", items.filter((i) => cur(i) && (!i.session || i.session === "-") && (action(i) || [])[2] === "start" && i.ci !== "fail"), () => "", false],
+  ];
+}
+
+function nowRow(it, why, age) {
+  const a = action(it), b = busy.get(key(it)), k = col(it);
+  return `<div class="nrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+    ${glyph(k)}<span class="n-main"><span class="n-head"><span class="n-plug">${esc(repo(it.repo).name)}</span><span class="n-id">${esc(it.id)}</span><span class="n-title">${esc(it.title)}</span></span>${why ? `<span class="n-why">${esc(why)}</span>` : ""}</span>
+    ${it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") : ""}
+    ${age ? `<span class="n-age">${age}</span>` : ""}
+    ${b ? `<span class="c-busy">${spin}${esc(b)}</span>` : a ? `<button class="act ${a[0]}" data-do="main">${a[1]}</button>` : ""}
+    <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
+  </div>`;
+}
+
+function nowView() {
+  const groups = nowGroups();
+  const urgent = groups.filter((g) => g[4]).reduce((n, g) => n + g[2].length, 0);
+  let html = urgent ? "" : `<div class="calm">${ic.pass}<b>Nothing needs you right now.</b> ${groups[4][2].length ? `${groups[4][2].length} session${groups[4][2].length === 1 ? "" : "s"} working.` : ""}</div>`;
+  for (const [id, title, list, why, loud] of groups) {
+    if (!list.length) continue;
+    const max = id === "ready" ? 8 : 50;
+    html += `<section class="ngroup g-${id}"><h3>${title}<span class="n">${list.length}</span></h3><div class="nlist">${list.slice(0, max).map((i) => nowRow(i, why(i), loud ? ago(id === "stalled" ? i.active : i.since) : "")).join("")}</div>${list.length > max ? `<p class="more-n">and ${list.length - max} more in the sprint tabs</p>` : ""}</section>`;
+  }
+  const done = ended.filter((s) => (!nowPlug || s.slug === nowPlug) && Date.now() - new Date(s.updated) < 864e5);
+  if (done.length) html += `<section class="ngroup g-done"><h3>Finished in the last day<span class="n">${done.length}</span></h3><div class="nlist">${done.slice(0, 10).map((s) => { const it = find(s.slug, s.item); return `<div class="nrow quiet">${glyph(it ? col(it) : "done")}<span class="n-main"><span class="n-head"><span class="n-plug">${esc(repo(s.slug).name)}</span><span class="n-id">${esc(s.item)}</span><span class="n-title">${esc(it ? it.title : "")}</span></span><span class="n-why">Session ended</span></span><span class="n-age">${ago(s.updated)}</span></div>`; }).join("")}</div></section>`;
+  return { html, urgent, groups };
+}
+
+function notify(groups) {
+  const now = groups.filter((g) => g[0] === "needs" || g[0] === "stalled").flatMap((g) => g[2].map((i) => [g[0] + ":" + key(i) + ":" + i.since, g[1], i]));
+  for (const [k, what, i] of now) {
+    if (alerted.has(k)) continue;
+    alerted.add(k);
+    if (firstLoad || typeof Notification === "undefined" || Notification.permission !== "granted") continue;
+    try { new Notification(`${i.id} · ${what}`, { body: `${repo(i.repo).name}: ${i.ask && i.ask !== "-" ? i.ask : i.title}`, tag: k }); } catch (e) {}
+  }
+  firstLoad = false;
+}
+
 function render() {
+  const all = nowGroups();
+  const attention = all.filter((g) => g[4]).reduce((n, g) => n + g[2].length, 0);
+  document.title = attention ? `(${attention}) Yay board` : "Yay board";
+  notify(all);
+  $("notify").hidden = typeof Notification === "undefined" || Notification.permission !== "default";
+  if (view === "now") return renderNow();
   const lanes = shown.map((slug) => {
     const r = repo(slug);
     if (loadingRepos.has(slug)) return `<div class="lane-head"><h2>${esc(r.name)}</h2><span>${spin}Loading…</span></div>` + skeleton();
@@ -183,22 +252,47 @@ function render() {
   const one = shown.length === 1 ? repo(shown[0]) : null;
   $("h-title").textContent = one ? one.name : `${shown.length} plugins`;
   $("h-meta").innerHTML = one ? sprintText(one, data.items.filter((i) => i.repo === one.slug && inView(i))) : `<span>${{ current: "Current sprint of each plugin", next: "Next sprint of each plugin", later: "Later", all: "Every sprint" }[view]}</span>`;
-  $("tabs").innerHTML = [["current", "Current sprint"], ["next", "Next sprint"], ["later", "Later"], ["all", "All"]]
-    .map(([k, l]) => `<button role="tab" aria-selected="${view === k}" data-view="${k}">${l}</button>`).join("");
-  const plugs = data.repos.map((r) => {
-    const on = shown.includes(r.slug), home = r.slug === data.home;
-    const open = on ? data.items.filter((i) => i.repo === r.slug && i.stage !== "done" && !i.dropped).length : "";
-    const w = data.items.filter((i) => i.repo === r.slug && i.session === "waiting").length;
-    return `<li><button class="plug${on ? " on" : ""}${home ? " home" : ""}" data-plug="${esc(r.slug)}" aria-pressed="${on}" title="${home ? "This repo" : on ? "Hide" : "Show"}">${loadingRepos.has(r.slug) ? spin : '<span class="box"></span>'}${esc(r.name)}${w ? `<span class="w">${w}</span>` : ""}<span class="n">${open}</span></button></li>`;
-  }).join("");
-  if (plugs !== render.plugs) { $("plugins").innerHTML = plugs; render.plugs = plugs; }
+  tabs();
+  plugins();
+  $("add").hidden = false;
   const waiting = data.items.filter((i) => shown.includes(i.repo) && i.session === "waiting");
   $("waiting").hidden = !waiting.length;
   $("waiting").textContent = waiting.length === 1 ? "1 session needs you" : `${waiting.length} sessions need you`;
+  footer();
+}
+
+function tabs() {
+  $("tabs").innerHTML = [["now", "Now"], ["current", "Current sprint"], ["next", "Next sprint"], ["later", "Later"], ["all", "All"]]
+    .map(([k, l]) => `<button role="tab" aria-selected="${view === k}" data-view="${k}">${l}</button>`).join("");
+}
+
+function renderNow() {
+  const { html, urgent, groups } = nowView();
+  const out = `<div class="now">${html}</div>`;
+  if (out !== render.lanes) { $("lanes").innerHTML = out; render.lanes = out; }
+  $("h-title").textContent = nowPlug ? `Now · ${repo(nowPlug).name}` : "Now";
+  const working = groups[4][2].length;
+  $("h-meta").innerHTML = `<span>${urgent ? `${urgent} need${urgent === 1 ? "s" : ""} you` : "Nothing needs you"} · ${working} working · ${nowPlug ? "one plugin" : `${data.repos.length} plugin${data.repos.length === 1 ? "" : "s"}`}</span>`;
+  tabs(); plugins(); $("add").hidden = true; $("waiting").hidden = true;
+  footer();
+}
+
+function footer() {
   $("savebar").hidden = !pending.length;
   $("pending").textContent = `${pending.length} unsaved change${pending.length === 1 ? "" : "s"}: ${pending.map((p) => p.label).join(", ")}`;
   document.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; });
   $("note").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Refreshes every 10 s.`;
+}
+
+function plugins() {
+  const now = view === "now";
+  const plugs = data.repos.map((r) => {
+    const on = now ? !nowPlug || nowPlug === r.slug : shown.includes(r.slug), home = r.slug === data.home;
+    const open = on ? data.items.filter((i) => i.repo === r.slug && i.stage !== "done" && !i.dropped).length : "";
+    const w = data.items.filter((i) => i.repo === r.slug && /^(waiting|stalled|idle)$/.test(i.session)).length;
+    return `<li><button class="plug${on ? " on" : ""}${home ? " home" : ""}" data-plug="${esc(r.slug)}" aria-pressed="${on}" title="${now ? (nowPlug === r.slug ? "Show every plugin" : "Only this plugin") : home ? "This repo" : on ? "Hide" : "Show"}">${loadingRepos.has(r.slug) ? spin : '<span class="box"></span>'}${esc(r.name)}${w ? `<span class="w">${w}</span>` : ""}<span class="n">${open}</span></button></li>`;
+  }).join("");
+  if (plugs !== render.plugs) { $("plugins").innerHTML = plugs; render.plugs = plugs; }
 }
 
 function toast(msg, link, ms) {
@@ -271,19 +365,26 @@ function sessionDo(op, it) {
 
 $("lanes").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  const c = b.closest(".card"); const it = c && find(c.dataset.repo, c.dataset.id); if (!it || busy.has(key(it))) return;
+  const c = b.closest("[data-id]"); const it = c && find(c.dataset.repo, c.dataset.id); if (!it || busy.has(key(it))) return;
   if (b.dataset.do === "menu") return itemMenu(b, it);
   const kind = (action(it) || [])[2];
   if (kind === "pr") openPr(it); else if (kind) sessionDo(kind, it);
 });
-$("tabs").addEventListener("click", (e) => { const v = e.target.dataset.view; if (v) { view = v; render(); } });
+$("tabs").addEventListener("click", (e) => {
+  const v = e.target.dataset.view; if (!v || v === view) return;
+  const was = view; view = v; render();
+  if (was === "now" || v === "now") refresh(true);
+});
 $("q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
 $("plugins").addEventListener("click", (e) => {
-  const s = e.target.closest("[data-plug]")?.dataset.plug; if (!s || s === data.home) return;
+  const s = e.target.closest("[data-plug]")?.dataset.plug; if (!s) return;
+  if (view === "now") { nowPlug = nowPlug === s ? "" : s; return render(); }
+  if (s === data.home) return;
   if (shown.includes(s)) { shown = shown.filter((x) => x !== s); render(); return refresh(); }
   shown = [...shown, s]; loadingRepos.add(s); render();
   refresh(true).finally(() => { loadingRepos.delete(s); render(); });
 });
+$("notify").onclick = () => { try { Notification.requestPermission().then(render); } catch (e) {} };
 $("waiting").onclick = () => { const w = document.querySelector(".card.wait .act"); if (w) { w.scrollIntoView({ block: "center", behavior: "smooth" }); w.focus(); } };
 $("discard").onclick = () => onButton($("discard"), "Discarding…", async () => {
   try { for (const r of [...new Set(pending.map((p) => p.repo))]) await api.discard(r); } finally { await refresh(); }
@@ -317,13 +418,13 @@ function legend() {
   $("legend").innerHTML = `<summary>Legend</summary>
     <p>Stage</p><ul>${COLS.map(([k, n]) => row(glyph(k), `<b>${n}</b> ${meaning[k]}`)).join("")}</ul>
     <p>Pull request</p><ul>${Object.keys(PRS).map((s) => row(prBadge(null, s), "")).join("")}${Object.keys(CIS).map((c) => row(ciBadge(c), CIS[c])).join("")}</ul>
-    <p>Claude session</p><ul>${row('<span class="claude s-running"><i></i></span>', "Working")}${row('<span class="claude s-waiting"><i></i></span>', "Needs your answer: a question or a permission")}${row('<span class="claude s-idle"><i></i></span>', "Your turn: finished, waiting for you")}</ul>
+    <p>Claude session</p><ul>${row('<span class="claude s-running"><i></i></span>', "Working")}${row('<span class="claude s-waiting"><i></i></span>', "Needs your answer: a question or a permission")}${row('<span class="claude s-idle"><i></i></span>', "Your turn: finished, waiting for you")}${row('<span class="claude s-stalled"><i></i></span>', "No activity: running, but no tool use for 20 min")}${row('<span class="claude s-open"><i></i></span>', "Session open: its window is there, its state isn't tracked")}</ul>
     <p>Card</p><ul>${row('<span class="size">S</span><span class="size">M</span><span class="size">L</span>', "Size: 1, 1.5, 2.5 days")}${row(`<span class="ver">${ic.tag}v1.2.0</span>`, "Target version")}${row('<span class="lg-card dirty"></span>', "Unsaved change")}${row('<span class="lg-card dropped"></span>', "Dropped")}</ul>`;
 }
 
 async function refresh(visible) {
-  const p = api.load(shown);
-  try { const d = await (visible ? track(p) : p); data = d; pending = d.pending || []; } catch (err) { toast(err.message); }
+  const p = Promise.all([api.load(view === "now" ? ["all"] : shown), view === "now" ? api.sessions().catch(() => []) : Promise.resolve(ended)]);
+  try { const [d, s] = await (visible ? track(p) : p); data = d; pending = d.pending || []; ended = (s || []).filter((x) => x.state === "ended"); } catch (err) { toast(err.message); }
   render();
 }
 
@@ -339,7 +440,7 @@ addEventListener("hashchange", () => { if (readToken()) refresh(true); });
   try { data = await track(api.load([])); pending = data.pending || []; } catch (err) { toast(err.message); }
   shown = [data.home || (data.repos[0] || {}).slug].filter(Boolean);
   legend();
-  render();
+  await refresh(true);
   setInterval(() => { if ($("modal").hidden && $("menu").hidden) refresh(); }, 10000);
 })();
 }

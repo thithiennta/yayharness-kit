@@ -2,7 +2,8 @@
 # SessionStart, UserPromptSubmit, Notification, PreToolUse (AskUserQuestion), PostToolUse,
 # Stop, SessionEnd: record where each Claude session in a yay repo works and what it's doing,
 # for `yayh board` and `yayh session`. One line per session in $YAY_HOME/sessions/<id>.tsv:
-# session repo slug branch cwd item pane state updated note (what a waiting session asks).
+# session repo slug branch cwd item pane state updated note since: note is what a waiting session
+# asks, since is when it entered its state, and the file's mtime is its last activity.
 # Never blocks: always exits 0.
 . "$(dirname "$0")/_hook.sh"
 trap 'rm -f "$HOOK_IN"; exit 0' EXIT
@@ -21,8 +22,11 @@ _ask() {
 note=-
 case "$ev" in
   SessionStart|UserPromptSubmit) state=running ;;
-  # Only a session that was waiting on a permission goes back to work after a tool runs.
-  PostToolUse) [ -f "$f" ] && [ "$(cut -f8 "$f")" = waiting ] || exit 0; state=running ;;
+  # A tool ran: the session is active. Only one that was waiting on a permission changes state.
+  PostToolUse)
+    [ -f "$f" ] || exit 0
+    [ "$(cut -f8 "$f")" = waiting ] || { touch "$f"; exit 0; }
+    state=running ;;
   PreToolUse) [ "$(hook_get tool_name)" = AskUserQuestion ] || exit 0; state=waiting; note="$(_ask)" ;;
   # A turn that ended and sits idle also notifies ("waiting for your input"): that's idle.
   Notification)
@@ -37,7 +41,7 @@ esac
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 note="$(printf '%s' "$note" | tr '\t\r\n' '   ' | sed 's/\\"/"/g')"; [ -n "$note" ] || note=-
 if [ -f "$f" ] && [ "$ev" != SessionStart ]; then
-  awk -F '\t' -v OFS='\t' -v s="$state" -v t="$now" -v n="$note" 'NR == 1 { $8 = s; $9 = t; $10 = n; print }' "$f" > "$f.$$" && mv "$f.$$" "$f"
+  awk -F '\t' -v OFS='\t' -v s="$state" -v t="$now" -v n="$note" 'NR == 1 { if ($8 != s || $11 == "") $11 = t; $8 = s; $9 = t; $10 = n; print }' "$f" > "$f.$$" && mv "$f.$$" "$f"
   exit 0
 fi
 [ "$ev" != PostToolUse ] || exit 0
@@ -48,5 +52,5 @@ repo="$(yay_main_checkout "$ROOT" 2>/dev/null || (cd "$ROOT" && pwd -P))"
 branch="$(git -C "$ROOT" symbolic-ref --short -q HEAD 2>/dev/null || echo -)"
 item="${YAY_ITEM:-}"; [ -n "$item" ] || item="$(yay_branch_id "$branch" 2>/dev/null || echo -)"
 slug="${YAY_REPO_SLUG:-}"; [ -n "$slug" ] || slug="$(yay_plugin_slug "$repo")"
-printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$sid" "$repo" "$slug" "$branch" "$(cd "$cwd" 2>/dev/null && pwd -P || echo "$cwd")" \
-  "$item" "${TMUX_PANE:--}" "$state" "$now" "$note" > "$f.$$" && mv "$f.$$" "$f"
+printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$sid" "$repo" "$slug" "$branch" "$(cd "$cwd" 2>/dev/null && pwd -P || echo "$cwd")" \
+  "$item" "${TMUX_PANE:--}" "$state" "$now" "$note" "$now" > "$f.$$" && mv "$f.$$" "$f"

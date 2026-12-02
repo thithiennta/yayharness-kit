@@ -323,6 +323,19 @@ test_session_track_idle_prompt_and_back_to_work() {
   _track "$r" s5 PostToolUse; assert_no_file "$YAY_HOME/sessions/s5.tsv"
 }
 
+test_session_track_keeps_when_a_state_began_and_the_last_activity() {
+  local r f; r="$(_repo)"; f="$YAY_HOME/sessions/s7.tsv"
+  _track "$r" s7 SessionStart
+  sed -i.bak 's/\t[0-9TZ:-]*$/\t2026-01-01T00:00:00Z/' "$f"; rm -f "$f.bak"
+  _track "$r" s7 UserPromptSubmit
+  assert_eq 2026-01-01T00:00:00Z "$(cut -f11 "$f")" "still running: since stays"
+  _track "$r" s7 Stop
+  case "$(cut -f11 "$f")" in 2026-01-01*) _fail "since should move when the state changes" ;; *) _pass ;; esac
+  touch -t 202601010000 "$f"; touch -t 202601010100 "$T_TMP/ref"; _track "$r" s7 PostToolUse
+  assert_eq idle "$(cut -f8 "$f")" "a tool run doesn't change the state"
+  if [ "$f" -nt "$T_TMP/ref" ]; then _pass; else _fail "a tool run marks activity"; fi
+}
+
 test_session_track_a_question_waits_and_shows_what_it_asks() {
   local r f p; r="$(_repo)"; f="$YAY_HOME/sessions/s6.tsv"
   assert_ok jq -e '.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion") | .hooks[0].command | test("session-track")' "$H/hooks.json"

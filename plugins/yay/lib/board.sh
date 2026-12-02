@@ -70,29 +70,35 @@ _yay_board_prs() {
        (if .state == "OPEN" then (if .isDraft then "draft" else "open" end) else (.state | ascii_downcase) end)] | @tsv') 2>/dev/null
 }
 
-# yay_board_sessions -> session repo item state pane updated note, newest first, one per
-# $YAY_HOME/sessions/<id>.tsv (session repo slug branch cwd item pane state updated note);
-# note is what a waiting session asks, else -.
-# A session whose tmux pane is gone, or that has been silent for a day, counts as ended;
-# files of sessions silent for a week are removed.
+# yay_board_sessions -> session repo item state pane updated note since active slug, newest first, one
+# per $YAY_HOME/sessions/<id>.tsv (session repo slug branch cwd item pane state updated note since;
+# its mtime is the last activity). note is what a waiting session asks, else -; since is when it
+# entered its state. A session whose tmux pane is gone, or that has been silent for a day, counts as
+# ended; one running with no activity for $YAY_STALL_MIN minutes (20) is stalled; files of sessions
+# silent for a week are removed.
 yay_board_sessions() {
-  local d f panes="" day week
+  local d f panes="" day week stall
   d="$(yay_home)/sessions"; [ -d "$d" ] || return 0
   command -v tmux >/dev/null 2>&1 && panes=" $(tmux list-panes -a -F '#{pane_id}' 2>/dev/null | tr '\n' ' ' || true)"
   day="$(date -u -v-1d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)"
   week="$(date -u -v-7d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)"
-  for f in "$d"/*.tsv; do [ -f "$f" ] || continue; if [ "$(cut -f9 "$f")" \< "$week" ]; then rm -f "$f"; else cat "$f"; fi; done \
-  | awk -F '\t' -v OFS='\t' -v panes="$panes" -v day="$day" '
-    NF >= 9 {
-      st = $8
+  stall="$(date -u -v-"${YAY_STALL_MIN:-20}"M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d "${YAY_STALL_MIN:-20} minutes ago" +%Y-%m-%dT%H:%M:%SZ)"
+  for f in "$d"/*.tsv; do
+    [ -f "$f" ] || continue
+    if [ "$(cut -f9 "$f")" \< "$week" ]; then rm -f "$f"; else printf '%s\t%s\n' "$(sed -n 1p "$f")" "$(date -u -r "$f" +%Y-%m-%dT%H:%M:%SZ)"; fi
+  done \
+  | awk -F '\t' -v OFS='\t' -v panes="$panes" -v day="$day" -v stall="$stall" '
+    NF >= 10 {
+      st = $8; act = $NF; n = NF - 1
       if (st != "ended" && $7 != "-" && panes != "" && index(panes " ", " " $7 " ") == 0) st = "ended"
       if (st != "ended" && $9 < day) st = "ended"
-      print $9, $1, $2, $6, st, $7, (st == "waiting" && $10 != "" ? $10 : "-")
-    }' | sort -r | awk -F '\t' -v OFS='\t' '{ print $2, $3, $4, $5, $6, $1, $7 }'
+      if (st == "running" && act < stall) st = "stalled"
+      print $9, $1, $2, $6, st, $7, (st == "waiting" && n >= 10 && $10 != "" ? $10 : "-"), (n >= 11 && $11 != "" ? $11 : $9), act, $3
+    }' | sort -r | awk -F '\t' -v OFS='\t' '{ print $2, $3, $4, $5, $6, $1, $7, $8, $9, $10 }'
 }
 
 # yay_board_data [--repos=all|a,b] [--refresh] [--today=] ->
-#   repo sprint id stage size title next pr ci owner session target prstate ask
+#   repo sprint id stage size title next pr ci owner session target prstate ask since active
 yay_board_data() {
   local a repos="" refresh="" today_arg="" dir t i=0 n repo key prs
   for a in "$@"; do
@@ -134,13 +140,13 @@ EOT
     awk -F '\t' -v OFS='\t' -v slug="$(yay_plugin_slug "$repo")" -v repo="$repo" '
       BEGIN {
         k = split(ENVIRON["YAY_BOARD_SESS"], L, "\n")
-        for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == repo && c[4] != "ended" && !(c[3] in ss)) { ss[c[3]] = c[4]; sn[c[3]] = c[7] } }
+        for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == repo && c[4] != "ended" && !(c[3] in ss)) { ss[c[3]] = c[4]; sn[c[3]] = c[7]; sc[c[3]] = c[8]; sa[c[3]] = c[9] } }
         k = split(ENVIRON["YAY_BOARD_WINS"], L, "\n"); for (j = 1; j <= k; j++) win[L[j]] = 1
       }
       FILENAME == ARGV[1] && ARGV[1] != "/dev/null" { if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5; next }
       {
         p = $8; if ($7 != "-" && ($7 in prb)) p = prb[$7]
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), (p in own ? own[p] : "-"), (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-")
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), (p in own ? own[p] : "-"), (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-")
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"
@@ -149,7 +155,7 @@ EOT
 # _yay_board_lines [data args] -> slug id pr display, one per item (display for people).
 _yay_board_lines() {
   yay_board_data "$@" | awk -F '\t' -v OFS='\t' '
-    function badge(s) { return s == "running" ? "● run " : s == "waiting" ? "◐ WAIT" : s == "idle" ? "○ turn" : s == "open" ? "□ open" : "      " }
+    function badge(s) { return s == "running" ? "● run " : s == "waiting" ? "◐ WAIT" : s == "idle" ? "○ turn" : s == "open" ? "□ open" : s == "stalled" ? "◌ STUCK" : "      " }
     {
       pr = $8 == "-" ? "" : "#" $8 ($13 == "-" ? "" : " " $13) ($9 == "-" ? "" : " " $9)
       sp = $2 ~ /^[0-9]+$/ ? "S" $2 : $2

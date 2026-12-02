@@ -93,9 +93,18 @@ test_board_data_shows_live_session_state() {
   printf 's1\t%s\talpha\tmain\t%s\tR-2\t-\twaiting\t%s\tWhich way? A / B\n' "$root" "$root" "$now" > "$YAY_HOME/sessions/s1.tsv"
   printf 's2\t%s\talpha\tmain\t%s\tR-3\t-\tended\t%s\t-\n' "$root" "$root" "$now" > "$YAY_HOME/sessions/s2.tsv"
   local out; out="$("$YAYH" board data --today=2026-11-30 2>/dev/null)"
-  assert_contains "$out" "Gift wrap	/yay:brainstorm --from=R-2	-	-	-	waiting	-	-	Which way? A / B"
+  assert_contains "$out" "Gift wrap	/yay:brainstorm --from=R-2	-	-	-	waiting	-	-	Which way? A / B	$now	"
   assert_contains "$("$YAYH" board preview alpha R-2 2>/dev/null)" "Claude: waiting · Which way? A / B"
   assert_contains "$out" "Wishlist	-	-	-	-	-	-"
+}
+
+test_board_sessions_mark_a_quiet_running_session_stalled() {
+  local root f; root="$(cd "$(mk_repo)" && pwd -P)"; mkdir -p "$YAY_HOME/sessions"; f="$YAY_HOME/sessions/q.tsv"
+  printf 'q\t%s\tx\tmain\t%s\tR-5\t-\trunning\t%s\t-\t2026-12-01T00:00:00Z\n' "$root" "$root" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$f"
+  assert_contains "$(YAY_REPO="$root" "$YAYH" session list)" "R-5	running	-"
+  touch -t "$(date -v-30M +%Y%m%d%H%M 2>/dev/null || date -d '30 minutes ago' +%Y%m%d%H%M)" "$f"
+  assert_contains "$(YAY_REPO="$root" "$YAYH" session list)" "R-5	stalled	-"
+  assert_contains "$(YAY_REPO="$root" "$YAYH" session list)" "	2026-12-01T00:00:00Z	"
 }
 
 test_board_data_shows_an_items_brainstorm_on_the_item() {

@@ -36,7 +36,9 @@ yayh board --web            # prints http://127.0.0.1:4387/#t=<token>; open that
 yayh board --web --port=4400
 ```
 
-The kanban has one column per stage (To do, Brainstorm, Plan, Build, Review, Done) and a sidebar to add the other plugins next to this repo. It shows the current sprint by default, with Next sprint, Later and All one click away. Leads and POs run it on their own machine the same way.
+It opens on **Now**: what needs a person across every plugin next to this repo, most urgent first. Sessions that ask you something (with the question and how long they've waited), sessions running with no tool use for 20 minutes (`YAY_STALL_MIN`), sessions whose turn ended, PRs with failing checks, then what's working, what's ready to start in the sprint, and the sessions that ended in the last day. Each row has its next action. The sidebar narrows it to one plugin, the tab title counts what needs you, and **Notify me** turns on a browser notification when a session starts waiting or goes quiet.
+
+The sprint tabs are the kanban: one column per stage (To do, Brainstorm, Plan, Build, Review, Done), the current sprint by default with Next sprint, Later and All one click away, and a sidebar to add the other plugins next to this repo. Leads and POs run it on their own machine the same way.
 
 - **Sessions:** Start, Open session, Answer Claude, Stop. Start and Open session bring the session up in iTerm2: the window attached to the `yay` tmux session, or a new one running `tmux -CC attach -t yay` (macOS asks once to let the terminal control iTerm2; `YAY_OPEN_TERMINAL=0` turns this off and the board shows the command instead). A board window counts as an open session even before its Claude session is tracked. A session that asks you something (a question or a permission) turns its card red, shows the question on the card and counts in "N sessions need you"; you answer in its tmux tab. One that finished its turn shows "Your turn".
 - **Roadmap:** move an item to another sprint or Later, set its target version, drop it with a reason, and add an item. Edits wait as "unsaved changes" until **Save and open PR**. They go to the board's open `docs/roadmap-board-*` PR, or to a new `docs/roadmap-board-<date>` branch and PR, in the board's own worktree. A teammate's `/yay:roadmap` PR, and a branch someone has checked out, are never written to. Nothing merges from the board; a dev reviews the PR. An edit that adds a `yayh roadmap check` error is undone, and a Save whose push or PR failed is retried by the next Save.
@@ -61,7 +63,7 @@ Set `export YAY_REMOTE_CONTROL=1` (in `~/.zshrc`, then restart the board) and ev
 
 Everything lives in `~/.yay` (`YAY_HOME`), never in the repos:
 
-- `sessions/<id>.tsv`: one line per Claude session in a yay repo (repo, branch, item, tmux pane, state, time, and what it asks while waiting), written by the plugin's session hooks. States: `running` (working), `waiting` (asked you a question or for a permission), `idle` (finished its turn: your turn), `ended`. A session whose tmux pane is gone, or that has been silent for a day, counts as ended; files of sessions silent for a week are removed.
+- `sessions/<id>.tsv`: one line per Claude session in a yay repo (repo, branch, item, tmux pane, state, time, what it asks while waiting, and when it entered that state; the file's time is its last activity), written by the plugin's session hooks. States: `running` (working), `waiting` (asked you a question or for a permission), `idle` (finished its turn: your turn), `ended`. A session whose tmux pane is gone, or that has been silent for a day, counts as ended; files of sessions silent for a week are removed.
 - `cache/board/`: items for 30 s, PRs and checks for 120 s.
 - `board-pr-<slug>.md`: the body of the last roadmap PR, for the printed commands when it couldn't be pushed.
 
