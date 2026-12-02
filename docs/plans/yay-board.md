@@ -7,7 +7,7 @@ roadmap:
 design:
 type: feat
 branch: feat/p-10-yay-board-see-and-run-work-across-the-plugins
-pr:
+pr: 103
 editions: [free, pro]
 created: 2026-12-02
 ---
