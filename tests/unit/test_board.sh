@@ -44,7 +44,7 @@ _gh_stub() { # <logged-in 0|1> -> dir with a gh that counts `pr list` calls in $
 #!/usr/bin/env bash
 case "\$1 \$2" in
   "auth status") exit $1 ;;
-  "pr list") echo x >> "$T_TMP/gh.calls"; printf 'feat/p-1-coupons\t12\tpass\talice\n' ;;
+  "pr list") echo x >> "$T_TMP/gh.calls"; printf 'feat/p-1-coupons\t12\tpass\talice\topen\n' ;;
 esac
 EOT
   chmod +x "$d/gh"; printf '%s\n' "$d"
@@ -54,7 +54,7 @@ test_board_data_lists_this_repo_then_peers_on_request() {
   local p out; p="$(_bpeers)"; PATH="$(_gh_stub 0):$PATH"
   export YAY_REPO="$p/alpha"
   out="$("$YAYH" board data --today=2026-11-30)"
-  assert_contains "$out" "alpha	1	R-1	continue	M	Coupons · 0/1 tasks	/yay:implement P-1 --continue	12	pass	alice	-	1.1.0"
+  assert_contains "$out" "alpha	1	R-1	continue	M	Coupons · 0/1 tasks	/yay:implement P-1 --continue	12	pass	alice	-	1.1.0	open"
   assert_contains "$out" "alpha	1	R-2	brainstorm	S	Gift wrap	/yay:brainstorm --from=R-2	-	-	-	-	-"
   assert_contains "$out" "alpha	later	R-3	todo	L	Wishlist	-	-	-	-	-	-"
   assert_not_contains "$out" "R-4" "shipped items are left out"

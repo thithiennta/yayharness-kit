@@ -56,16 +56,18 @@ _yay_board_items() {
   rm -rf "$t"
 }
 
-# _yay_board_prs <repo> -> branch number ci owner, one per open PR (ci: pass|fail|pending|-).
+# _yay_board_prs <repo> -> branch number ci owner state, one per recent PR, open ones first
+# (ci: pass|fail|pending|-; state: open|draft|merged|closed).
 _yay_board_prs() {
-  (cd "$1" && gh pr list --state open --limit 100 --json number,headRefName,author,statusCheckRollup --jq '
-    .[] | ((.statusCheckRollup // []) | map(.conclusion // .state // "PENDING")) as $c
+  (cd "$1" && gh pr list --state all --limit 200 --json number,headRefName,author,statusCheckRollup,isDraft,state --jq '
+    sort_by(.state != "OPEN") | .[] | ((.statusCheckRollup // []) | map(.conclusion // .state // "PENDING")) as $c
     | [.headRefName, (.number | tostring),
        (if ($c | length) == 0 then "-"
         elif any($c[]; . == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "CANCELLED" or . == "ACTION_REQUIRED") then "fail"
         elif all($c[]; . == "SUCCESS" or . == "NEUTRAL" or . == "SKIPPED") then "pass"
         else "pending" end),
-       .author.login] | @tsv') 2>/dev/null
+       .author.login,
+       (if .state == "OPEN" then (if .isDraft then "draft" else "open" end) else (.state | ascii_downcase) end)] | @tsv') 2>/dev/null
 }
 
 # yay_board_sessions -> session repo item state pane updated, newest first, one per
@@ -89,7 +91,7 @@ yay_board_sessions() {
 }
 
 # yay_board_data [--repos=all|a,b] [--refresh] [--today=] ->
-#   repo sprint id stage size title next pr ci owner session target
+#   repo sprint id stage size title next pr ci owner session target prstate
 yay_board_data() {
   local a repos="" refresh="" today_arg="" dir t i=0 n repo key prs
   for a in "$@"; do
@@ -131,10 +133,10 @@ EOT
         k = split(ENVIRON["YAY_BOARD_SESS"], L, "\n")
         for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == repo && c[4] != "ended" && !(c[3] in ss)) ss[c[3]] = c[4] }
       }
-      FILENAME == ARGV[1] && ARGV[1] != "/dev/null" { prb[$1] = $2; ci[$2] = $3; own[$2] = $4; next }
+      FILENAME == ARGV[1] && ARGV[1] != "/dev/null" { if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5; next }
       {
         p = $8; if ($7 != "-" && ($7 in prb)) p = prb[$7]
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), (p in own ? own[p] : "-"), ($2 in ss ? ss[$2] : "-"), ($9 == "" ? "-" : $9)
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), (p in own ? own[p] : "-"), ($2 in ss ? ss[$2] : "-"), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-")
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"
@@ -145,7 +147,7 @@ _yay_board_lines() {
   yay_board_data "$@" | awk -F '\t' -v OFS='\t' '
     function badge(s) { return s == "running" ? "● run " : s == "waiting" ? "◐ WAIT" : s == "idle" ? "○ idle" : "      " }
     {
-      pr = $8 == "-" ? "" : "#" $8 ($9 == "-" ? "" : " " $9)
+      pr = $8 == "-" ? "" : "#" $8 ($13 == "-" ? "" : " " $13) ($9 == "-" ? "" : " " $9)
       sp = $2 ~ /^[0-9]+$/ ? "S" $2 : $2
       print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %-8.8s %s  %s", $1, sp, $3, $4, badge($11), $5 == "-" ? "" : $5, $12 == "-" ? "" : "v" $12, $6, pr)
     }'

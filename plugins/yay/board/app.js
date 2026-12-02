@@ -3,12 +3,14 @@ const COLS = [["todo", "To do"], ["bs", "Brainstorm"], ["plan", "Plan"], ["build
 const STAGE = { todo: "todo", brainstorm: "todo", brainstorming: "bs", decide: "bs", plan: "plan", implement: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done" };
 const FILL = { todo: 0, bs: 0.25, plan: 0.5, build: 0.75, review: 0.9, done: 1 };
 const DAYS = { S: 1, M: 1.5, L: 2.5 };
-const AV = ["#c2410c", "#0f766e", "#4338ca", "#a21caf", "#15803d", "#b45309", "#be123c", "#0369a1"];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fmt = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const ic = {
   pr: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V6.5A2 2 0 0 0 10 4.5H7.5M9 3 7.5 4.5 9 6"/></svg>',
+  merged: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="8" r="1.5"/><path d="M4 5v6M4 5a5 3 0 0 0 6.5 3"/></svg>',
+  closed: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V8.5M10 3l4 4M14 3l-4 4"/></svg>',
+  draft: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 3.5v.5M12 6.5v1M12 9.5v1"/></svg>',
   pass: '<svg class="ci" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>',
   fail: '<svg class="ci" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
   pending: '<svg class="ci" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/><path d="M8 5.5V8l1.8 1.2"/></svg>',
@@ -24,15 +26,15 @@ const ic = {
   drop: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>',
 };
 const glyph = (k) => {
-  const c = `var(--s-${k === "bs" ? "bs" : k})`, f = FILL[k];
-  if (f === 1) return `<svg viewBox="0 0 16 16" style="color:${c}"><circle cx="8" cy="8" r="6.5" fill="currentColor" stroke="none"/><path d="m5.2 8.2 2 2 3.8-4.2" stroke="var(--card)" stroke-width="1.8"/></svg>`;
-  if (!f) return `<svg viewBox="0 0 16 16" style="color:${c}"><circle cx="8" cy="8" r="6" stroke-dasharray="2.2 2"/></svg>`;
+  const c = `g st-${k}`, f = FILL[k];
+  if (f === 1) return `<svg viewBox="0 0 16 16" class="${c}"><circle cx="8" cy="8" r="6.5" fill="currentColor" stroke="none"/><path d="m5.2 8.2 2 2 3.8-4.2" stroke="var(--card)" stroke-width="1.8"/></svg>`;
+  if (!f) return `<svg viewBox="0 0 16 16" class="${c}"><circle cx="8" cy="8" r="6" stroke-dasharray="2.2 2"/></svg>`;
   const a = f * 2 * Math.PI, x = 8 + 3.6 * Math.sin(a), y = 8 - 3.6 * Math.cos(a);
-  return `<svg viewBox="0 0 16 16" style="color:${c}"><circle cx="8" cy="8" r="6"/><path d="M8 8V4.4A3.6 3.6 0 ${f > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="currentColor" stroke="none"/></svg>`;
+  return `<svg viewBox="0 0 16 16" class="${c}"><circle cx="8" cy="8" r="6"/><path d="M8 8V4.4A3.6 3.6 0 ${f > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="currentColor" stroke="none"/></svg>`;
 };
 const avatar = (name) => {
   const n = [...name].reduce((a, ch) => a + ch.charCodeAt(0), 0);
-  return `<span class="av" style="background:${AV[n % AV.length]}" title="@${esc(name)}">${esc(name.slice(0, 2).toUpperCase())}</span>`;
+  return `<span class="av av${n % 8}" title="@${esc(name)}">${esc(name.slice(0, 2).toUpperCase())}</span>`;
 };
 
 let data = { today: "", home: "", repos: [], items: [] };
@@ -88,20 +90,27 @@ function action(it) {
   return ["", ic.play + "Start " + skill, "start"];
 }
 
+const PRS = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" };
+const CIS = { pass: "Checks passing", fail: "Checks failing", pending: "Checks running" };
+const prBadge = (n, st) => `<span class="prb ${esc(st)}" title="Pull request ${PRS[st] ? PRS[st].toLowerCase() : ""}">${ic[st] || ic.pr}${n === null ? PRS[st] : "#" + esc(n)}</span>`;
+const ciBadge = (c) => `<span class="cib ${c}" title="${CIS[c]}">${ic[c]}</span>`;
+
 function card(it) {
   const a = action(it);
+  const k = col(it);
   const sess = { running: "Claude working", waiting: "Needs your answer", idle: "Claude idle" }[it.session];
-  const ci = it.ci && it.ci !== "-" ? it.ci : "";
+  const ci = CIS[it.ci] ? it.ci : "";
+  const st = PRS[it.prstate] ? it.prstate : "open";
   const meta = [
-    it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
-    it.target && it.target !== "-" ? `<span class="ver" title="Target version">v${esc(it.target)}</span>` : "",
-    it.pr && it.pr !== "-" ? `<span class="pill ${ci}">${ic.pr}#${esc(it.pr)}${ci ? ic[ci] : ""}</span>` : "",
+    it.size && it.size !== "-" ? `<span class="size sz-${esc(it.size[0])}" title="Size">${esc(it.size)}</span>` : "",
+    it.target && it.target !== "-" ? `<span class="ver" title="Target version">${ic.tag}v${esc(it.target)}</span>` : "",
+    it.pr && it.pr !== "-" ? prBadge(it.pr, st) + (ci ? ciBadge(ci) : "") : "",
     ...(it.tags || []).map((t) => `<span class="pill new">${esc(t)}</span>`),
-    sess ? `<span class="claude ${esc(it.session)}"><i></i>${sess}</span>` : "",
+    sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
     it.owner && it.owner !== "-" ? avatar(it.owner) : "",
   ].join("");
-  return `<article class="card${it.session === "waiting" ? " wait" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    <div class="c-top">${glyph(col(it))}<span>${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
+  return `<article class="card${it.session === "waiting" ? " wait" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+    <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><span class="c-stage">${COLS.find((c) => c[0] === k)[1]}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
     <div class="c-title">${esc(it.title)}</div>
     ${meta ? `<div class="c-row">${meta}</div>` : ""}
     ${a ? `<div class="c-act"><button class="act ${a[0]}" data-do="main">${a[1]}</button></div>` : ""}
@@ -121,7 +130,7 @@ function sprintText(r, items) {
     parts.push(esc(t));
     const used = items.filter((i) => /^R-/.test(i.id) && !i.dropped).reduce((s, i) => s + (DAYS[i.size] || 0), 0);
     const over = used > r.capacity;
-    parts.push(`<span class="cap${over ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i style="width:${Math.min(100, (used / r.capacity) * 100)}%"></i></span>${used} / ${r.capacity} dev-days${over ? ", over capacity" : ""}</span>`);
+    parts.push(`<span class="cap${over ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used} / ${r.capacity} dev-days${over ? ", over capacity" : ""}</span>`);
   }
   return parts.map((p) => `<span>${p}</span>`).join("");
 }
@@ -132,7 +141,7 @@ function render() {
     const items = data.items.filter((i) => i.repo === slug && inView(i));
     const cols = COLS.map(([k, name]) => {
       const list = items.filter((i) => col(i) === k);
-      return `<section class="col"><div class="col-head">${glyph(k)}${name}<span class="n">${list.length}</span></div><div class="stack">${list.map(card).join("") || `<div class="empty">No items</div>`}</div></section>`;
+      return `<section class="col st-${k}"><div class="col-head">${glyph(k)}${name}<span class="n">${list.length}</span></div><div class="stack">${list.map(card).join("") || `<div class="empty">No items</div>`}</div></section>`;
     }).join("");
     const head = shown.length > 1 ? `<div class="lane-head"><h2>${esc(r.name)}</h2>${sprintText(r, items)}</div>` : "";
     return `<section class="lane">${head}<div class="cols">${cols}</div></section>`;
@@ -154,6 +163,7 @@ function render() {
   $("waiting").textContent = waiting.length === 1 ? "1 session needs you" : `${waiting.length} sessions need you`;
   $("savebar").hidden = !pending.length;
   $("pending").textContent = `${pending.length} unsaved change${pending.length === 1 ? "" : "s"}: ${pending.map((p) => p.label).join(", ")}`;
+  document.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; });
   $("note").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Refreshes every 10 s.`;
 }
 
@@ -267,6 +277,16 @@ $("add").onclick = () => {
   });
 };
 
+function legend() {
+  const row = (sym, label) => `<li>${sym}<span>${label}</span></li>`;
+  const meaning = { todo: "Not started", bs: "Choosing a direction", plan: "Planned, not built", build: "Being built", review: "PR waiting for review", done: "Merged" };
+  $("legend").innerHTML = `<summary>Legend</summary>
+    <p>Stage</p><ul>${COLS.map(([k, n]) => row(glyph(k), `<b class="st-${k}">${n}</b> ${meaning[k]}`)).join("")}</ul>
+    <p>Pull request</p><ul>${Object.keys(PRS).map((s) => row(prBadge(null, s), "")).join("")}${Object.keys(CIS).map((c) => row(ciBadge(c), CIS[c])).join("")}</ul>
+    <p>Claude session</p><ul>${row('<span class="claude s-running"><i></i></span>', "Working")}${row('<span class="claude s-waiting"><i></i></span>', "Needs your answer")}${row('<span class="claude s-idle"><i></i></span>', "Idle, finished its turn")}</ul>
+    <p>Card</p><ul>${row('<span class="size sz-S">S</span><span class="size sz-M">M</span><span class="size sz-L">L</span>', "Size: 1, 1.5, 2.5 days")}${row(`<span class="ver">${ic.tag}v1.2.0</span>`, "Target version")}${row('<span class="lg-card dirty"></span>', "Unsaved change")}${row('<span class="lg-card dropped"></span>', "Dropped")}</ul>`;
+}
+
 async function refresh() {
   try { const d = await api.load(shown); data = d; pending = d.pending || []; } catch (err) { toast(err.message); }
   render();
@@ -276,6 +296,7 @@ async function refresh() {
   try { const m = location.hash.match(/t=([\w-]+)/); if (m) { sessionStorage.setItem("yay-token", m[1]); history.replaceState(null, "", location.pathname); } } catch (e) {}
   try { data = await api.load([]); pending = data.pending || []; } catch (err) { toast(err.message); }
   shown = [data.home || (data.repos[0] || {}).slug].filter(Boolean);
+  legend();
   render();
   setInterval(() => { if ($("modal").hidden && $("menu").hidden) refresh(); }, 10000);
 })();

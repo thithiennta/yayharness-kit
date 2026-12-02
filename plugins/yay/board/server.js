@@ -46,7 +46,7 @@ async function board(q) {
   const want = (q.get("repos") || "").split(",").filter(Boolean);
   if (!want.every((s) => SLUG.test(s))) throw Object.assign(new Error("bad plugin name"), { code: 400 });
   const { repos } = await meta();
-  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target"];
+  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate"];
   const items = tsv(await yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])])).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const pending = [];
