@@ -84,9 +84,8 @@ async function openPr(body) {
   return { ok: true };
 }
 
-// Roadmap edits wait in the plugin's docs worktree until Save; `yayh board pending` lists
-// them, so a restart or a CLI edit shows too. The board reads the base roadmap and lays
-// the waiting edits, and this server's saved ones, over it.
+// The board reads the base roadmap, so it lays the waiting edits, and the ones this server
+// saved into a PR that isn't merged yet, over it.
 const saved = {};
 const locks = {};
 const serial = (slug, fn) => { const run = (locks[slug] || Promise.resolve()).then(fn, fn); locks[slug] = run.catch(() => {}); return run; };
@@ -134,16 +133,20 @@ async function save(body) {
     const pr = out.find((l) => l[0] === "pr");
     const skipped = out.find((l) => l[0] === "skipped");
     saved[r.slug] = saved[r.slug] || {};
-    for (const p of before) if (p.id !== "-") saved[r.slug][p.id] = pr ? `In PR #${pr[1]}` : "Saved on docs branch";
-    return { ok: true, pr: pr ? pr[1] : null, url: pr && /^https:\/\//.test(pr[2] || "") ? pr[2] : null, skipped: skipped ? skipped[1] : null, commands: out.filter((l) => l[0] === "command").map((l) => l[1]) };
+    for (const p of before) if (p.id !== "-") saved[r.slug][p.id] = { ...p, tag: pr ? `In PR #${pr[1]}` : "Saved on docs branch" };
+    return { ok: true, pr: pr ? pr[1] : null, url: pr && /^https:\/\//.test(pr[2] || "") ? pr[2] : null, skipped: skipped ? skipped[1] : null };
   });
 }
 
 function overlay(slug, items, pending) {
-  for (const it of items) { const t = (saved[slug] || {})[it.id]; if (t && it.repo === slug) it.tags = [...(it.tags || []), t]; }
+  const added = (p, tag) => { const it = { repo: slug, sprint: p.sprint, id: p.id, stage: "todo", size: p.size, title: p.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", tags: [tag] }; items.push(it); return it; };
+  for (const p of Object.values(saved[slug] || {})) {
+    const it = items.find((i) => i.repo === slug && i.id === p.id) || (p.op === "add" ? added(p, "new") : null);
+    if (it) it.tags = [...(it.tags || []), p.tag];
+  }
   for (const p of pending) {
     let it = items.find((i) => i.repo === slug && i.id === p.id);
-    if (!it && p.op === "add") { it = { repo: slug, sprint: p.sprint, id: p.id, stage: "todo", size: p.size, title: p.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", tags: ["new"] }; items.push(it); }
+    if (!it && p.op === "add") it = added(p, "new");
     if (!it) continue;
     it.dirty = true;
     if (p.op === "move") it.sprint = p.sprint;

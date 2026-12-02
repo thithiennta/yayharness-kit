@@ -308,3 +308,17 @@ test_session_track_ignores_other_repos_and_bad_input() {
   assert_no_file "$YAY_HOME/x.tsv"
   assert_exit 0 sh -c "printf 'not json' | CLAUDE_PLUGIN_ROOT='$KIT' '$H/session-track.sh'"
 }
+
+_track_n() { # cwd session type
+  local p; p="$(jq -nc --arg c "$1" --arg s "$2" --arg t "$3" '{session_id:$s,cwd:$c,hook_event_name:"Notification",notification_type:$t}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
+}
+
+test_session_track_idle_prompt_and_back_to_work() {
+  local r f; r="$(_repo)"; f="$YAY_HOME/sessions/s4.tsv"
+  _track "$r" s4 SessionStart
+  _track_n "$r" s4 idle_prompt; assert_eq idle "$(cut -f8 "$f")" "a finished turn sitting idle"
+  _track_n "$r" s4 permission_prompt; assert_eq waiting "$(cut -f8 "$f")"
+  _track "$r" s4 PostToolUse; assert_eq running "$(cut -f8 "$f")" "approved, back to work"
+  _track "$r" s5 PostToolUse; assert_no_file "$YAY_HOME/sessions/s5.tsv"
+}

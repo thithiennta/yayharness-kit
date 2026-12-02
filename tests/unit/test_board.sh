@@ -183,3 +183,64 @@ test_board_failed_edit_says_so_and_frees_the_lock() {
   assert_contains "$("$YAYH" board edit alpha move R-99 later 2>&1)" "the edit failed and nothing changed"
   assert_eq "" "$(find "$a/.git" -name yay-board.lock)" "no lock left behind"
 }
+
+_gh_pr_stub() { # gh logged in that opens PR #7; $T_TMP/pr.fail makes `pr create` fail
+  local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  cat > "$d/gh" <<EOT
+#!/usr/bin/env bash
+a="\$*"
+case "\$1 \$2" in
+  "auth status") exit 0 ;;
+  "pr create") [ -f "$T_TMP/pr.fail" ] && exit 1; touch "$T_TMP/pr.open"; echo https://github.com/o/r/pull/7 ;;
+  "pr list")
+    [ -f "$T_TMP/pr.open" ] || exit 0
+    case "\$a" in
+      *"--state all"*) echo OPEN ;;
+      *"--head"*) printf '7\thttps://github.com/o/r/pull/7\n' ;;
+      *isCrossRepository*) git -C "\$PWD" branch --list 'docs/roadmap-board*' --format='%(refname:short)' | head -1 ;;
+    esac ;;
+esac
+exit 0
+EOT
+  chmod +x "$d/gh"; printf '%s\n' "$d"
+}
+
+_with_origin() { # <repo>: a bare origin with main pushed
+  git init -q --bare "$T_TMP/origin.git"; git -C "$1" remote add origin "$T_TMP/origin.git"; git -C "$1" push -q origin main
+}
+
+test_board_save_opens_a_pr_then_pushes_to_it() {
+  local p a; p="$(_bpeers)"; PATH="$(_gh_pr_stub):$PATH"; a="$p/alpha"; export YAY_REPO="$a"; _with_origin "$a"
+  "$YAYH" board edit alpha move R-2 later >/dev/null
+  assert_eq "pr	7	https://github.com/o/r/pull/7" "$("$YAYH" board save alpha 2>/dev/null)"
+  "$YAYH" board edit alpha retarget R-1 1.2.0 >/dev/null
+  assert_eq "pr	7	https://github.com/o/r/pull/7" "$("$YAYH" board save alpha 2>/dev/null)"
+  assert_eq 2 "$(git -C "$T_TMP/origin.git" rev-list --count "main..docs/roadmap-board-$(date +%Y-%m-%d)")" "both saves reached the PR branch"
+}
+
+test_board_save_retries_a_failed_pr() {
+  local p a; p="$(_bpeers)"; PATH="$(_gh_pr_stub):$PATH"; a="$p/alpha"; export YAY_REPO="$a"; _with_origin "$a"
+  "$YAYH" board edit alpha move R-2 later >/dev/null
+  touch "$T_TMP/pr.fail"
+  assert_exit 1 "$YAYH" board save alpha
+  rm -f "$T_TMP/pr.fail"
+  assert_eq "pr	7	https://github.com/o/r/pull/7" "$("$YAYH" board save alpha 2>/dev/null | grep '^pr')" "the next save opens the PR"
+}
+
+test_board_keeps_unsaved_edits_across_days() {
+  local p a wt; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
+  "$YAYH" board edit alpha move R-2 later >/dev/null
+  wt="$(_docs_wt "$a")"; git -C "$wt" branch -q -m docs/roadmap-board-2000-01-01
+  "$YAYH" board edit alpha retarget R-1 1.2.0 >/dev/null
+  assert_eq "$wt" "$(_docs_wt "$a")" "yesterday's board branch is still the one"
+  assert_eq 2 "$("$YAYH" board pending alpha | grep -c .)"
+}
+
+test_board_sessions_prunes_old_and_ends_silent_ones() {
+  mkdir -p "$YAY_HOME/sessions"
+  printf 'old\t/r\tx\tmain\t/r\tR-1\t-\trunning\t2000-01-01T00:00:00Z\n' > "$YAY_HOME/sessions/old.tsv"
+  printf 'quiet\t/r\tx\tmain\t/r\tR-2\t-\trunning\t%s\n' "$(date -u -v-2d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '2 days ago' +%Y-%m-%dT%H:%M:%SZ)" > "$YAY_HOME/sessions/quiet.tsv"
+  local out; out="$(YAY_REPO="$(mk_repo)" "$YAYH" session list)"
+  assert_no_file "$YAY_HOME/sessions/old.tsv"
+  assert_contains "$out" "quiet	/r	R-2	ended"
+}

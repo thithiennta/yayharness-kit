@@ -43,6 +43,15 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/session-track.sh\"",
+            "timeout": 5
+          }
+        ]
       }
     ],
     "SessionStart": [

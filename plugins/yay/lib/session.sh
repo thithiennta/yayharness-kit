@@ -3,7 +3,7 @@
 # on the item's next command in the item's checkout. iTerm2 shows each window as a
 # tab with `tmux -CC attach -t yay`.
 
-YAY_TMUX_SESSION="${YAY_TMUX_SESSION:-yay}"
+YAY_TMUX_SESSION=yay
 # A started tmux server keeps the starter's env for every window: a session must find
 # its own repo, not the board's YAY_REPO, and never see the board's token.
 YAY_SESSION_ENV="env -u YAY_REPO -u YAY_BOARD_TOKEN -u YAY_BOARD_YAYH"
@@ -12,19 +12,15 @@ _yay_session_need_tmux() { command -v tmux >/dev/null 2>&1 || yay_die "tmux is n
 
 # _yay_session_repo [slug|dir] -> the main checkout of this repo, or of the peer named.
 _yay_session_repo() {
-  local want="${1:-}" common d _n slug h path
-  if [ -z "$want" ]; then
-    common="$(git -C "$(yay_repo_root)" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || yay_die "not inside a git repo"
-    case "$common" in */.git) (cd "${common%/.git}" && pwd -P) ;; *) (cd "$(yay_repo_root)" && pwd -P) ;; esac
-    return
-  fi
+  local want="${1:-}" d _n slug h path
+  if [ -z "$want" ]; then yay_main_checkout || yay_die "not inside a git repo"; return; fi
   while IFS="$YAY_TAB" read -r d _n slug h path; do
     [ "$h" = yes ] || continue
     if [ "$d" = "$want" ] || [ "$slug" = "$want" ]; then (cd "$path" && pwd -P); return; fi
   done <<EOT
 $(yay_roadmap_peers)
 EOT
-  [ "$(_yay_board_slug "$(_yay_session_repo)")" = "$want" ] && { _yay_session_repo; return; }
+  [ "$(yay_plugin_slug "$(_yay_session_repo)")" = "$want" ] && { _yay_session_repo; return; }
   yay_die "no harnessed plugin named '$want' next to this repo"
 }
 
@@ -36,12 +32,13 @@ _yay_session_dir() {
     ($4 == i || $5 == i) && $1 == "plan" && $3 != "dropped" && $6 != "-" { p = $6 }
     END { if (p != "") print p }' | sed -n 1p)"
   if [ -n "$br" ]; then
-    git -C "$repo" worktree list --porcelain | awk -v b="refs/heads/$br" '/^worktree /{ p = substr($0, 10) } $0 == "branch " b { print p; f = 1; exit } END { exit !f }' && return
+    local wt; wt="$(yay_worktree_of "$br" "$repo")"
+    [ -z "$wt" ] || { printf '%s\n' "$wt"; return; }
   fi
   printf '%s\n' "$repo"
 }
 
-_yay_session_window() { tmux list-windows -t "$YAY_TMUX_SESSION" -F '#{window_name}' 2>/dev/null | grep -Fxq -- "$1"; }
+_yay_session_window() { yay_in_list "$1" "$(tmux list-windows -t "$YAY_TMUX_SESSION" -F '#{window_name}' 2>/dev/null || true)"; }
 
 _yay_session_select() {
   if [ -n "${TMUX:-}" ]; then tmux switch-client -t "$YAY_TMUX_SESSION:=$1" 2>/dev/null || tmux select-window -t "$YAY_TMUX_SESSION:=$1"
@@ -60,7 +57,7 @@ yay_session() {
   case "$sub" in start|jump|stop) ;; *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] | list" ;; esac
   printf '%s' "$id" | grep -Eq '^(R|P|BS|B|UX)-[0-9]+$' || yay_die "expected R-<n>, P-<n>, BS-<n>, B-<n> or UX-<n>, got '$id'"
   _yay_session_need_tmux
-  repo="$(_yay_session_repo "$repo_arg")"; slug="$(_yay_board_slug "$repo")"; name="$slug/$id"
+  repo="$(_yay_session_repo "$repo_arg")"; slug="$(yay_plugin_slug "$repo")"; name="$slug/$id"
   if [ -n "$brief" ]; then
     case "$id" in R-*) ;; *) yay_die "--brief needs a roadmap item (R-<n>)" ;; esac
     name="$name-brief"

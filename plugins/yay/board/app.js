@@ -1,5 +1,4 @@
 {
-const LIVE = !!window.YAY_API;
 const COLS = [["todo", "To do"], ["bs", "Brainstorm"], ["plan", "Plan"], ["build", "Build"], ["review", "Review"], ["done", "Done"]];
 const STAGE = { todo: "todo", brainstorm: "todo", brainstorming: "bs", decide: "bs", plan: "plan", implement: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done" };
 const FILL = { todo: 0, bs: 0.25, plan: 0.5, build: 0.75, review: 0.9, done: 1 };
@@ -41,21 +40,14 @@ let shown = [];
 let view = "current";
 let query = "";
 let pending = [];
-let snapshot = null;
 
-const api = LIVE ? {
+const api = {
   load: (repos) => call("GET", "/api/board?repos=" + encodeURIComponent(repos.join(","))),
   session: (op, repo, id) => call("POST", "/api/session/" + op, { repo, id }),
   roadmap: (repo, op, args) => call("POST", "/api/roadmap", { repo, op, ...args }),
   save: (repo) => call("POST", "/api/roadmap/save", { repo }),
   discard: (repo) => call("POST", "/api/roadmap/discard", { repo }),
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
-} : {
-  async load() { if (!data.repos.length) data = await (await fetch("fixtures.json")).json(); return data; },
-  async session(op, repo, id) { const it = find(repo, id); if (it) it.session = op === "stop" ? "-" : it.session === "-" ? "running" : it.session; return { ok: true }; },
-  async roadmap() { return { ok: true }; },
-  async save(repo) { return { ok: true, pr: 200 + pending.filter((p) => p.repo === repo).length + 1 }; },
-  async pr() { return { ok: true }; },
 };
 
 async function call(method, url, body) {
@@ -161,8 +153,7 @@ function render() {
   $("waiting").textContent = waiting.length === 1 ? "1 session needs you" : `${waiting.length} sessions need you`;
   $("savebar").hidden = !pending.length;
   $("pending").textContent = `${pending.length} unsaved change${pending.length === 1 ? "" : "s"}: ${pending.map((p) => p.label).join(", ")}`;
-  $("note").textContent = LIVE ? `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Refreshes every 10 s.`
-    : "Mockup with real roadmaps. Sessions and PRs on YayReviews R-19 to R-24 and YayCheckout R-5 are samples; actions change this page only.";
+  $("note").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Refreshes every 10 s.`;
 }
 
 function toast(msg, link) {
@@ -196,15 +187,9 @@ function closeMenu() { $("menu").hidden = true; document.querySelectorAll("[aria
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); $("modal").hidden = true; } });
 
-async function edit(it, op, args, label, apply) {
-  if (LIVE) {
-    try { await api.roadmap(it.repo, op, { id: it.id, ...args }); } catch (err) { toast(err.message); }
-    return refresh();
-  }
-  if (!snapshot) snapshot = JSON.stringify(data.items);
-  apply(); it.dirty = true;
-  pending.push({ repo: it.repo, id: it.id, op, args, label });
-  render();
+async function edit(it, op, args) {
+  try { await api.roadmap(it.repo, op, { id: it.id, ...args }); } catch (err) { toast(err.message); }
+  return refresh();
 }
 
 function itemMenu(btn, it) {
@@ -213,27 +198,27 @@ function itemMenu(btn, it) {
   if (/^R-/.test(it.id)) {
     e.push("Move to");
     r.sprints.filter((s) => s.end >= data.today && s.n !== it.sprint).forEach((s) =>
-      e.push({ icon: ic.move, label: `Sprint ${s.n} · ${fmt(s.start)} – ${fmt(s.end)}`, run: () => edit(it, "move", { sprint: s.n }, `${it.id} to Sprint ${s.n}`, () => (it.sprint = s.n)) }));
-    if (it.sprint !== "later") e.push({ icon: ic.later, label: "Later", run: () => edit(it, "move", { sprint: "later" }, `${it.id} to Later`, () => (it.sprint = "later")) });
+      e.push({ icon: ic.move, label: `Sprint ${s.n} · ${fmt(s.start)} – ${fmt(s.end)}`, run: () => edit(it, "move", { sprint: s.n }) }));
+    if (it.sprint !== "later") e.push({ icon: ic.later, label: "Later", run: () => edit(it, "move", { sprint: "later" }) });
     e.push("-");
-    e.push({ icon: ic.tag, label: "Set target version…", run: () => ask(`Target version for ${it.id}`, `<label>Version<input name="target" placeholder="2.2.0" pattern="[0-9]+\\.[0-9]+(\\.[0-9]+)?" required></label><p>The release that ships it. The sprint stays the same.</p>`, "Set version", (v) => edit(it, "retarget", { target: v.target }, `${it.id} targets ${v.target}`, () => (it.tags = [...(it.tags || []).filter((t) => !/^v/.test(t)), "v" + v.target]))) });
+    e.push({ icon: ic.tag, label: "Set target version…", run: () => ask(`Target version for ${it.id}`, `<label>Version<input name="target" placeholder="2.2.0" pattern="[0-9]+\\.[0-9]+(\\.[0-9]+)?" required></label><p>The release that ships it. The sprint stays the same.</p>`, "Set version", (v) => edit(it, "retarget", { target: v.target })) });
     e.push({ icon: ic.brief, label: "Write a brief with Claude", run: () => sessionDo("brief", it) });
   }
   if (it.pr && it.pr !== "-") e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
   if (it.session && it.session !== "-") e.push({ icon: ic.stop, label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>The tmux window closes. You can pick the conversation up again with <b>claude --resume</b>.</p>`, "Stop session", () => sessionDo("stop", it), true) });
-  if (/^R-/.test(it.id) && !it.dropped) e.push("-", { icon: ic.drop, label: "Drop item…", danger: true, run: () => ask(`Drop ${it.id}?`, `<p>${esc(it.title)}</p><label>Reason<input name="note" required placeholder="Covered by R-12 instead"></label>`, "Drop item", (v) => edit(it, "drop", { note: v.note }, `${it.id} dropped`, () => (it.dropped = true)), true) });
+  if (/^R-/.test(it.id) && !it.dropped) e.push("-", { icon: ic.drop, label: "Drop item…", danger: true, run: () => ask(`Drop ${it.id}?`, `<p>${esc(it.title)}</p><label>Reason<input name="note" required placeholder="Covered by R-12 instead"></label>`, "Drop item", (v) => edit(it, "drop", { note: v.note }), true) });
   menu(btn, e.length ? e : [{ label: "No actions for this item", run: () => {} }]);
 }
 
 async function openPr(it) {
-  try { await api.pr(it.repo, it.pr); toast(LIVE ? `Opening PR #${it.pr} in your browser` : `Opens PR #${it.pr} on GitHub`); } catch (err) { toast(err.message); }
+  try { await api.pr(it.repo, it.pr); toast(`Opening PR #${it.pr} in your browser`); } catch (err) { toast(err.message); }
 }
 
 async function sessionDo(op, it) {
   try {
     const r = await api.session(op === "brief" ? "start" : op, it.repo, op === "brief" ? it.id + ":brief" : it.id);
     if (op === "stop") toast(`Stopped Claude on ${it.id}`);
-    else toast(LIVE ? (r.attach ? `Opened in tmux. In iTerm2: ${r.attach}` : `Claude is on ${it.id}`) : `Opens tmux window ${repo(it.repo).name}/${it.id} with Claude`);
+    else toast(r.attach ? `Opened in tmux. In iTerm2: ${r.attach}` : `Claude is on ${it.id}`);
   } catch (err) { toast(err.message); }
   await refresh();
 }
@@ -254,11 +239,8 @@ $("plugins").addEventListener("click", (e) => {
 });
 $("waiting").onclick = () => { const w = document.querySelector(".card.wait .act"); if (w) { w.scrollIntoView({ block: "center", behavior: "smooth" }); w.focus(); } };
 $("discard").onclick = async () => {
-  if (LIVE) {
-    try { for (const r of [...new Set(pending.map((p) => p.repo))]) await api.discard(r); } catch (err) { toast(err.message); }
-    return refresh();
-  }
-  data.items = JSON.parse(snapshot); snapshot = null; pending = []; render();
+  try { for (const r of [...new Set(pending.map((p) => p.repo))]) await api.discard(r); } catch (err) { toast(err.message); }
+  refresh();
 };
 $("save").onclick = async () => {
   try {
@@ -268,9 +250,8 @@ $("save").onclick = async () => {
       const res = await api.save(r);
       if (res.pr) { out.push(`${repo(r).name} #${res.pr}`); url = res.url || url; } else skipped = res.skipped;
     }
-    if (!LIVE) { data.items.forEach((i) => (i.dirty = false)); pending = []; snapshot = null; }
     toast(out.length ? `Roadmap PR: ${out.join(", ")}. It waits for a dev's review.` : `Committed on the docs branch, but not pushed (${skipped}). Save again once that's fixed.`, url ? { href: url, text: "Open PR" } : null);
-    LIVE ? refresh() : render();
+    refresh();
   } catch (err) { toast(err.message); }
 };
 $("add").onclick = () => {
@@ -281,22 +262,20 @@ $("add").onclick = () => {
     <label>Size<select name="size"><option value="S">S · about a day</option><option value="M" selected>M · a day and a half</option><option value="L">L · two to three days</option></select></label></div>
     <label>Why<input name="why" placeholder="3 support tickets this month"></label>
     <label>Done when<textarea name="acceptance" placeholder="What a merchant can see or do when it's done"></textarea></label>`, "Add item", (v) => {
-    const it = { repo: r.slug, sprint: v.sprint, id: "New", stage: "todo", size: v.size, title: v.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", tags: ["new"] };
-    if (!LIVE) data.items.push(it);
-    edit(it, "add", v, `add "${v.title}"`, () => {});
+    edit({ repo: r.slug, id: "-" }, "add", v);
   });
 };
 
 async function refresh() {
-  try { const d = await api.load(shown); if (LIVE) { data = d; pending = d.pending || []; } } catch (err) { toast(err.message); }
+  try { const d = await api.load(shown); data = d; pending = d.pending || []; } catch (err) { toast(err.message); }
   render();
 }
 
 (async () => {
   try { const m = location.hash.match(/t=([\w-]+)/); if (m) { sessionStorage.setItem("yay-token", m[1]); history.replaceState(null, "", location.pathname); } } catch (e) {}
-  const first = await api.load([]); if (LIVE) { data = first; pending = first.pending || []; }
+  try { data = await api.load([]); pending = data.pending || []; } catch (err) { toast(err.message); }
   shown = [data.home || (data.repos[0] || {}).slug].filter(Boolean);
   render();
-  if (LIVE) setInterval(() => { if ($("modal").hidden && $("menu").hidden) refresh(); }, 10000);
+  setInterval(() => { if ($("modal").hidden && $("menu").hidden) refresh(); }, 10000);
 })();
 }

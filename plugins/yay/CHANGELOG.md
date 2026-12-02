@@ -5,8 +5,8 @@
 ## Unreleased
 - **New `yayh board`: see the sprint and run its work from one place.** It shows a plugin's items with their stage, size, next step, PR, checks and whether a Claude session is working, waiting for you or idle, for this repo and, on request, the plugins next to it (`reference/board.md`). Comes with the plugin update.
   - **In the terminal:** `yayh board` lists the items with fzf. Enter starts Claude on the item's next step in a tmux window `<slug>/<id>` in the right checkout, or jumps to it when it already runs. With iTerm2's `tmux -CC attach -t yay`, each session is a tab. `yayh session start|jump|stop|list` does the same from a script.
-  - **In the browser:** `yayh board --web` serves a kanban on 127.0.0.1 behind a new token each start. Leads and POs run it on their own machine. Besides the session buttons, anyone can move, retarget, drop or add roadmap items and ask Claude for a brief. Edits collect into one docs PR per plugin that a dev reviews; nothing merges from the board.
-  - **Session state:** new plugin hooks (SessionStart, UserPromptSubmit, Notification, Stop, SessionEnd) record each Claude session in a yay repo in `~/.yay/sessions/`. They are silent and always exit 0.
+  - **In the browser:** `yayh board --web` serves a kanban on 127.0.0.1 behind a new token each start. Leads and POs run it on their own machine. Besides the session buttons, anyone can move, retarget, drop or add roadmap items and ask Claude for a brief. Edits collect into one board PR per plugin (`docs/roadmap-board-*`, in the board's own worktree, never a branch someone has checked out) that a dev reviews; nothing merges from the board.
+  - **Session state:** new plugin hooks (SessionStart, UserPromptSubmit, Notification, PostToolUse, Stop, SessionEnd) record each Claude session in a yay repo in `~/.yay/sessions/`. They are silent and always exit 0.
   - `yayh doctor` checks `tmux` and `fzf`.
 
 ## 0.30.0 (2026-12-02)

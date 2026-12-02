@@ -113,7 +113,7 @@ Done means:
   - Actions on each card: Start, Jump, Stop, Move, Retarget, Drop, Brief. Add sits at the top of the board. Save → PR is shown with a count of unsaved edits.
   - It must stay usable at 900 px wide and support light and dark themes.
   - Publish it as a private Artifact for the review. Stop here until the user approves it.
-  - Files: `plugins/yay/board/index.html` (new), `plugins/yay/board/app.js` (new), `plugins/yay/board/style.css` (new), `plugins/yay/board/fixtures.json` (new)
+  - Files: `plugins/yay/board/index.html` (new), `plugins/yay/board/app.js` (new), `plugins/yay/board/style.css` (new), `plugins/yay/board/fixtures.json` (new; removed after approval, since it holds real roadmaps and the kit is published)
 - [x] T7 `yayh board --web [--port=4387]`. Start `server.js`: [size: L] [after: T6] [risk: 3]
   - read routes: `GET /api/board?repos=` returns `board data` as JSON, `GET /api/sessions`;
   - session routes: `POST /api/session/start|jump|stop`;

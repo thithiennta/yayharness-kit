@@ -23,7 +23,7 @@ Run it in a plugin repo, ideally in a tmux window. It lists that repo's items (f
 | ctrl-a / ctrl-t | All plugins next to this one / this plugin only |
 | typing | Filter |
 
-Without fzf it shows a numbered menu.
+Without fzf it shows a numbered menu. The list refreshes through fzf's local listen port, which only accepts calls carrying a key made for that run.
 
 ## In the browser: `yayh board --web`
 
@@ -35,7 +35,7 @@ yayh board --web --port=4400
 The kanban has one column per stage (To do, Brainstorm, Plan, Build, Review, Done) and a sidebar to add the other plugins next to this repo. It shows the current sprint by default, with Next sprint, Later and All one click away. Leads and POs run it on their own machine the same way.
 
 - **Sessions:** Start, Open session, Answer Claude (red when a session waits for you), Stop.
-- **Roadmap:** move an item to another sprint or Later, set its target version, drop it with a reason, add an item, and have Claude write its brief. Edits wait as "unsaved changes" until **Save and open PR**. They go to the plugin's open `docs/roadmap*` PR, or to a new `docs/roadmap-board-<date>` branch and PR. Nothing merges from the board; a dev reviews the PR. Each edit runs `yayh roadmap check`, and an edit that breaks it is undone.
+- **Roadmap:** move an item to another sprint or Later, set its target version, drop it with a reason, add an item, and have Claude write its brief. Edits wait as "unsaved changes" until **Save and open PR**. They go to the board's open `docs/roadmap-board-*` PR, or to a new `docs/roadmap-board-<date>` branch and PR, in the board's own worktree. A teammate's `/yay:roadmap` PR, and a branch someone has checked out, are never written to. Nothing merges from the board; a dev reviews the PR. An edit that adds a `yayh roadmap check` error is undone, and a Save whose push or PR failed is retried by the next Save.
 
 **Security.** The server listens on 127.0.0.1 only and makes a new token each start. Every API call needs that token, a local `Host` and, when sent, a local `Origin`, so another site in the browser can't drive it. It runs `yayh` with fixed arguments it has checked, never a shell. Stop it with ctrl-c. It isn't reachable from a phone or another machine (BL-3).
 
@@ -53,7 +53,7 @@ The kanban has one column per stage (To do, Brainstorm, Plan, Build, Review, Don
 
 Everything lives in `~/.yay` (`YAY_HOME`), never in the repos:
 
-- `sessions/<id>.tsv`: one line per Claude session in a yay repo (repo, branch, item, tmux pane, state, time), written by the plugin's session hooks. States: `running` (working), `waiting` (asked you something), `idle` (finished its turn), `ended`. A session whose tmux pane is gone counts as ended.
+- `sessions/<id>.tsv`: one line per Claude session in a yay repo (repo, branch, item, tmux pane, state, time), written by the plugin's session hooks. States: `running` (working), `waiting` (asked you something, such as a permission), `idle` (finished its turn), `ended`. A session whose tmux pane is gone, or that has been silent for a day, counts as ended; files of sessions silent for a week are removed.
 - `cache/board/`: items for 30 s, PRs and checks for 120 s.
 - `board-pr-<slug>.md`: the body of the last roadmap PR, for the printed commands when it couldn't be pushed.
 

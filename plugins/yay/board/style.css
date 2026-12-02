@@ -1,9 +1,3 @@
-/* VOICE work: a shipped team tool, quiet until something needs a person
-   IDEA an issue tracker's board: stage glyphs fill as work moves right, colour only for state
-   PICTURE the board itself, six columns per plugin, opening under a compact header
-   COLOUR warm off-white canvas, white cards, near-black ink; stage hues muted; red only for "needs you" and failing checks
-   TYPE Geist 600 for headings, Geist 400-500 for everything else, tabular figures for ids and counts
-   LAYOUT laptop: plugin sidebar left, header with sprint switch, board fills the rest; under 900px the sidebar becomes a row on top */
 :root{color-scheme:light dark;
 --canvas:light-dark(#f7f7f5,#101011);--panel:light-dark(#fbfbfa,#161618);--card:light-dark(#fff,#1c1c1f);
 --ink:light-dark(#1d1d1f,#ededef);--sub:light-dark(#6e6e73,#9b9ba1);--faint:light-dark(#a1a1a6,#636369);

@@ -3,17 +3,7 @@
 # its sibling plugins) with their PRs, CI and the Claude sessions working on them.
 # State lives in $YAY_HOME (default ~/.yay), never in the repos.
 
-yay_home() { printf '%s\n' "${YAY_HOME:-$HOME/.yay}"; }
-
-_yay_board_age() { # <file> -> seconds since it changed (large when missing)
-  local m
-  m="$(stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null)" || { echo 999999; return; }
-  echo $(( $(date +%s) - m ))
-}
-
 _yay_board_key() { printf '%s-%s\n' "$(basename "$1")" "$(printf '%s' "$1" | cksum | cut -d' ' -f1)"; }
-
-_yay_board_slug() { YAY_REPO="$1" yay_config_get plugin.slug 2>/dev/null || basename "$1"; }
 
 # _yay_board_repos [all|a,b] -> repo paths, this one first, then the harnessed peers asked for.
 _yay_board_repos() {
@@ -80,15 +70,20 @@ _yay_board_prs() {
 
 # yay_board_sessions -> session repo item state pane updated, newest first, one per
 # $YAY_HOME/sessions/<id>.tsv (session repo slug branch cwd item pane state updated).
-# A session whose tmux pane is gone counts as ended.
+# A session whose tmux pane is gone, or that has been silent for a day, counts as ended;
+# files of sessions silent for a week are removed.
 yay_board_sessions() {
-  local d f panes=""
+  local d f panes="" day week
   d="$(yay_home)/sessions"; [ -d "$d" ] || return 0
   command -v tmux >/dev/null 2>&1 && panes=" $(tmux list-panes -a -F '#{pane_id}' 2>/dev/null | tr '\n' ' ')"
-  for f in "$d"/*.tsv; do [ -f "$f" ] && cat "$f"; done | awk -F '\t' -v OFS='\t' -v panes="$panes" '
+  day="$(date -u -v-1d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)"
+  week="$(date -u -v-7d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+  for f in "$d"/*.tsv; do [ -f "$f" ] || continue; if [ "$(cut -f9 "$f")" \< "$week" ]; then rm -f "$f"; else cat "$f"; fi; done \
+  | awk -F '\t' -v OFS='\t' -v panes="$panes" -v day="$day" '
     NF >= 9 {
       st = $8
       if (st != "ended" && $7 != "-" && panes != "" && index(panes " ", " " $7 " ") == 0) st = "ended"
+      if (st != "ended" && $9 < day) st = "ended"
       print $9, $1, $2, $6, st, $7
     }' | sort -r | awk -F '\t' -v OFS='\t' '{ print $2, $3, $4, $5, $6, $1 }'
 }
@@ -115,10 +110,10 @@ yay_board_data() {
     i=$((i + 1)); key="$dir/$(_yay_board_key "$repo")"
     printf '%s\n' "$repo" > "$t/$i"
     (
-      if [ -n "$refresh" ] || [ "$(_yay_board_age "$key.tsv")" -ge "${YAY_BOARD_TTL:-30}" ]; then
+      if [ -n "$refresh" ] || [ "$(yay_file_age "$key.tsv")" -ge 30 ]; then
         YAY_REPO="$repo" _yay_board_items $today_arg > "$key.tsv.$$" && mv "$key.tsv.$$" "$key.tsv"
       fi
-      if [ -z "${YAY_BOARD_NO_GH:-}" ] && { [ -n "$refresh" ] || [ "$(_yay_board_age "$key.gh.tsv")" -ge "${YAY_BOARD_GH_TTL:-120}" ]; }; then
+      if [ -z "${YAY_BOARD_NO_GH:-}" ] && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.gh.tsv")" -ge 120 ]; }; then
         _yay_board_prs "$repo" > "$key.gh.tsv.$$" && mv "$key.gh.tsv.$$" "$key.gh.tsv"
       fi
     ) &
@@ -131,7 +126,7 @@ EOT
   while [ "$n" -lt "$i" ]; do
     n=$((n + 1)); repo="$(cat "$t/$n")"; key="$dir/$(_yay_board_key "$repo")"
     prs="$key.gh.tsv"; { [ -f "$prs" ] && [ -z "${YAY_BOARD_NO_GH:-}" ]; } || prs=/dev/null
-    awk -F '\t' -v OFS='\t' -v slug="$(_yay_board_slug "$repo")" -v repo="$repo" '
+    awk -F '\t' -v OFS='\t' -v slug="$(yay_plugin_slug "$repo")" -v repo="$repo" '
       BEGIN {
         k = split(ENVIRON["YAY_BOARD_SESS"], L, "\n")
         for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == repo && c[4] != "ended" && !(c[3] in ss)) ss[c[3]] = c[4] }
@@ -180,7 +175,7 @@ yay_board_repos_meta() {
   local repo f slug cur
   while IFS= read -r repo; do
     [ -n "$repo" ] || continue
-    slug="$(_yay_board_slug "$repo")"
+    slug="$(yay_plugin_slug "$repo")"
     f="$( (YAY_REPO="$repo" yay_roadmap_file) 2>/dev/null || true)"
     cur="$( (YAY_REPO="$repo" yay_roadmap_current) 2>/dev/null | cut -f1 || true)"
     printf 'R\t%s\t%s\t%s\t%s\t%s\n' "$slug" "$(YAY_REPO="$repo" yay_config_get plugin.name 2>/dev/null | sed 's/ - .*//' || echo "$slug")" "$repo" \
@@ -199,7 +194,7 @@ _yay_board_web() {
   case "$port" in ""|*[!0-9]*) yay_die "bad port '$port'" ;; esac
   [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || yay_die "port must be between 1024 and 65535"
   YAY_BOARD_TOKEN="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')" YAY_BOARD_YAYH="$YAY_KIT_ROOT/bin/yayh" \
-    YAY_REPO="$(_yay_session_repo)" exec node "$YAY_KIT_ROOT/board/server.js" --port="$port"
+    YAY_REPO="$(yay_main_checkout)" exec node "$YAY_KIT_ROOT/board/server.js" --port="$port"
 }
 
 # yay_board [--repos=all|a,b] [--web [--port=]]: the board in the terminal. fzf when installed (Enter starts
@@ -222,18 +217,21 @@ yay_board() {
 _yay_board_fzf() {
   local y="$1" repos="$2" port loop
   port=$(( 20000 + RANDOM % 20000 ))
-  ( while sleep "${YAY_BOARD_RELOAD:-5}"; do
-      curl -s -XPOST "localhost:$port" -d "reload($y board lines $repos)" >/dev/null 2>&1 || true
+  # fzf's --listen server runs any action it is sent: only a caller with this key may.
+  FZF_API_KEY="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"; export FZF_API_KEY
+  [ -n "${TMUX:-}" ] || printf 'Claude sessions open in tmux: in iTerm2 run  tmux -CC attach -t yay\n'
+  ( while sleep 5; do
+      curl -s -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$port" -d "reload($y board lines $repos 2>/dev/null)" >/dev/null 2>&1 || true
     done ) &
   loop=$!
-  "$YAY_KIT_ROOT/bin/yayh" board lines $repos 2>/dev/null | fzf --listen="$port" --ansi --delimiter='\t' --with-nth=4 \
+  "$YAY_KIT_ROOT/bin/yayh" board lines $repos 2>/dev/null | fzf --listen="localhost:$port" --ansi --delimiter='\t' --with-nth=4 \
     --header 'Enter: start or jump to Claude · ctrl-o: open PR · ctrl-r: refresh · ctrl-a: all plugins · ctrl-t: this plugin · type to filter' \
     --preview "$y board preview {1} {2}" --preview-window='right,45%,wrap' \
-    --bind "enter:execute-silent($y session start {2} --repo={1})+reload($y board lines $repos)" \
+    --bind "enter:execute-silent($y session start {2} --repo={1})+reload($y board lines $repos 2>/dev/null)" \
     --bind "ctrl-o:execute-silent($y board pr {1} {3})" \
-    --bind "ctrl-r:reload($y board lines $repos --refresh)" \
-    --bind "ctrl-a:reload($y board lines --repos=all)" \
-    --bind "ctrl-t:reload($y board lines)" || true
+    --bind "ctrl-r:reload($y board lines $repos --refresh 2>/dev/null)" \
+    --bind "ctrl-a:reload($y board lines --repos=all 2>/dev/null)" \
+    --bind "ctrl-t:reload($y board lines 2>/dev/null)" || true
   kill "$loop" 2>/dev/null || true
 }
 
@@ -256,28 +254,44 @@ _yay_board_menu() {
   done
 }
 
-# _yay_board_docs_branch <repo> <base-ref> -> the branch board edits go to: this repo's own
-# open docs/roadmap PR (board branch first), else an unmerged board branch with no closed
-# PR, else a new docs/roadmap-board-<date>.
+_yay_board_ptr() { printf '%s/board-docs/%s\n' "$(yay_home)" "$(_yay_board_key "$1")"; }
+
+# _yay_board_pr_done <repo> <branch>: gh knows a merged or closed PR for it and no open one.
+_yay_board_pr_done() {
+  local st; yay_gh_logged_in || return 1
+  st="$( (cd "$1" && gh pr list --head "$2" --state all --json state --jq '[.[].state] | join(" ")') 2>/dev/null || true)"
+  case " $st " in *" OPEN "*|"  ") return 1 ;; *) return 0 ;; esac
+}
+
+# _yay_board_docs_branch <repo> <base-ref> -> the branch board edits go to: the board's
+# last branch while it holds unsaved or unpushed work, else the open board PR's branch,
+# else an unmerged board branch, else a new docs/roadmap-board-<date>. Only board
+# branches: a teammate's own docs/roadmap PR is never pushed to.
 _yay_board_docs_branch() {
-  local repo="$1" from="$2" br="" b gh=""
-  yay_gh_logged_in && gh=1
-  if [ -n "$gh" ]; then
+  local repo="$1" from="$2" br="" b wt f
+  f="$(_yay_board_ptr "$repo")"
+  if [ -f "$f" ] && wt="$(cat "$f")" && [ -d "$wt" ] && b="$(git -C "$wt" branch --show-current 2>/dev/null)" && [ -n "$b" ]; then
+    if [ -s "$(_yay_board_pending_file "$wt")" ] || [ -n "$(git -C "$wt" status --porcelain -- docs/roadmap docs/roadmap.md)" ] \
+      || { [ -n "$(git -C "$wt" rev-list -n1 "$from..HEAD" 2>/dev/null)" ] && ! _yay_board_pr_done "$repo" "$b"; }; then
+      printf '%s\n' "$b"; return
+    fi
+  fi
+  if yay_gh_logged_in; then
     br="$( (cd "$repo" && gh pr list --state open --limit 50 --json headRefName,isCrossRepository \
-      --jq '[.[] | select(.isCrossRepository | not) | .headRefName | select(test("^docs/roadmap(-|$)"))] | (map(select(startswith("docs/roadmap-board"))) + .) | .[0] // empty') 2>/dev/null || true)"
+      --jq '[.[] | select(.isCrossRepository | not) | .headRefName | select(startswith("docs/roadmap-board"))] | .[0] // empty') 2>/dev/null || true)"
   fi
   if [ -z "$br" ]; then
     for b in $(git -C "$repo" branch --format='%(refname:short)' --no-merged "$from" --list 'docs/roadmap-board*' 2>/dev/null); do
-      if [ -n "$gh" ] && [ -n "$( (cd "$repo" && gh pr list --head "$b" --state closed --json number --jq '.[0].number // empty') 2>/dev/null)" ]; then continue; fi
+      _yay_board_pr_done "$repo" "$b" && continue
       br="$b"; break
     done
   fi
   printf '%s\n' "${br:-docs/roadmap-board-$(yay_today)}"
 }
 
-# _yay_board_docs_wt <repo> -> the board's own worktree for the docs branch, up to date
-# with origin. Refuses a branch checked out anywhere else (the main checkout, a dev's
-# worktree): the board never writes where someone works.
+# _yay_board_docs_wt <repo> -> the board's own worktree for the docs branch, fast-forwarded
+# to origin when the branch is there. Refuses a branch checked out anywhere else (the
+# main checkout, a dev's worktree): the board never writes where someone works.
 _yay_board_docs_wt() {
   local repo="$1" base from br want wt
   base="$(YAY_REPO="$repo" yay_base_branch)"; from="$base"
@@ -287,16 +301,21 @@ _yay_board_docs_wt() {
     git -C "$repo" fetch -q origin "$br:$br" || yay_die "can't fetch $br"
   fi
   want="$(YAY_REPO="$repo" yay_worktree_path "${br#*/}")"
-  wt="$(git -C "$repo" worktree list --porcelain | awk -v b="refs/heads/$br" '/^worktree /{ p = substr($0, 10) } $0 == "branch " b { print p; exit }')"
-  if [ -n "$wt" ] && [ "$(cd "$wt" && pwd -P)" != "$(mkdir -p "$want" 2>/dev/null; cd "$want" && pwd -P)" ]; then
-    rmdir "$want" 2>/dev/null
-    yay_die "$br is checked out at $wt: finish or commit the roadmap work there first"
+  wt="$(yay_worktree_of "$br" "$repo")"
+  if [ -n "$wt" ]; then
+    wt="$(cd "$wt" && pwd -P)"
+    case "$wt" in
+      "$(cat "$(_yay_board_ptr "$repo")" 2>/dev/null)"|"$(cd "$(dirname "$want")" 2>/dev/null && pwd -P)/$(basename "$want")") ;;
+      *) yay_die "$br is checked out at $wt: finish or commit the roadmap work there first" ;;
+    esac
+  else
+    wt="$(YAY_REPO="$repo" yay_worktree_create "$br" "$from")"
   fi
-  [ -n "$wt" ] || { rmdir "$want" 2>/dev/null; wt="$(YAY_REPO="$repo" yay_worktree_create "$br" "$from")"; }
-  if git -C "$wt" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+  if git -C "$wt" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1 \
+    && git -C "$repo" ls-remote --exit-code --heads origin "$br" >/dev/null 2>&1; then
     git -C "$wt" pull -q --ff-only 2>/dev/null || yay_die "$br has moved on origin in a way that can't fast-forward: a dev needs to sort it out in $wt"
   fi
-  mkdir -p "$(yay_home)/board-docs"; printf '%s\n' "$wt" > "$(yay_home)/board-docs/$(_yay_board_key "$repo")"
+  mkdir -p "$(yay_home)/board-docs"; printf '%s\n' "$wt" > "$(_yay_board_ptr "$repo")"
   printf '%s\n' "$wt"
 }
 
@@ -306,10 +325,9 @@ _yay_board_roadmap_paths() { local p; for p in docs/roadmap docs/roadmap.md; do 
 # in the docs worktree's git dir so they survive a restart and show for every board.
 _yay_board_pending_file() { printf '%s/yay-board-pending\n' "$(git -C "$1" rev-parse --absolute-git-dir)"; }
 
-_yay_board_lock() { # <worktree>: one writer at a time across servers and the CLI
-  local d i=0; d="$(git -C "$1" rev-parse --absolute-git-dir)/yay-board.lock"
-  while ! mkdir "$d" 2>/dev/null; do i=$((i + 1)); [ "$i" -lt 300 ] || { rmdir "$d" 2>/dev/null; i=0; }; sleep 0.2; done
-  YAY_BOARD_LOCK="$d"
+_yay_board_lock() { # <worktree>: one writer at a time across servers and the CLI; a save can take minutes
+  YAY_BOARD_LOCK="$(git -C "$1" rev-parse --absolute-git-dir)/yay-board.lock"
+  yay_mkdir_lock "$YAY_BOARD_LOCK" 1500
 }
 _yay_board_unlock() { [ -z "${YAY_BOARD_LOCK:-}" ] || rmdir "$YAY_BOARD_LOCK" 2>/dev/null; YAY_BOARD_LOCK=""; }
 
@@ -320,7 +338,7 @@ _yay_board_check_errors() { (YAY_REPO="$1" yay_roadmap_check 2>&1 || true) | gre
 yay_board_pending() {
   local repo wt f
   repo="$(_yay_session_repo "$1")"
-  f="$(yay_home)/board-docs/$(_yay_board_key "$repo")"; [ -f "$f" ] || return 0
+  f="$(_yay_board_ptr "$repo")"; [ -f "$f" ] || return 0
   wt="$(cat "$f")"; [ -d "$wt" ] || return 0
   f="$(_yay_board_pending_file "$wt")"
   [ ! -s "$f" ] || cat "$f"
@@ -382,13 +400,15 @@ yay_board_edit() {
 }
 
 # yay_board_save <slug> -> commits the board's roadmap edits (only the roadmap) on the docs
-# branch and pushes them to its open PR, or opens one; never merges. A save whose push
-# failed is retried by the next save. TSV: pr <number> <url> | skipped <reason> | command <cmd>.
+# branch and pushes them to its open PR, or opens one; never merges. A save whose push or
+# PR failed is retried by the next save. TSV: pr <number> <url> | skipped <reason> | command <cmd>.
 yay_board_save() {
-  local slug="$1" repo wt br title body n pf pr ahead
+  local slug="$1" repo wt br title body n pf pr base committed=""
   repo="$(_yay_session_repo "$slug")"; wt="$(_yay_board_docs_wt "$repo")" || exit 1
   _yay_board_lock "$wt"; trap _yay_board_unlock EXIT
   br="$(git -C "$wt" branch --show-current)"; pf="$(_yay_board_pending_file "$wt")"
+  base="$(YAY_REPO="$repo" yay_base_branch)"
+  git -C "$wt" rev-parse --verify -q "origin/$base" >/dev/null && base="origin/$base"
   if [ -n "$(git -C "$wt" status --porcelain -- $(_yay_board_roadmap_paths "$wt"))" ]; then
     n="$(grep -c . "$pf" 2>/dev/null || true)"; n="${n:-0}"
     if [ "$n" -eq 1 ]; then title="docs(roadmap): $(cut -f3 "$pf" | cut -c1-56)"
@@ -397,21 +417,24 @@ yay_board_save() {
     git -C "$wt" add -- $(_yay_board_roadmap_paths "$wt")
     git -C "$wt" commit -q -m "$title" -m "$( [ -s "$pf" ] && cut -f3 "$pf" | sed 's/^/- /' || echo '- roadmap edits')" -- $(_yay_board_roadmap_paths "$wt") \
       || yay_die "commit failed"
-    : > "$pf"
+    : > "$pf"; committed=1
   else
-    ahead="$(git -C "$wt" rev-list --count '@{u}..HEAD' 2>/dev/null || git -C "$wt" rev-list --count "$(YAY_REPO="$repo" yay_base_branch)..HEAD" 2>/dev/null || echo 0)"
-    [ "$ahead" -gt 0 ] || yay_die "no roadmap changes to save"
     title="$(git -C "$wt" log -1 --format=%s)"
   fi
-  mkdir -p "$(yay_home)"; body="$(yay_home)/board-pr-$slug.md"
-  { echo "Roadmap changes made on the Yay board:"; echo; git -C "$wt" log --format='- %s' "$(YAY_REPO="$repo" yay_base_branch)..HEAD" 2>/dev/null | head -30; echo
-    echo "Review before merging: nothing merges from the board."; } > "$body"
   pr=""
-  if yay_gh_logged_in; then pr="$( (cd "$wt" && gh pr list --head "$br" --state open --json number,url,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0] | "\(.number)\t\(.url)" // empty') 2>/dev/null || true)"; fi
+  if yay_gh_logged_in; then
+    pr="$( (cd "$wt" && gh pr list --head "$br" --state open --json number,url,isCrossRepository \
+      --jq '[.[] | select(.isCrossRepository | not)][0] // empty | "\(.number)\t\(.url)"') 2>/dev/null || true)"
+  fi
   if [ -n "$pr" ]; then
+    [ -n "$committed" ] || [ "$(git -C "$wt" rev-list --count '@{u}..HEAD' 2>/dev/null || echo 1)" -gt 0 ] || yay_die "no roadmap changes to save"
     git -C "$wt" push -q -u origin "$br" >&2 || yay_die "push failed: the commit is kept, Save again to retry"
     printf 'pr\t%s\n' "$pr"
   else
+    [ "$(git -C "$wt" rev-list --count "$base..HEAD" 2>/dev/null || echo 0)" -gt 0 ] || yay_die "no roadmap changes to save"
+    mkdir -p "$(yay_home)"; body="$(yay_home)/board-pr-$slug.md"
+    { echo "Roadmap changes made on the Yay board:"; echo; git -C "$wt" log -n 30 --format='- %s' "$base..HEAD"; echo
+      echo "Review before merging: nothing merges from the board."; } > "$body"
     YAY_REPO="$wt" yay_pr_open - --title="$title" --body-file="$body" || yay_die "push or PR failed: the commit is kept, Save again to retry"
   fi
 }
