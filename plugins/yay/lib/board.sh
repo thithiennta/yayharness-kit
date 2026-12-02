@@ -174,11 +174,47 @@ yay_board_pr() {
   (cd "$(_yay_session_repo "$1")" && gh pr view "$2" --web >/dev/null 2>&1) || yay_warn "gh could not open PR #$2"
 }
 
-# yay_board [--repos=all|a,b]: the board in the terminal. fzf when installed (Enter starts
+# yay_board_repos_meta -> this repo, then every harnessed peer:
+#   R slug name path capacity current-sprint, then S slug n start end per sprint.
+yay_board_repos_meta() {
+  local repo f slug cur
+  while IFS= read -r repo; do
+    [ -n "$repo" ] || continue
+    slug="$(_yay_board_slug "$repo")"
+    f="$( (YAY_REPO="$repo" yay_roadmap_file) 2>/dev/null || true)"
+    cur="$( (YAY_REPO="$repo" yay_roadmap_current) 2>/dev/null | cut -f1 || true)"
+    printf 'R\t%s\t%s\t%s\t%s\t%s\n' "$slug" "$(YAY_REPO="$repo" yay_config_get plugin.name 2>/dev/null | sed 's/ - .*//' || echo "$slug")" "$repo" \
+      "$( [ -f "$f" ] && yay_fm_get "$f" capacity 2>/dev/null || echo 8)" "${cur:--}"
+    [ -f "$f" ] && YAY_REPO="$repo" yay_roadmap_parse "$f" 2>/dev/null | awk -F '\t' -v OFS='\t' -v s="$slug" '$1 == "S" { print "S", s, $2, $3, $4 }'
+  done <<EOT
+$(_yay_board_repos all)
+EOT
+  return 0
+}
+
+# _yay_board_web [port]: serve the board on 127.0.0.1 behind a new random token each start.
+_yay_board_web() {
+  local port="${1:-4387}"
+  command -v node >/dev/null 2>&1 || yay_die "the web board needs node (brew install node)"
+  case "$port" in ""|*[!0-9]*) yay_die "bad port '$port'" ;; esac
+  [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || yay_die "port must be between 1024 and 65535"
+  YAY_BOARD_TOKEN="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')" YAY_BOARD_YAYH="$YAY_KIT_ROOT/bin/yayh" \
+    YAY_REPO="$(_yay_session_repo)" exec node "$YAY_KIT_ROOT/board/server.js" --port="$port"
+}
+
+# yay_board [--repos=all|a,b] [--web [--port=]]: the board in the terminal. fzf when installed (Enter starts
 # or jumps to the item's Claude session), else a numbered menu.
 yay_board() {
-  local a repos="" y
-  for a in "$@"; do case "$a" in --repos=*) repos="$a" ;; *) yay_die "usage: yayh board [--repos=all|a,b]" ;; esac; done
+  local a repos="" y web="" port=""
+  for a in "$@"; do
+    case "$a" in
+      --repos=*) repos="$a" ;;
+      --web) web=1 ;;
+      --port=*) port="${a#--port=}" ;;
+      *) yay_die "usage: yayh board [--repos=all|a,b] | board --web [--port=4387]" ;;
+    esac
+  done
+  [ -z "$web" ] || { _yay_board_web "$port"; return; }
   y="$(printf '%q' "$YAY_KIT_ROOT/bin/yayh")"
   if command -v fzf >/dev/null 2>&1 && [ -t 1 ]; then _yay_board_fzf "$y" "$repos"; else _yay_board_menu "$repos"; fi
 }

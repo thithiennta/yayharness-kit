@@ -6,7 +6,7 @@ _tmux_stub() { # -> dir with a tmux that keeps its windows in $T_TMP/tmux.window
   local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
   cat > "$d/tmux" <<EOT
 #!/usr/bin/env bash
-W="$T_TMP/tmux.windows"; echo "\$*" >> "$T_TMP/tmux.log"
+W="$T_TMP/tmux.windows"; echo "\$* [repo=\${YAY_REPO:-}]" >> "$T_TMP/tmux.log"
 case "\$1" in
   has-session) [ -f "\$W" ] ;;
   new-session) printf 'board\n' >> "\$W" ;;
@@ -26,7 +26,8 @@ test_session_start_opens_one_window_and_jumps_after() {
   out="$("$YAYH" session start R-2)"
   assert_contains "$out" "started	alpha/R-2	$(cd "$YAY_REPO" && pwd -P)	/yay:brainstorm --from=R-2"
   assert_contains "$out" "attach	tmux -CC attach -t yay"
-  assert_contains "$(cat "$T_TMP/tmux.log")" "-e YAY_ITEM=R-2 -e YAY_REPO_SLUG=alpha claude /yay:brainstorm\\ --from=R-2"
+  assert_contains "$(cat "$T_TMP/tmux.log")" "-e YAY_ITEM=R-2 -e YAY_REPO_SLUG=alpha env -u YAY_REPO -u YAY_BOARD_TOKEN -u YAY_BOARD_YAYH claude /yay:brainstorm\\ --from=R-2 [repo=]"
+  assert_not_contains "$(grep '^new-' "$T_TMP/tmux.log")" "repo=/" "the board's YAY_REPO never reaches tmux"
   assert_contains "$("$YAYH" session start R-2)" "jumped	alpha/R-2"
   assert_eq 1 "$(grep -c '^new-window' "$T_TMP/tmux.log")" "one window per item"
   assert_contains "$("$YAYH" session jump R-2)" "jumped	alpha/R-2"

@@ -68,20 +68,18 @@ Done means:
   - Save commits `docs(roadmap): <summary>` with `git add -- docs/roadmap` and pushes. It reuses the open PR, or opens one with `yayh pr open -`.
 
 ## Tasks
-- [x] T1 `yayh board data [--repos=all|a,b] [--refresh]`:
+- [x] T1 `yayh board data [--repos=all|a,b] [--refresh]`: [size: M]
   - runs `yayh status` and `yayh roadmap status` per repo in parallel, and adds the current sprint, PR and CI (`gh pr list --json number,headRefName,statusCheckRollup`) and the session state from `~/.yay/sessions`;
   - caches results as described in Approach;
   - prints TSV `repo sprint id stage size title next pr ci owner session`.
 
   Add it to `yayh` help.
   - Files: `plugins/yay/lib/board.sh` (new), `plugins/yay/bin/yayh`, `tests/unit/test_board.sh` (new)
-  - Tags: [size: M]
   - Reuse: `yay_status`, `yay_roadmap_current`, `yay_roadmap_peers`, `yay_gh_logged_in`, `yay_json_get`, the fixture repos in `tests/fixtures/build.sh`
-- [x] T2 Session tracking hooks. `hooks/session-track.sh` (new) handles SessionStart, UserPromptSubmit, Notification, Stop and SessionEnd. It writes `~/.yay/sessions/<session_id>.tsv` (session, repo, slug, branch, cwd, item, pane, state, updated) through a temp file and `mv`, and finishes in under 100 ms. It never blocks: it always exits 0. Register it in `hooks.json` next to the existing SessionStart hook.
+- [x] T2 Session tracking hooks. `hooks/session-track.sh` (new) handles SessionStart, UserPromptSubmit, Notification, Stop and SessionEnd. It writes `~/.yay/sessions/<session_id>.tsv` (session, repo, slug, branch, cwd, item, pane, state, updated) through a temp file and `mv`, and finishes in under 100 ms. It never blocks: it always exits 0. Register it in `hooks.json` next to the existing SessionStart hook. [size: M] [after: T1]
   - Files: `plugins/yay/hooks/session-track.sh` (new), `plugins/yay/hooks/hooks.json`, `tests/unit/test_hooks.sh`
-  - Tags: [size: M] [after: T1]
   - Reuse: `hook_get`, `hook_use_repo` (`plugins/yay/hooks/_hook.sh`), `yay_mktemp`
-- [x] T3 `yayh session start|jump|list|stop`:
+- [x] T3 `yayh session start|jump|list|stop`: [size: M] [after: T2]
   - `start <id> [--repo=<slug>]` resolves the checkout (Approach), creates the `yay` tmux session if it's missing, and opens or reuses the `<slug>/<id>` window with `YAY_ITEM` and `claude "<yayh next id>"`;
   - `jump` selects the window;
   - `list` prints TSV `session repo item state pane updated`, after the dead-pane check;
@@ -90,24 +88,21 @@ Done means:
 
   The test puts a stub `tmux` in PATH.
   - Files: `plugins/yay/lib/session.sh` (new), `plugins/yay/bin/yayh`, `tests/unit/test_session.sh` (new)
-  - Tags: [size: M] [after: T2]
   - Reuse: `yay_next`, `yay_status`, `yay_roadmap_peers`
-- [x] T4 `yayh doctor` checks:
+- [x] T4 `yayh doctor` checks: [size: S] [tier: veryfast]
   - `tmux` and `fzf`: warn with `brew install tmux` / `brew install fzf`;
   - `node`: already covered by the json row, so only the board's `--web` hint needs it.
   - Files: `plugins/yay/lib/doctor.sh`, `tests/unit/test_doctor.sh`
-  - Tags: [size: S] [tier: veryfast]
   - Reuse: `_yay_doc`
-- [x] T5 `yayh board` (tmux interface):
+- [x] T5 `yayh board` (tmux interface): [size: M] [after: T3]
   - an fzf list grouped repo → sprint → stage, with a session badge;
   - the preview shows `yayh artifact context <id>`, the PR and CI;
   - keys: Enter = `session start` (which jumps when the window exists), ctrl-o = `gh pr view --web`, ctrl-r = `--refresh`, ctrl-a = all repos, ctrl-t = this repo; typing filters;
   - it reloads every 5 s from `board data`;
   - without fzf, a numbered `select` menu.
   - Files: `plugins/yay/lib/board.sh`, `tests/unit/test_board.sh`
-  - Tags: [size: M] [after: T3]
   - Reuse: T1's `board data`, T3's `session start`
-- [x] T6 Kanban mockup in `plugins/yay/board/`, reviewed by the user before T7.
+- [x] T6 Kanban mockup in `plugins/yay/board/`, reviewed by the user before T7. [size: M] [after: T1]
   - Static `index.html`, `app.js` and `style.css` that render a `fixtures.json` taken from a real `board data` run.
   - Layout:
     - one column per stage;
@@ -119,8 +114,7 @@ Done means:
   - It must stay usable at 900 px wide and support light and dark themes.
   - Publish it as a private Artifact for the review. Stop here until the user approves it.
   - Files: `plugins/yay/board/index.html` (new), `plugins/yay/board/app.js` (new), `plugins/yay/board/style.css` (new), `plugins/yay/board/fixtures.json` (new)
-  - Tags: [size: M] [after: T1]
-- [ ] T7 `yayh board --web [--port=4387]`. Start `server.js`:
+- [x] T7 `yayh board --web [--port=4387]`. Start `server.js`: [size: L] [after: T6] [risk: 3]
   - read routes: `GET /api/board?repos=` returns `board data` as JSON, `GET /api/sessions`;
   - session routes: `POST /api/session/start|jump|stop`;
   - static files from `board/`;
@@ -132,23 +126,20 @@ Done means:
   - a bad id → 400;
   - board JSON → 200.
   - Files: `plugins/yay/board/server.js` (new), `plugins/yay/board/app.js`, `plugins/yay/lib/board.sh`, `tests/unit/test_board_web.sh` (new)
-  - Tags: [size: L] [after: T6] [risk: 3]
   - Reuse: T1 and T3 commands, called with `execFile`
-- [ ] T8 Roadmap actions on the web (`plugins/yay/board/server.js`, `plugins/yay/board/app.js`):
+- [ ] T8 Roadmap actions on the web (`plugins/yay/board/server.js`, `plugins/yay/board/app.js`): [size: L] [after: T7] [risk: 3]
   - `POST /api/roadmap` with `{repo, op: add|move|retarget|drop, …}` runs the matching `yayh roadmap` command in the docs worktree (one open docs PR per repo, as in Approach), then `render` and `check`. On a check error it rolls back with `git checkout -- docs/roadmap` and returns the error;
   - `POST /api/roadmap/save` commits, pushes and reuses or opens the PR (no auto-merge);
   - Brief = `session start` with `/yay:roadmap --brief=R-<n>`;
   - the page shows unsaved edits and the PR link.
   - Files: `plugins/yay/board/server.js`, `plugins/yay/board/app.js`, `tests/unit/test_board_web.sh`
-  - Tags: [size: L] [after: T7] [risk: 3]
   - Reuse: `yay_roadmap_branch`, `yay_roadmap_add|move|set|render|check`, `yay_pr_open`
-- [ ] T9 Docs (`plugins/yay/reference/board.md`, README, CHANGELOG, `/yay:go`):
+- [ ] T9 Docs (`plugins/yay/reference/board.md`, README, CHANGELOG, `/yay:go`): [size: S] [risk: 1] [after: T8]
   - `reference/board.md` (new): setup (`brew install tmux fzf`, iTerm2 `tmux -CC`), the commands, the web board and its security, the state in `~/.yay`;
   - a README section;
   - a CHANGELOG entry;
   - the `/yay:go` and `/yay:roadmap --status` reports mention `yayh board`.
   - Files: `plugins/yay/reference/board.md` (new), `plugins/yay/README.md`, `plugins/yay/CHANGELOG.md`, `plugins/yay/skills/go/SKILL.md`
-  - Tags: [size: S] [risk: 1] [after: T8]
 
 ## Verify
 - `./tests/run.sh board session hooks doctor` → exit 0

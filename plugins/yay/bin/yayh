@@ -54,11 +54,15 @@ Where am I (all work in flight, every worktree)
 
   board [--repos=all|a,b]          the board in the terminal: fzf list with a preview (Enter starts or jumps to the
                                    item's Claude session, ctrl-o opens its PR), or a numbered menu without fzf
+  board --web [--port=4387]        the kanban in the browser on 127.0.0.1 (prints the link with its token); anyone
+                                   on it can start, open and stop sessions and change the roadmap through a docs PR
+  board repos                      this repo and its harnessed peers (R slug name path capacity current) and their
+                                   sprints (S slug n start end)
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
                                    size, title, next, pr, ci, owner, session (TSV; cached 30 s, PRs and CI 120 s)
 
-  session start|jump|stop <id> [--repo=<slug>] [--yes]
+  session start|jump|stop <id> [--repo=<slug>] [--yes] [--brief]
                                    a tmux window <slug>/<id> in the `yay` tmux session running Claude on the item's
                                    next command in its checkout; start jumps when it's already open; stop needs --yes
   session list                     tracked Claude sessions: session, repo, item, state, pane, updated (TSV)
@@ -519,6 +523,7 @@ case "$cmd" in
     case "$sub" in
       data) yay_board_data "$@" ;;
       lines) _yay_board_lines "$@" ;;
+      repos) yay_board_repos_meta ;;
       preview) [ $# -eq 2 ] || yay_die "usage: yayh board preview <slug> <id>"; yay_board_preview "$1" "$2" ;;
       pr) [ $# -eq 2 ] || yay_die "usage: yayh board pr <slug> <pr>"; yay_board_pr "$1" "$2" ;;
       "") yay_board "$@" ;;
