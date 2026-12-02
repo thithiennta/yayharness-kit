@@ -19,7 +19,7 @@ A dev, lead or PO sees a plugin's sprint and every item's state in one place, an
 Done means:
 - `yayh board data` lists the current repo's items, one row each: plugin, sprint, id, stage, size, title, next command, PR, CI, owner (PR author), session state. `--repos=all` or `--repos=a,b` adds the sibling plugins `yayh roadmap peers` finds.
 - `yayh session start <id>` opens a tmux window `<slug>/<id>` (tmux reads `:` as a target separator) in the item's checkout running `claude "<yayh next id>"`. It switches to the existing window instead of opening a second one. `jump`, `list` and `stop` work, and a session's state (running, waiting, idle, ended) is known from hooks.
-- `yayh board` in tmux shows the board with fzf: Enter starts or jumps, `p` opens the PR, `r` refreshes, `/` filters. Without fzf it falls back to a numbered menu.
+- `yayh board` in tmux shows the board with fzf: Enter starts or jumps, ctrl-o opens the PR, ctrl-r refreshes, ctrl-a shows all plugins, and typing filters (plain letter keys would eat the filter). Without fzf it falls back to a numbered menu.
 - `yayh board --web` serves a kanban on 127.0.0.1. Anyone on it can:
   - start, jump to and stop sessions;
   - add, move, retarget and drop roadmap items, and request a brief.
@@ -98,10 +98,10 @@ Done means:
   - Files: `plugins/yay/lib/doctor.sh`, `tests/unit/test_doctor.sh`
   - Tags: [size: S] [tier: veryfast]
   - Reuse: `_yay_doc`
-- [ ] T5 `yayh board` (tmux interface):
+- [x] T5 `yayh board` (tmux interface):
   - an fzf list grouped repo → sprint → stage, with a session badge;
   - the preview shows `yayh artifact context <id>`, the PR and CI;
-  - keys: Enter = `session start` (which jumps when the window exists), `p` = `gh pr view --web`, `r` = `--refresh`, ctrl-a = all repos, `/` = filter;
+  - keys: Enter = `session start` (which jumps when the window exists), ctrl-o = `gh pr view --web`, ctrl-r = `--refresh`, ctrl-a = all repos, ctrl-t = this repo; typing filters;
   - it reloads every 5 s from `board data`;
   - without fzf, a numbered `select` menu.
   - Files: `plugins/yay/lib/board.sh`, `tests/unit/test_board.sh`

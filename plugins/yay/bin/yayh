@@ -52,6 +52,8 @@ Where am I (all work in flight, every worktree)
   next [ID]                        the one command that moves ID (R/P/BS/B/UX-n) forward; with no ID,
                                    this branch's work or the most urgent item; exit 3 when nothing is left
 
+  board [--repos=all|a,b]          the board in the terminal: fzf list with a preview (Enter starts or jumps to the
+                                   item's Claude session, ctrl-o opens its PR), or a numbered menu without fzf
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
                                    size, title, next, pr, ci, owner, session (TSV; cached 30 s, PRs and CI 120 s)
@@ -516,7 +518,12 @@ case "$cmd" in
     sub="${1:-}"; shift || true
     case "$sub" in
       data) yay_board_data "$@" ;;
-      *) yay_die "usage: yayh board data [--repos=all|a,b] [--refresh]" ;;
+      lines) _yay_board_lines "$@" ;;
+      preview) [ $# -eq 2 ] || yay_die "usage: yayh board preview <slug> <id>"; yay_board_preview "$1" "$2" ;;
+      pr) [ $# -eq 2 ] || yay_die "usage: yayh board pr <slug> <pr>"; yay_board_pr "$1" "$2" ;;
+      "") yay_board "$@" ;;
+      --*) yay_board "$sub" "$@" ;;
+      *) yay_die "usage: yayh board [--repos=all|a,b] | board data [--repos=all|a,b] [--refresh]" ;;
     esac ;;
   session) yay_session "$@" ;;
   cleanup) yay_cleanup "$@" ;;

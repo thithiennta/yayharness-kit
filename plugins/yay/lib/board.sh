@@ -141,3 +141,78 @@ EOT
   done
   rm -rf "$t"
 }
+
+# _yay_board_lines [data args] -> slug id pr display, one per item (display for people).
+_yay_board_lines() {
+  yay_board_data "$@" | awk -F '\t' -v OFS='\t' '
+    function badge(s) { return s == "running" ? "● run " : s == "waiting" ? "◐ WAIT" : s == "idle" ? "○ idle" : "      " }
+    {
+      pr = $8 == "-" ? "" : "#" $8 ($9 == "-" ? "" : " " $9)
+      sp = $2 ~ /^[0-9]+$/ ? "S" $2 : $2
+      print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %s  %s", $1, sp, $3, $4, badge($11), $5 == "-" ? "" : $5, $6, pr)
+    }'
+}
+
+# yay_board_preview <slug> <id> -> what the item is about, for the board's preview pane.
+yay_board_preview() {
+  local repo; repo="$(_yay_session_repo "$1")"
+  YAY_REPO="$repo" yay_board_data 2>/dev/null | awk -F '\t' -v i="$2" '$3 == i {
+    printf "%s  %s\nstage: %s · size: %s · sprint: %s\nnext:  %s\n", $3, $6, $4, $5, $2, $7
+    if ($8 != "-") printf "PR:    #%s  CI: %s  by %s\n", $8, $9, $10
+    if ($11 != "-") printf "Claude: %s\n", $11
+    exit }'
+  echo
+  (cd "$repo" && YAY_REPO="$repo" "$YAY_KIT_ROOT/bin/yayh" artifact context "$2" 2>/dev/null) || true
+}
+
+# yay_board_pr <slug> <pr> -> opens the PR in the browser.
+yay_board_pr() {
+  [ "${2:-}" != - ] && [ -n "${2:-}" ] || { yay_warn "no PR for this item yet"; return 0; }
+  (cd "$(_yay_session_repo "$1")" && gh pr view "$2" --web >/dev/null 2>&1) || yay_warn "gh could not open PR #$2"
+}
+
+# yay_board [--repos=all|a,b]: the board in the terminal. fzf when installed (Enter starts
+# or jumps to the item's Claude session), else a numbered menu.
+yay_board() {
+  local a repos="" y
+  for a in "$@"; do case "$a" in --repos=*) repos="$a" ;; *) yay_die "usage: yayh board [--repos=all|a,b]" ;; esac; done
+  y="$(printf '%q' "$YAY_KIT_ROOT/bin/yayh")"
+  if command -v fzf >/dev/null 2>&1 && [ -t 1 ]; then _yay_board_fzf "$y" "$repos"; else _yay_board_menu "$repos"; fi
+}
+
+_yay_board_fzf() {
+  local y="$1" repos="$2" port loop
+  port=$(( 20000 + RANDOM % 20000 ))
+  ( while sleep "${YAY_BOARD_RELOAD:-5}"; do
+      curl -s -XPOST "localhost:$port" -d "reload($y board lines $repos)" >/dev/null 2>&1 || true
+    done ) &
+  loop=$!
+  "$YAY_KIT_ROOT/bin/yayh" board lines $repos 2>/dev/null | fzf --listen="$port" --ansi --delimiter='\t' --with-nth=4 \
+    --header 'Enter: start or jump to Claude · ctrl-o: open PR · ctrl-r: refresh · ctrl-a: all plugins · ctrl-t: this plugin · type to filter' \
+    --preview "$y board preview {1} {2}" --preview-window='right,45%,wrap' \
+    --bind "enter:execute-silent($y session start {2} --repo={1})+reload($y board lines $repos)" \
+    --bind "ctrl-o:execute-silent($y board pr {1} {3})" \
+    --bind "ctrl-r:reload($y board lines $repos --refresh)" \
+    --bind "ctrl-a:reload($y board lines --repos=all)" \
+    --bind "ctrl-t:reload($y board lines)" || true
+  kill "$loop" 2>/dev/null || true
+}
+
+_yay_board_menu() {
+  local repos="$1" lines n pick slug id
+  command -v fzf >/dev/null 2>&1 || yay_warn "fzf is not installed (brew install fzf): showing a numbered menu"
+  while :; do
+    lines="$(_yay_board_lines $repos 2>/dev/null)"
+    printf '%s\n' "$lines" | awk -F '\t' 'NF { printf "%3d  %s\n", NR, $4 }'
+    printf 'Number to start or jump to Claude, r to refresh, q to quit: '
+    IFS= read -r pick || return 0
+    case "$pick" in
+      q|Q) return 0 ;;
+      r|R|"") continue ;;
+      *[!0-9]*) continue ;;
+    esac
+    n="$(printf '%s\n' "$lines" | sed -n "${pick}p")"; [ -n "$n" ] || continue
+    slug="$(printf '%s' "$n" | cut -f1)"; id="$(printf '%s' "$n" | cut -f2)"
+    yay_session start "$id" --repo="$slug" || true
+  done
+}

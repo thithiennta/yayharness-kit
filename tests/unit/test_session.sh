@@ -64,3 +64,22 @@ test_session_list_marks_gone_panes_ended() {
   assert_eq "s2	$root	R-3	ended	%9	2026-12-02T11:00:00Z
 s1	$root	R-2	running	%1	2026-12-02T10:00:00Z" "$("$YAYH" session list)"
 }
+
+test_board_menu_without_fzf_starts_the_picked_item() {
+  local p out; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha"
+  out="$(printf '2\nq\n' | PATH="$(_path_no_fzf)" "$YAYH" board 2>&1)"
+  assert_contains "$out" "fzf is not installed"
+  assert_contains "$out" "  2  alpha"
+  assert_contains "$out" "started	alpha/R-2"
+}
+
+test_board_preview_shows_the_item_and_its_context() {
+  local p out; p="$(_bpeers)"; export YAY_REPO="$p/alpha"
+  out="$("$YAYH" board preview alpha R-1 2>/dev/null)"
+  assert_contains "$out" "R-1  Coupons"
+  assert_contains "$out" "next:  /yay:implement P-1 --continue"
+  assert_contains "$out" "### R-1 Coupons"
+}
+
+_path_no_fzf() { local out="" d; IFS=:; for d in $PATH; do [ -x "$d/fzf" ] || out="$out${out:+:}$d"; done; unset IFS; printf '%s' "$out"; }
