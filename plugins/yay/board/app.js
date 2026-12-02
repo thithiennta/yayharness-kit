@@ -32,10 +32,7 @@ const glyph = (k) => {
   const a = f * 2 * Math.PI, x = 8 + 3.6 * Math.sin(a), y = 8 - 3.6 * Math.cos(a);
   return `<svg viewBox="0 0 16 16" class="${c}"><circle cx="8" cy="8" r="6"/><path d="M8 8V4.4A3.6 3.6 0 ${f > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="currentColor" stroke="none"/></svg>`;
 };
-const avatar = (name) => {
-  const n = [...name].reduce((a, ch) => a + ch.charCodeAt(0), 0);
-  return `<span class="av av${n % 8}" title="@${esc(name)}">${esc(name.slice(0, 2).toUpperCase())}</span>`;
-};
+const avatar = (name) => `<span class="av" title="@${esc(name)}">${esc(name.slice(0, 2).toUpperCase())}</span>`;
 
 let data = { today: "", home: "", repos: [], items: [] };
 let shown = [];
@@ -102,7 +99,7 @@ function card(it) {
   const ci = CIS[it.ci] ? it.ci : "";
   const st = PRS[it.prstate] ? it.prstate : "open";
   const meta = [
-    it.size && it.size !== "-" ? `<span class="size sz-${esc(it.size[0])}" title="Size">${esc(it.size)}</span>` : "",
+    it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
     it.target && it.target !== "-" ? `<span class="ver" title="Target version">${ic.tag}v${esc(it.target)}</span>` : "",
     it.pr && it.pr !== "-" ? prBadge(it.pr, st) + (ci ? ciBadge(ci) : "") : "",
     ...(it.tags || []).map((t) => `<span class="pill new">${esc(t)}</span>`),
@@ -110,7 +107,7 @@ function card(it) {
     it.owner && it.owner !== "-" ? avatar(it.owner) : "",
   ].join("");
   return `<article class="card${it.session === "waiting" ? " wait" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><span class="c-stage">${COLS.find((c) => c[0] === k)[1]}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
+    <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
     <div class="c-title">${esc(it.title)}</div>
     ${meta ? `<div class="c-row">${meta}</div>` : ""}
     ${a ? `<div class="c-act"><button class="act ${a[0]}" data-do="main">${a[1]}</button></div>` : ""}
@@ -281,10 +278,10 @@ function legend() {
   const row = (sym, label) => `<li>${sym}<span>${label}</span></li>`;
   const meaning = { todo: "Not started", bs: "Choosing a direction", plan: "Planned, not built", build: "Being built", review: "PR waiting for review", done: "Merged" };
   $("legend").innerHTML = `<summary>Legend</summary>
-    <p>Stage</p><ul>${COLS.map(([k, n]) => row(glyph(k), `<b class="st-${k}">${n}</b> ${meaning[k]}`)).join("")}</ul>
+    <p>Stage</p><ul>${COLS.map(([k, n]) => row(glyph(k), `<b>${n}</b> ${meaning[k]}`)).join("")}</ul>
     <p>Pull request</p><ul>${Object.keys(PRS).map((s) => row(prBadge(null, s), "")).join("")}${Object.keys(CIS).map((c) => row(ciBadge(c), CIS[c])).join("")}</ul>
     <p>Claude session</p><ul>${row('<span class="claude s-running"><i></i></span>', "Working")}${row('<span class="claude s-waiting"><i></i></span>', "Needs your answer")}${row('<span class="claude s-idle"><i></i></span>', "Idle, finished its turn")}</ul>
-    <p>Card</p><ul>${row('<span class="size sz-S">S</span><span class="size sz-M">M</span><span class="size sz-L">L</span>', "Size: 1, 1.5, 2.5 days")}${row(`<span class="ver">${ic.tag}v1.2.0</span>`, "Target version")}${row('<span class="lg-card dirty"></span>', "Unsaved change")}${row('<span class="lg-card dropped"></span>', "Dropped")}</ul>`;
+    <p>Card</p><ul>${row('<span class="size">S</span><span class="size">M</span><span class="size">L</span>', "Size: 1, 1.5, 2.5 days")}${row(`<span class="ver">${ic.tag}v1.2.0</span>`, "Target version")}${row('<span class="lg-card dirty"></span>', "Unsaved change")}${row('<span class="lg-card dropped"></span>', "Dropped")}</ul>`;
 }
 
 async function refresh() {
