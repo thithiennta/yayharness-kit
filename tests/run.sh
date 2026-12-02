@@ -54,6 +54,7 @@ _cover() { # path -> test file basenames, or ALL
     plugins/yay/lib/backlog.sh) printf '%s\n' test_backlog.sh test_artifact.sh ;;
     plugins/yay/lib/bundle.sh) printf '%s\n' test_release.sh test_wporg.sh ;;
     plugins/yay/lib/release.sh) printf '%s\n' test_release.sh test_json.sh ;;
+    plugins/yay/lib/cleanup.sh) printf '%s\n' test_cleanup.sh test_hooks.sh ;;
     plugins/yay/lib/*.sh) echo "test_$(basename "$1")" ;;
     plugins/yay/hooks/*) echo test_hooks.sh ;;
     plugins/yay/skills/wporg/scripts/*) echo test_wporg.sh ;;
@@ -113,6 +114,8 @@ run_one() {
   (
     export YAY_JSON_ENGINE="$engine"
     T_TMP="$(mktemp -d "$RUN_ROOT/run.XXXXXX")"; export T_TMP
+    # Never let a test see or remove this machine's real test sites.
+    export WP_ENV_HOME="$T_TMP/.wp-env" BRANCHPRESS_HOME="$T_TMP/.branchpress" YAY_CLEANUP_HOME="$T_TMP/.yay" YAY_CLEANUP_AUTO=0
     . "$ROOT/tests/lib/assert.sh"
     . "$f"
     T_NAME="$(basename "$f" .sh):$t"

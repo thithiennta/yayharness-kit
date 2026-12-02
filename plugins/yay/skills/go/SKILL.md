@@ -47,6 +47,7 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 | to submit to WordPress.org: "is it ready for wordpress.org", "review it like the plugin team", a review email from plugins@wordpress.org | `/yay:wporg` (`--email` when they paste one); in a theme repo (`plugin.kind` is `theme`) `/yay:wporg-theme` |
 | to submit a theme to the Theme Directory: "review it like the theme team", "Theme Check", a review from themes.trac.wordpress.org | `/yay:wporg-theme` (`--ticket` when they paste one) |
 | what goes in the next release, the changelog | `/yay:changelog --dry-run` |
+| disk space back from test sites: "clean up test sites", "dọn wp-env", "Docker is too big", "done with this worktree" | `/yay:cleanup` (`--here` for this worktree, `--stale` for unused ones) |
 | the docs brought up to date with the code | `/yay:knowledge-update` |
 | the harness updated, "harness is outdated" | `/yay:harness-update` |
 | the machine or repo checked, "is everything installed", a tool or Docker missing | `/yay:setup` (`--check` to only look) |
