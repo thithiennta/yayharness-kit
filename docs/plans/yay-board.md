@@ -77,7 +77,7 @@ Done means:
   - Files: `plugins/yay/lib/board.sh` (new), `plugins/yay/bin/yayh`, `tests/unit/test_board.sh` (new)
   - Tags: [size: M]
   - Reuse: `yay_status`, `yay_roadmap_current`, `yay_roadmap_peers`, `yay_gh_logged_in`, `yay_json_get`, the fixture repos in `tests/fixtures/build.sh`
-- [ ] T2 Session tracking hooks. `hooks/session-track.sh` (new) handles SessionStart, UserPromptSubmit, Notification, Stop and SessionEnd. It writes `~/.yay/sessions/<session_id>.tsv` (session, repo, slug, branch, cwd, item, pane, state, updated) through a temp file and `mv`, and finishes in under 100 ms. It never blocks: it always exits 0. Register it in `hooks.json` next to the existing SessionStart hook.
+- [x] T2 Session tracking hooks. `hooks/session-track.sh` (new) handles SessionStart, UserPromptSubmit, Notification, Stop and SessionEnd. It writes `~/.yay/sessions/<session_id>.tsv` (session, repo, slug, branch, cwd, item, pane, state, updated) through a temp file and `mv`, and finishes in under 100 ms. It never blocks: it always exits 0. Register it in `hooks.json` next to the existing SessionStart hook.
   - Files: `plugins/yay/hooks/session-track.sh` (new), `plugins/yay/hooks/hooks.json`, `tests/unit/test_hooks.sh`
   - Tags: [size: M] [after: T1]
   - Reuse: `hook_get`, `hook_use_repo` (`plugins/yay/hooks/_hook.sh`), `yay_mktemp`

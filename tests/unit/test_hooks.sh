@@ -273,3 +273,38 @@ test_session_start_reports_the_automatic_cleanup() {
   assert_no_file "$YAY_CLEANUP_HOME/cleanup.last"
   case "$(YAY_CLEANUP_AUTO=1 _bash session-start.sh "$r" '')" in *"automatic cleanup"*) _fail "reported twice" ;; *) _pass ;; esac
 }
+
+_track() { # cwd session event [extra env...]
+  local p; p="$(jq -nc --arg c "$1" --arg s "$2" --arg e "$3" '{session_id:$s,cwd:$c,hook_event_name:$e}')"
+  shift 3
+  printf '%s' "$p" | env CLAUDE_PLUGIN_ROOT="$KIT" "$@" "$H/session-track.sh"
+}
+
+test_session_track_records_state_per_event() {
+  local r f root; r="$(_repo)"; root="$(cd "$r" && pwd -P)"
+  assert_ok jq -e '.hooks.Notification and .hooks.Stop and .hooks.SessionEnd and .hooks.UserPromptSubmit' "$H/hooks.json"
+  assert_exit 0 _track "$r" s1 SessionStart YAY_ITEM=R-2 TMUX_PANE=%3
+  f="$YAY_HOME/sessions/s1.tsv"; assert_file "$f"
+  assert_eq "s1	$root	$(cut -f3 "$f")	chore/yay-harness	$root	R-2	%3	running" "$(cut -f1-8 "$f")"
+  _track "$r" s1 Notification; assert_eq waiting "$(cut -f8 "$f")"
+  _track "$r" s1 UserPromptSubmit; assert_eq running "$(cut -f8 "$f")"
+  _track "$r" s1 Stop; assert_eq idle "$(cut -f8 "$f")"
+  assert_eq R-2 "$(cut -f6 "$f")" "later events keep the item"
+  _track "$r" s1 SessionEnd; assert_eq ended "$(cut -f8 "$f")"
+}
+
+test_session_track_item_from_branch_and_main_repo_from_worktree() {
+  local r p root; r="$(_repo)"; root="$(cd "$r" && pwd -P)"
+  p="$(YAY_REPO="$r" "$YAYH" git worktree feat/p-7-coupons)"
+  _track "$p" s2 SessionStart
+  assert_eq "$root	P-7" "$(cut -f2,6 "$YAY_HOME/sessions/s2.tsv")"
+}
+
+test_session_track_ignores_other_repos_and_bad_input() {
+  local d; d="$(mk_repo)"
+  assert_exit 0 _track "$d" s3 SessionStart
+  assert_no_file "$YAY_HOME/sessions/s3.tsv"
+  assert_exit 0 _track "$(_repo)" "../x" SessionStart
+  assert_no_file "$YAY_HOME/x.tsv"
+  assert_exit 0 sh -c "printf 'not json' | CLAUDE_PLUGIN_ROOT='$KIT' '$H/session-track.sh'"
+}
