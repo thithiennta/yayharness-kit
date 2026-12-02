@@ -60,10 +60,11 @@ test_session_list_marks_gone_panes_ended() {
   local p root; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"
   export YAY_REPO="$p/alpha"; root="$(cd "$YAY_REPO" && pwd -P)"
   mkdir -p "$YAY_HOME/sessions"
-  printf 's1\t%s\talpha\tmain\t%s\tR-2\t%%1\trunning\t2026-12-02T10:00:00Z\n' "$root" "$root" > "$YAY_HOME/sessions/s1.tsv"
-  printf 's2\t%s\talpha\tmain\t%s\tR-3\t%%9\twaiting\t2026-12-02T11:00:00Z\n' "$root" "$root" > "$YAY_HOME/sessions/s2.tsv"
-  assert_eq "s2	$root	R-3	ended	%9	2026-12-02T11:00:00Z
-s1	$root	R-2	running	%1	2026-12-02T10:00:00Z" "$("$YAYH" session list)"
+  local t1 t2; t1="$(date -u -v-2M +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '2 minutes ago' +%Y-%m-%dT%H:%M:%SZ)"; t2="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  printf 's1\t%s\talpha\tmain\t%s\tR-2\t%%1\trunning\t%s\t-\n' "$root" "$root" "$t1" > "$YAY_HOME/sessions/s1.tsv"
+  printf 's2\t%s\talpha\tmain\t%s\tR-3\t%%9\twaiting\t%s\tWhich way?\n' "$root" "$root" "$t2" > "$YAY_HOME/sessions/s2.tsv"
+  assert_eq "s2	$root	R-3	ended	%9	$t2	-
+s1	$root	R-2	running	%1	$t1	-" "$("$YAYH" session list)"
 }
 
 test_board_menu_without_fzf_starts_the_picked_item() {

@@ -120,7 +120,7 @@ const ciBadge = (c) => `<span class="cib ${c}" title="${CIS[c]}">${ic[c]}</span>
 function card(it) {
   const a = action(it);
   const k = col(it);
-  const sess = { running: "Claude working", waiting: "Needs your answer", idle: "Claude idle" }[it.session];
+  const sess = { running: "Claude working", waiting: "Needs your answer", idle: "Your turn" }[it.session];
   const ci = CIS[it.ci] ? it.ci : "";
   const st = PRS[it.prstate] ? it.prstate : "open";
   const meta = [
@@ -135,6 +135,7 @@ function card(it) {
   return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
     <div class="c-title">${esc(it.title)}</div>
+    ${it.session === "waiting" && it.ask && it.ask !== "-" ? `<div class="c-ask" title="${esc(it.ask)}">${esc(it.ask)}</div>` : ""}
     ${meta ? `<div class="c-row">${meta}</div>` : ""}
     ${b ? `<div class="c-busy">${spin}${esc(b)}</div>` : a ? `<div class="c-act"><button class="act ${a[0]}" data-do="main">${a[1]}</button></div>` : ""}
   </article>`;
@@ -307,7 +308,7 @@ function legend() {
   $("legend").innerHTML = `<summary>Legend</summary>
     <p>Stage</p><ul>${COLS.map(([k, n]) => row(glyph(k), `<b>${n}</b> ${meaning[k]}`)).join("")}</ul>
     <p>Pull request</p><ul>${Object.keys(PRS).map((s) => row(prBadge(null, s), "")).join("")}${Object.keys(CIS).map((c) => row(ciBadge(c), CIS[c])).join("")}</ul>
-    <p>Claude session</p><ul>${row('<span class="claude s-running"><i></i></span>', "Working")}${row('<span class="claude s-waiting"><i></i></span>', "Needs your answer")}${row('<span class="claude s-idle"><i></i></span>', "Idle, finished its turn")}</ul>
+    <p>Claude session</p><ul>${row('<span class="claude s-running"><i></i></span>', "Working")}${row('<span class="claude s-waiting"><i></i></span>', "Needs your answer: a question or a permission")}${row('<span class="claude s-idle"><i></i></span>', "Your turn: finished, waiting for you")}</ul>
     <p>Card</p><ul>${row('<span class="size">S</span><span class="size">M</span><span class="size">L</span>', "Size: 1, 1.5, 2.5 days")}${row(`<span class="ver">${ic.tag}v1.2.0</span>`, "Target version")}${row('<span class="lg-card dirty"></span>', "Unsaved change")}${row('<span class="lg-card dropped"></span>', "Dropped")}</ul>`;
 }
 

@@ -322,3 +322,25 @@ test_session_track_idle_prompt_and_back_to_work() {
   _track "$r" s4 PostToolUse; assert_eq running "$(cut -f8 "$f")" "approved, back to work"
   _track "$r" s5 PostToolUse; assert_no_file "$YAY_HOME/sessions/s5.tsv"
 }
+
+test_session_track_a_question_waits_and_shows_what_it_asks() {
+  local r f p; r="$(_repo)"; f="$YAY_HOME/sessions/s6.tsv"
+  assert_ok jq -e '.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion") | .hooks[0].command | test("session-track")' "$H/hooks.json"
+  _track "$r" s6 SessionStart
+  assert_eq "running	-" "$(cut -f8,10 "$f")"
+  p="$(jq -nc --arg c "$r" '{session_id:"s6",cwd:$c,hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"ls"}}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
+  assert_eq running "$(cut -f8 "$f")" "other tools don't count as a question"
+  p="$(jq -nc --arg c "$r" '{session_id:"s6",cwd:$c,hook_event_name:"PreToolUse",tool_name:"AskUserQuestion",tool_input:{questions:[
+    {question:"Which \"way\"?",header:"Way",options:[{label:"Shared core",description:"x"},{label:"Web only",description:"y"}]},
+    {question:"Phone?",options:[{label:"Later"},{label:"Now"}]}]}}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
+  assert_eq "waiting	Which \"way\"? Shared core / Web only (+1 more)" "$(cut -f8,10 "$f")"
+  _track "$r" s6 PostToolUse
+  assert_eq "running	-" "$(cut -f8,10 "$f")" "answered: back to work, question cleared"
+  p="$(jq -nc --arg c "$r" '{session_id:"s6",cwd:$c,hook_event_name:"Notification",notification_type:"permission_prompt",message:"Claude needs your permission to use Bash"}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
+  assert_eq "waiting	Claude needs your permission to use Bash" "$(cut -f8,10 "$f")"
+  assert_contains "$(YAY_REPO="$r" "$YAYH" session list)" "waiting	-	"
+  assert_contains "$(YAY_REPO="$r" "$YAYH" session list)" "Z	Claude needs your permission to use Bash"
+}

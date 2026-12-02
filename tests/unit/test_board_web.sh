@@ -47,8 +47,9 @@ test_board_web_starts_a_session_through_yayh() {
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/stop")" '"result":"stopped"'
   assert_eq "alpha/R-2-brief" "$(grep brief "$T_TMP/tmux.windows")" "stopping R-2 leaves its brief window"
   local root; root="$(cd "$p/alpha" && pwd -P)"; mkdir -p "$YAY_HOME/sessions"
-  printf 's9\t%s\talpha\tmain\t%s\tR-2\t%%1\twaiting\t2026-12-02T10:00:00Z\n' "$root" "$root" > "$YAY_HOME/sessions/s9.tsv"
+  printf 's9\t%s\talpha\tmain\t%s\tR-2\t%%1\twaiting\t%s\tPick one\n' "$root" "$root" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$YAY_HOME/sessions/s9.tsv"
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/sessions")" '{"session":"s9","repo":"'"$root"'","item":"R-2","state":"waiting"'
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/sessions")" '"note":"Pick one"'
   _web_stop
 }
 

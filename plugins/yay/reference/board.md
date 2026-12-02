@@ -34,7 +34,7 @@ yayh board --web --port=4400
 
 The kanban has one column per stage (To do, Brainstorm, Plan, Build, Review, Done) and a sidebar to add the other plugins next to this repo. It shows the current sprint by default, with Next sprint, Later and All one click away. Leads and POs run it on their own machine the same way.
 
-- **Sessions:** Start, Open session, Answer Claude (red when a session waits for you), Stop.
+- **Sessions:** Start, Open session, Answer Claude, Stop. A session that asks you something (a question or a permission) turns its card red, shows the question on the card and counts in "N sessions need you"; you answer in its tmux tab. One that finished its turn shows "Your turn".
 - **Roadmap:** move an item to another sprint or Later, set its target version, drop it with a reason, add an item, and have Claude write its brief. Edits wait as "unsaved changes" until **Save and open PR**. They go to the board's open `docs/roadmap-board-*` PR, or to a new `docs/roadmap-board-<date>` branch and PR, in the board's own worktree. A teammate's `/yay:roadmap` PR, and a branch someone has checked out, are never written to. Nothing merges from the board; a dev reviews the PR. An edit that adds a `yayh roadmap check` error is undone, and a Save whose push or PR failed is retried by the next Save.
 
 **Security.** The server listens on 127.0.0.1 only and makes a new token each start. Every API call needs that token, a local `Host` and, when sent, a local `Origin`, so another site in the browser can't drive it. It runs `yayh` with fixed arguments it has checked, never a shell. Stop it with ctrl-c. It isn't reachable from a phone or another machine (BL-3).
@@ -43,7 +43,7 @@ The kanban has one column per stage (To do, Brainstorm, Plan, Build, Review, Don
 
 | Command | Does |
 |---|---|
-| `yayh board data [--repos=all\|a,b] [--refresh]` | One TSV row per item: repo, sprint, id, stage, size, title, next, pr, ci, owner, session, target version, PR state (open, draft, merged, closed) |
+| `yayh board data [--repos=all\|a,b] [--refresh]` | One TSV row per item: repo, sprint, id, stage, size, title, next, pr, ci, owner, session, target version, PR state (open, draft, merged, closed), what a waiting session asks |
 | `yayh board repos` | This repo and its harnessed peers, with capacity, current sprint and sprint dates |
 | `yayh session start\|jump\|stop <id> [--repo=<slug>]` | The tmux window `<slug>/<id>` running `claude "<yayh next id>"` in the item's checkout (its branch's worktree, else the repo). `--brief` opens `/yay:roadmap --brief=R-<n>`; `stop` needs `--yes` |
 | `yayh session list` | Tracked Claude sessions and their state |
@@ -53,7 +53,7 @@ The kanban has one column per stage (To do, Brainstorm, Plan, Build, Review, Don
 
 Everything lives in `~/.yay` (`YAY_HOME`), never in the repos:
 
-- `sessions/<id>.tsv`: one line per Claude session in a yay repo (repo, branch, item, tmux pane, state, time), written by the plugin's session hooks. States: `running` (working), `waiting` (asked you something, such as a permission), `idle` (finished its turn), `ended`. A session whose tmux pane is gone, or that has been silent for a day, counts as ended; files of sessions silent for a week are removed.
+- `sessions/<id>.tsv`: one line per Claude session in a yay repo (repo, branch, item, tmux pane, state, time, and what it asks while waiting), written by the plugin's session hooks. States: `running` (working), `waiting` (asked you a question or for a permission), `idle` (finished its turn: your turn), `ended`. A session whose tmux pane is gone, or that has been silent for a day, counts as ended; files of sessions silent for a week are removed.
 - `cache/board/`: items for 30 s, PRs and checks for 120 s.
 - `board-pr-<slug>.md`: the body of the last roadmap PR, for the printed commands when it couldn't be pushed.
 

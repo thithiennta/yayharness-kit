@@ -89,10 +89,12 @@ test_board_data_shows_live_session_state() {
   local p root; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
   export YAY_REPO="$p/alpha"; root="$(cd "$YAY_REPO" && pwd -P)"
   mkdir -p "$YAY_HOME/sessions"
-  printf 's1\t%s\talpha\tmain\t%s\tR-2\t-\twaiting\t2026-12-02T10:00:00\n' "$root" "$root" > "$YAY_HOME/sessions/s1.tsv"
-  printf 's2\t%s\talpha\tmain\t%s\tR-3\t-\tended\t2026-12-02T10:00:00\n' "$root" "$root" > "$YAY_HOME/sessions/s2.tsv"
+  local now; now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  printf 's1\t%s\talpha\tmain\t%s\tR-2\t-\twaiting\t%s\tWhich way? A / B\n' "$root" "$root" "$now" > "$YAY_HOME/sessions/s1.tsv"
+  printf 's2\t%s\talpha\tmain\t%s\tR-3\t-\tended\t%s\t-\n' "$root" "$root" "$now" > "$YAY_HOME/sessions/s2.tsv"
   local out; out="$("$YAYH" board data --today=2026-11-30 2>/dev/null)"
-  assert_contains "$out" "Gift wrap	/yay:brainstorm --from=R-2	-	-	-	waiting"
+  assert_contains "$out" "Gift wrap	/yay:brainstorm --from=R-2	-	-	-	waiting	-	-	Which way? A / B"
+  assert_contains "$("$YAYH" board preview alpha R-2 2>/dev/null)" "Claude: waiting · Which way? A / B"
   assert_contains "$out" "Wishlist	-	-	-	-	-	-"
 }
 

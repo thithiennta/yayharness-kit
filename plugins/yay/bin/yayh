@@ -68,7 +68,7 @@ Where am I (all work in flight, every worktree)
   board pending <slug>             the board's unsaved edits: op id label sprint target title size (TSV)
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
-                                   size, title, next, pr, ci, owner, session, target, prstate (TSV; cached 30 s, PRs and CI 120 s)
+                                   size, title, next, pr, ci, owner, session, target, prstate, ask (TSV; cached 30 s, PRs and CI 120 s)
 
   session start|jump|stop <id> [--repo=<slug>] [--yes] [--brief]
                                    a tmux window <slug>/<id> in the `yay` tmux session running Claude on the item's
