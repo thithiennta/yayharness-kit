@@ -35,6 +35,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/links.sh"
 . "$YAY_LIB_DIR/flow.sh"
 . "$YAY_LIB_DIR/cleanup.sh"
+. "$YAY_LIB_DIR/board.sh"
 
 usage() {
   cat <<'EOF'
@@ -49,6 +50,10 @@ Where am I (all work in flight, every worktree)
                                    scope: here (this branch) | active | slipped | bug | sprint | plan | brainstorm
   next [ID]                        the one command that moves ID (R/P/BS/B/UX-n) forward; with no ID,
                                    this branch's work or the most urgent item; exit 3 when nothing is left
+
+  board data [--repos=all|a,b] [--refresh]
+                                   this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
+                                   size, title, next, pr, ci, owner, session (TSV; cached 30 s, PRs and CI 120 s)
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
   lessons add "<what>" [kind=hook|review|blocked|env|plan|retry|kit|correction] [from=<id>]
@@ -501,6 +506,12 @@ case "$cmd" in
       *) yay_die "usage: yayh lessons add|list" ;;
     esac ;;
   status) yay_status "$@" ;;
+  board)
+    sub="${1:-}"; shift || true
+    case "$sub" in
+      data) yay_board_data "$@" ;;
+      *) yay_die "usage: yayh board data [--repos=all|a,b] [--refresh]" ;;
+    esac ;;
   cleanup) yay_cleanup "$@" ;;
   next) [ $# -le 2 ] || yay_die "usage: yayh next [ID] [--today=YYYY-MM-DD]"; yay_next "$@" ;;
   roadmap)

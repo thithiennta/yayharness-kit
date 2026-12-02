@@ -1,0 +1,96 @@
+# board: one view of the items in this repo (and its peers), with PRs, CI and sessions
+
+_bpeers() { # -> parent dir holding alpha (current) and beta, both harnessed
+  local p a b
+  p="$(mktemp -d "$T_TMP/plugins.XXXXXX")"
+  a="$p/alpha"; b="$p/beta"
+  for r in "$a" "$b"; do
+    mkdir -p "$r"; git -C "$r" init -q -b main
+    git -C "$r" config user.email t@example.invalid; git -C "$r" config user.name t; git -C "$r" config commit.gpgsign false
+    mkdir -p "$r/.yay" "$r/docs/plans"
+    printf '{ "plugin": { "slug": "%s", "name": "%s" } }\n' "$(basename "$r")" "$(basename "$r")" > "$r/.yay/config.json"
+  done
+  cat > "$a/docs/roadmap.md" <<'EOT'
+## Sprint 1 (2026-11-24 → 2026-12-07)
+
+### R-1 Coupons
+- status: in-progress
+- size: M
+
+### R-2 Gift wrap
+- status: todo
+- size: S
+
+## Later
+
+### R-3 Wishlist
+- status: todo
+- size: L
+
+### R-4 Old
+- status: shipped:1.0.0
+- size: S
+EOT
+  printf -- '---\nid: P-1\ntitle: Coupons\nstatus: in-progress\nroadmap: R-1\nbranch: feat/p-1-coupons\n---\n## Tasks\n- [ ] T1 a\n' > "$a/docs/plans/coupons.md"
+  printf '## Sprint 1 (2026-11-24 → 2026-12-07)\n\n### R-1 Beta thing\n- status: todo\n- size: S\n' > "$b/docs/roadmap.md"
+  commit_all "$a"; commit_all "$b"
+  printf '%s\n' "$p"
+}
+
+_gh_stub() { # <logged-in 0|1> -> dir with a gh that counts `pr list` calls in $T_TMP/gh.calls
+  local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  cat > "$d/gh" <<EOT
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "auth status") exit $1 ;;
+  "pr list") echo x >> "$T_TMP/gh.calls"; printf 'feat/p-1-coupons\t12\tpass\talice\n' ;;
+esac
+EOT
+  chmod +x "$d/gh"; printf '%s\n' "$d"
+}
+
+test_board_data_lists_this_repo_then_peers_on_request() {
+  local p out; p="$(_bpeers)"; PATH="$(_gh_stub 0):$PATH"
+  export YAY_REPO="$p/alpha"
+  out="$("$YAYH" board data --today=2026-11-30)"
+  assert_contains "$out" "alpha	1	R-1	continue	M	Coupons · 0/1 tasks	/yay:implement P-1 --continue	12	pass	alice	-"
+  assert_contains "$out" "alpha	1	R-2	brainstorm	S	Gift wrap	/yay:brainstorm --from=R-2	-	-	-	-"
+  assert_contains "$out" "alpha	later	R-3	todo	L	Wishlist	-	-	-	-	-"
+  assert_not_contains "$out" "R-4" "shipped items are left out"
+  assert_not_contains "$out" "beta" "peers only on request"
+  out="$("$YAYH" board data --repos=all --today=2026-11-30)"
+  assert_contains "$out" "beta	1	R-1	brainstorm	S	Beta thing"
+  assert_eq "alpha" "$(printf '%s\n' "$out" | sed -n 1p | cut -f1)" "this repo comes first"
+  assert_contains "$("$YAYH" board data --repos=beta --today=2026-11-30)" "beta	1	R-1"
+}
+
+test_board_data_caches_items_and_prs() {
+  local p; p="$(_bpeers)"; PATH="$(_gh_stub 0):$PATH"
+  export YAY_REPO="$p/alpha"
+  "$YAYH" board data >/dev/null
+  sed -i.bak 's/Gift wrap/Gift box/' "$YAY_REPO/docs/roadmap.md"
+  assert_contains "$("$YAYH" board data)" "Gift wrap" "a second call within 30 s uses the cache"
+  assert_eq 1 "$(wc -l < "$T_TMP/gh.calls" | tr -d ' ')" "gh called once"
+  assert_contains "$("$YAYH" board data --refresh)" "Gift box"
+  assert_eq 2 "$(wc -l < "$T_TMP/gh.calls" | tr -d ' ')"
+}
+
+test_board_data_without_gh_keeps_rows() {
+  local p out err; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
+  export YAY_REPO="$p/alpha"
+  out="$("$YAYH" board data --today=2026-11-30 2>"$T_TMP/err")"; err="$(cat "$T_TMP/err")"
+  assert_contains "$out" "alpha	1	R-1	continue	M	Coupons · 0/1 tasks	/yay:implement P-1 --continue	-	-	-	-"
+  assert_contains "$err" "gh is not logged in"
+  assert_no_file "$T_TMP/gh.calls"
+}
+
+test_board_data_shows_live_session_state() {
+  local p root; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
+  export YAY_REPO="$p/alpha"; root="$(cd "$YAY_REPO" && pwd -P)"
+  mkdir -p "$YAY_HOME/sessions"
+  printf 's1\t%s\talpha\tmain\t%s\tR-2\t-\twaiting\t2026-12-02T10:00:00\n' "$root" "$root" > "$YAY_HOME/sessions/s1.tsv"
+  printf 's2\t%s\talpha\tmain\t%s\tR-3\t-\tended\t2026-12-02T10:00:00\n' "$root" "$root" > "$YAY_HOME/sessions/s2.tsv"
+  local out; out="$("$YAYH" board data --today=2026-11-30 2>/dev/null)"
+  assert_contains "$out" "Gift wrap	/yay:brainstorm --from=R-2	-	-	-	waiting"
+  assert_contains "$out" "Wishlist	-	-	-	-	-"
+}

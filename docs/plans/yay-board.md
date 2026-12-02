@@ -17,7 +17,7 @@ created: 2026-12-02
 A dev, lead or PO sees a plugin's sprint and every item's state in one place, and acts on it there instead of in git and by hand-started sessions (BS-6, decided: one shared core with two interfaces, a tmux board and a local web board, built together).
 
 Done means:
-- `yayh board data` lists the current repo's items, one row each: plugin, sprint, id, stage, next command, title, PR, CI, session state. `--repos=all` or `--repos=a,b` adds the sibling plugins `yayh roadmap peers` finds.
+- `yayh board data` lists the current repo's items, one row each: plugin, sprint, id, stage, size, title, next command, PR, CI, owner (PR author), session state. `--repos=all` or `--repos=a,b` adds the sibling plugins `yayh roadmap peers` finds.
 - `yayh session start <id>` opens a tmux window `<slug>:<id>` in the item's checkout running `claude "<yayh next id>"`. It switches to the existing window instead of opening a second one. `jump`, `list` and `stop` work, and a session's state (running, waiting, idle, ended) is known from hooks.
 - `yayh board` in tmux shows the board with fzf: Enter starts or jumps, `p` opens the PR, `r` refreshes, `/` filters. Without fzf it falls back to a numbered menu.
 - `yayh board --web` serves a kanban on 127.0.0.1. Anyone on it can:
@@ -43,7 +43,7 @@ Done means:
 
 ## Approach
 - **State lives outside the repos.** Everything is kept in `~/.yay/` (override with `YAY_HOME`):
-  - `sessions/<session_id>.json`
+  - `sessions/<session_id>.tsv` (one line: session repo slug branch cwd item pane state updated, so bash reads it without a JSON engine)
   - `cache/board/<repo>.tsv` (items, 30 s) and `cache/board/<repo>.gh.tsv` (PRs and CI, 120 s)
   - `board.token` (mode 0600)
 
@@ -68,16 +68,16 @@ Done means:
   - Save commits `docs(roadmap): <summary>` with `git add -- docs/roadmap` and pushes. It reuses the open PR, or opens one with `yayh pr open -`.
 
 ## Tasks
-- [ ] T1 `yayh board data [--repos=all|a,b] [--refresh]`:
+- [x] T1 `yayh board data [--repos=all|a,b] [--refresh]`:
   - runs `yayh status` and `yayh roadmap status` per repo in parallel, and adds the current sprint, PR and CI (`gh pr list --json number,headRefName,statusCheckRollup`) and the session state from `~/.yay/sessions`;
   - caches results as described in Approach;
-  - prints TSV `repo sprint id stage next title pr ci session`.
+  - prints TSV `repo sprint id stage size title next pr ci owner session`.
 
   Add it to `yayh` help.
   - Files: `plugins/yay/lib/board.sh` (new), `plugins/yay/bin/yayh`, `tests/unit/test_board.sh` (new)
   - Tags: [size: M]
   - Reuse: `yay_status`, `yay_roadmap_current`, `yay_roadmap_peers`, `yay_gh_logged_in`, `yay_json_get`, the fixture repos in `tests/fixtures/build.sh`
-- [ ] T2 Session tracking hooks. `hooks/session-track.sh` (new) handles SessionStart, UserPromptSubmit, Notification, Stop and SessionEnd. It writes `~/.yay/sessions/<session_id>.json` (repo, slug, branch, cwd, item, pane, state, updated) through a temp file and `mv`, and finishes in under 100 ms. It never blocks: it always exits 0. Register it in `hooks.json` next to the existing SessionStart hook.
+- [ ] T2 Session tracking hooks. `hooks/session-track.sh` (new) handles SessionStart, UserPromptSubmit, Notification, Stop and SessionEnd. It writes `~/.yay/sessions/<session_id>.tsv` (session, repo, slug, branch, cwd, item, pane, state, updated) through a temp file and `mv`, and finishes in under 100 ms. It never blocks: it always exits 0. Register it in `hooks.json` next to the existing SessionStart hook.
   - Files: `plugins/yay/hooks/session-track.sh` (new), `plugins/yay/hooks/hooks.json`, `tests/unit/test_hooks.sh`
   - Tags: [size: M] [after: T1]
   - Reuse: `hook_get`, `hook_use_repo` (`plugins/yay/hooks/_hook.sh`), `yay_mktemp`
