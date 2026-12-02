@@ -235,7 +235,10 @@ _yay_board_web() {
   fi
   # --phone: Tailscale serve gives this Mac's tailnet name an https URL that proxies to the board.
   # Only devices signed in to the tailnet reach it (never funnel), and the server checks the user.
-  ts="$(_yay_board_ts)"; net="$(_yay_board_tailnet "$ts")"
+  ts="$(_yay_board_ts)"
+  # The App Store app bundles the CLI: it acts as one only with TAILSCALE_BE_CLI=1.
+  case "$ts" in /Applications/*) export TAILSCALE_BE_CLI=1 ;; esac
+  net="$(_yay_board_tailnet "$ts")"
   host="$(printf '%s' "$net" | cut -f1)"; login="$(printf '%s' "$net" | cut -f2)"
   served="$("$ts" serve status 2>/dev/null || true)"
   case "$served" in *"https://"*) case "$served" in *"127.0.0.1:$port"*) ;; *) yay_die "Tailscale serve already serves something on this Mac (tailscale serve status); turn it off first" ;; esac ;; esac
