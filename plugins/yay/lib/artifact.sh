@@ -193,6 +193,19 @@ EOF
   # Every task names files (backticked) unless it says (no files).
   awk '/^## /{intasks=($0 ~ /^## Tasks/)} intasks && /^- \[[ xX]\] T[0-9]+/ { if ($0 !~ /`/ && $0 !~ /\(no files\)/) { match($0, /T[0-9]+/); print substr($0, RSTART, RLENGTH) } }' "$f" \
     | while read -r t; do [ -n "$t" ] && echo "warn: task $t names no files (backtick the paths, or write '(no files)')"; done
+  # A path a task names must exist, unless the task marks it "(new)": plans that name made-up files fail late.
+  case "$st" in draft|ready)
+    awk '/^## /{intasks=($0 ~ /^## Tasks/)} intasks && /^- \[[ xX]\] T[0-9]+/ {
+      match($0, /T[0-9]+/); t = substr($0, RSTART, RLENGTH); rest = $0
+      while (match(rest, /`[^`]+`/)) {
+        p = substr(rest, RSTART + 1, RLENGTH - 2); rest = substr(rest, RSTART + RLENGTH)
+        if (p !~ /^[A-Za-z0-9._\/-]+(:[0-9]+(-[0-9]+)?)?$/ || p !~ /\// || p ~ /^\/|^\.\.?\/|^https?:/ || rest ~ /^[[:space:]]*\(new\)/) continue
+        sub(/:[0-9-]+$/, "", p); print t "\t" p
+      }
+    }' "$f" | while IFS="$(printf '\t')" read -r t k; do
+      [ -e "$root/$k" ] || echo "warn: \`$k\` ($t) doesn't exist: fix the path, or mark a file the task creates \"(new)\""
+    done ;;
+  esac
   # A [size: S|M|L] tag estimates a task; an [after: T<n>] tag names an earlier task it needs.
   local seen="" tag
   while IFS="$(printf '\t')" read -r t _ k; do

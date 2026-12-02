@@ -214,7 +214,7 @@ P-7" "$(grep -h '^id:' "$YAY_REPO"/docs/plans/parallel-*.md | sed 's/^id: //' | 
 
 test_old_plan_sections_and_lanes_still_pass() {
   export YAY_REPO; YAY_REPO="$(_arepo)"
-  local q out; q="$("$YAYH" artifact new plan "Rename label" lane=small roadmap=R-2)"
+  local q out; q="$("$YAYH" artifact new plan "Rename label" lane=small roadmap=R-2)"; mkdir -p "$YAY_REPO/includes"; : > "$YAY_REPO/includes/Admin.php"
   assert_eq "R-2" "$("$YAYH" fm get "$YAY_REPO/$q" roadmap)"
   assert_fails "$YAYH" artifact new plan "X" lane=tiny
   assert_fails "$YAYH" artifact new bug "X" lane=small
@@ -401,4 +401,21 @@ test_plan_check_open_note_parked_on_purpose() {
   assert_contains "$("$YAYH" plan check P-1 2>&1)" "open decision BL-1"
   printf '\nOpen: BL-1 price stays free for now\n' >> "$YAY_REPO/$p"
   assert_not_contains "$("$YAYH" plan check P-1 2>&1)" "open decision BL-1"
+}
+
+test_plan_check_paths_must_exist() {
+  export YAY_REPO; YAY_REPO="$(_arepo)"
+  mkdir -p "$YAY_REPO/includes"; : > "$YAY_REPO/includes/Real.php"
+  local q; q="$("$YAYH" artifact new plan "Paths plan")"
+  python3 -I - "$YAY_REPO/$q" <<'X'
+import sys,re; p=sys.argv[1]; s=open(p).read()
+tasks = """## Tasks
+- [ ] T1 Store it — `includes/Real.php:12` and `includes/Made.php` [size: S]
+- [ ] T2 New one — `includes/Fresh.php` (new), run `yayh plan check` [size: S]
+"""
+s=re.sub(r"## Tasks\n.*?\n\n", tasks+"\n", s, flags=re.S); open(p,"w").write(s)
+X
+  local out; out="$("$YAYH" plan check "$q" 2>&1 || true)"
+  assert_contains "$out" 'warn: `includes/Made.php` (T1) doesn'"'"'t exist'
+  case "$out" in *Real.php*|*Fresh.php*|*"yayh plan"*) _fail "false path warning: $out" ;; *) _pass ;; esac
 }
