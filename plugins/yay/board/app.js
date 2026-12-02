@@ -187,6 +187,28 @@ const ago = (iso) => {
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
 };
 
+// One item from each plugin in turn, so "Start next N" moves every plugin, not the first one.
+function fair(list) {
+  const by = new Map();
+  for (const i of list) { if (!by.has(i.repo)) by.set(i.repo, []); by.get(i.repo).push(i); }
+  const out = [], queues = [...by.values()];
+  for (let n = 0; out.length < list.length; n++) for (const q of queues) if (q[n]) out.push(q[n]);
+  return out;
+}
+
+// One chip per plugin on Now: red when it needs you, blue while it works, grey when quiet.
+function chips() {
+  return `<div class="chips">${data.repos.map((r) => {
+    const its = data.items.filter((i) => i.repo === r.slug);
+    const hot = its.filter((i) => /^(waiting|stalled|idle)$/.test(i.session)).length + its.filter((i) => i.ci === "fail" && /^(open|draft)$/.test(i.prstate) && i.stage !== "done").length;
+    const work = its.filter((i) => /^(running|open)$/.test(i.session)).length;
+    const ready = its.filter((i) => (i.sprint === r.current || i.sprint === "-") && (!i.session || i.session === "-") && (action(i) || [])[2] === "start").length;
+    const cls = hot ? "hot" : work ? "work" : "";
+    const bits = [hot ? `${hot} need${hot === 1 ? "s" : ""} you` : "", work ? `${work} working` : "", ready ? `${ready} ready` : ""].filter(Boolean).join(" · ") || "nothing now";
+    return `<button class="chip ${cls}${nowPlug === r.slug ? " on" : ""}" data-plug="${esc(r.slug)}" title="${nowPlug === r.slug ? "Show every plugin" : "Only this plugin"}"><i></i><b>${esc(r.name)}</b><span>${bits}</span></button>`;
+  }).join("")}</div>`;
+}
+
 // The Now view: what needs a person, across every plugin, most urgent first.
 function nowGroups() {
   const items = data.items.filter((i) => (!nowPlug || i.repo === nowPlug) && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
@@ -199,7 +221,7 @@ function nowGroups() {
     ["turn", "Your turn", by("idle"), () => "Finished its turn: read it, then reply or move on", true],
     ["pr", "Pull requests that need you", items.filter((i) => i.ci === "fail" && /^(open|draft)$/.test(i.prstate) && i.stage !== "done"), () => "Checks failing", true],
     ["working", "Working", items.filter((i) => /^(running|open)$/.test(i.session)), () => "", false],
-    ["ready", "Ready to start in this sprint", items.filter((i) => cur(i) && (!i.session || i.session === "-") && (action(i) || [])[2] === "start" && i.ci !== "fail" && !queued(i)), () => "", false],
+    ["ready", "Ready to start in this sprint", fair(items.filter((i) => cur(i) && (!i.session || i.session === "-") && (action(i) || [])[2] === "start" && i.ci !== "fail" && !queued(i))), () => "", false],
   ];
 }
 
@@ -217,7 +239,7 @@ function nowRow(it, why, age, act) {
 function nowView() {
   const groups = nowGroups();
   const urgent = groups.filter((g) => g[4]).reduce((n, g) => n + g[2].length, 0);
-  let html = urgent ? "" : `<div class="calm">${ic.pass}<b>Nothing needs you right now.</b> ${groups[4][2].length ? `${groups[4][2].length} session${groups[4][2].length === 1 ? "" : "s"} working.` : ""}</div>`;
+  let html = chips() + (urgent ? "" : `<div class="calm">${ic.pass}<b>Nothing needs you right now.</b> ${groups[4][2].length ? `${groups[4][2].length} session${groups[4][2].length === 1 ? "" : "s"} working.` : ""}</div>`);
   const q = (data.queue || []).filter((x) => !nowPlug || x.repo === nowPlug);
   if (q.length) html += `<section class="ngroup g-queue"><h3>Queued<span class="n">${q.length}</span><span class="h-note">starts when a slot frees up</span></h3><div class="nlist">${q.map((x, n) => nowRow(find(x.repo, x.id) || { repo: x.repo, id: x.id, title: "", stage: "todo" }, `#${n + 1} in line`, ago(x.added), ["", "Remove", "unqueue"])).join("")}</div></section>`;
   const free = data.slots ? Math.max(0, data.slots.max - data.slots.working) : 0;
@@ -288,6 +310,7 @@ function tabs() {
 const URGENT = /^(waiting|stalled|idle)$/;
 function sprintName(r, n) {
   if (n === "later") return ["Later", "Not scheduled yet"];
+  if (n === "-") return ["No sprint", ""];
   const sp = r.sprints.find((x) => x.n === n);
   return [`Sprint ${n}`, sp ? `${fmt(sp.start)} – ${fmt(sp.end)}` : ""];
 }
@@ -309,10 +332,10 @@ function plugBox(r, items) {
   const hot = items.filter((i) => URGENT.test(i.session));
   const working = items.filter((i) => /^(running|open)$/.test(i.session));
   const state = hot.length ? ["needs", "Needs you"] : working.length ? ["working", `${working.length} working`] : open.length ? ["", ""] : ["done", "Done"];
-  const groups = [...new Set(items.map((i) => (i.sprint === "-" ? r.current || "later" : i.sprint)))]
-    .sort((a, b) => (a === "later") - (b === "later") || Number(a) - Number(b));
+  const groups = [...new Set(items.map((i) => (i.sprint === "-" && r.current && r.current !== "-" ? r.current : i.sprint)))]
+    .sort((a, b) => (a === "-") - (b === "-") || (a === "later") - (b === "later") || Number(a) - Number(b));
   const body = groups.map((n) => {
-    const list = items.filter((i) => (i.sprint === "-" ? r.current || "later" : i.sprint) === n)
+    const list = items.filter((i) => (i.sprint === "-" && r.current && r.current !== "-" ? r.current : i.sprint) === n)
       .sort((a, b) => (URGENT.test(b.session) - URGENT.test(a.session)) || (COLS.findIndex((c) => c[0] === col(b)) - COLS.findIndex((c) => c[0] === col(a))) || a.id.localeCompare(b.id, "en", { numeric: true }));
     const done = list.filter((i) => col(i) === "done").length;
     const g = r.slug + "|" + n;
@@ -334,12 +357,19 @@ function plugBox(r, items) {
     ${body || `<p class="p-empty">No items</p>`}
   </section>`;
 }
+let showQuiet = false;
 function renderList() {
   const rank = (b) => (b.includes("pbox needs") ? 0 : b.includes("pbox working") ? 1 : b.includes("pbox done") ? 3 : 2);
+  const quiet = [];
   const boxes = data.repos.filter((r) => !nowPlug || r.slug === nowPlug).map((r) => {
     const items = data.items.filter((i) => i.repo === r.slug && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
-    return query && !items.length ? "" : plugBox(r, items);
+    if (query && !items.length) return "";
+    // Nothing left in its current sprint and no session: one line at the end, not a box.
+    const busy = items.some((i) => (i.session && i.session !== "-") || ((i.sprint === r.current || i.sprint === "-") && col(i) !== "done"));
+    if (!busy && !query && !nowPlug && !showQuiet) { quiet.push(r); return ""; }
+    return plugBox(r, items);
   }).filter(Boolean).sort((a, b) => rank(a) - rank(b));
+  if (quiet.length || showQuiet) boxes.push(`<button class="quiet-line" data-do="quiet">${showQuiet ? "Hide the plugins with nothing in this sprint" : `${quiet.length} plugin${quiet.length === 1 ? "" : "s"} with nothing in this sprint: ${quiet.map((r) => esc(r.name)).join(", ")}`}</button>`);
   const out = !data.repos.length ? (loadError ? `<div class="now"><div class="calm err"><b>Couldn't load the board.</b> ${esc(loadError)}</div></div>` : skeleton())
     : `<div class="plist">${boxes.join("") || `<div class="calm">Nothing matches.</div>`}</div>`;
   if (out !== render.lanes) { $("lanes").innerHTML = out; render.lanes = out; }
@@ -458,6 +488,8 @@ function sessionDo(op, it, force) {
 
 $("lanes").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.plug) { nowPlug = nowPlug === b.dataset.plug ? "" : b.dataset.plug; return render(); }
+  if (b.dataset.do === "quiet") { showQuiet = !showQuiet; return render(); }
   if (b.dataset.do === "fold") { const g = b.dataset.g; folds.set(g, b.getAttribute("aria-expanded") !== "true"); return render(); }
   if (b.dataset.do === "fill") {
     const ready = nowGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);

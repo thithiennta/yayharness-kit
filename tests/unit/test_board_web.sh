@@ -93,3 +93,23 @@ EOT
   printf '#!/usr/bin/env bash\ncase "$1 ${2:-}" in "status --json") echo "{\\"BackendState\\":\\"Stopped\\"}" ;; esac\n' > "$d/tailscale"
   out="$(cd "$p/alpha" && PATH="$d:$PATH" "$YAYH" board --web --phone 2>&1)"; assert_contains "$out" "Tailscale isn't connected"
 }
+
+test_board_install_keeps_one_link_and_uninstall_removes_it() {
+  command -v node >/dev/null 2>&1 || { _pass; return; }
+  local p d out tok; p="$(_bpeers)"; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  printf '#!/usr/bin/env bash\necho "$*" >> "%s/launchctl.log"\n' "$T_TMP" > "$d/launchctl"; chmod +x "$d/launchctl"
+  export YAY_LAUNCH_AGENTS="$T_TMP/agents"
+  out="$(cd "$p/alpha" && PATH="$d:$PATH" "$YAYH" board --web --install --port=4999)"
+  tok="$(cat "$YAY_HOME/board-token")"
+  assert_contains "$out" "board	http://127.0.0.1:4999/#t=$tok"
+  assert_eq "-rw-------" "$(ls -l "$YAY_HOME/board-token" | cut -c1-10)" "only you can read the token"
+  assert_contains "$(cat "$T_TMP/agents/com.yay.board.plist")" "<string>$YAY_HOME/board-run.sh</string>"
+  assert_contains "$(cat "$YAY_HOME/board-run.sh")" "board --web --repo=$(cd "$p/alpha" && pwd -P) --port=4999"
+  assert_contains "$(cat "$T_TMP/launchctl.log")" "bootstrap gui/"
+  (cd "$p/alpha" && PATH="$d:$PATH" "$YAYH" board --web --install --port=4999) >/dev/null
+  assert_eq "$tok" "$(cat "$YAY_HOME/board-token")" "a second install keeps the link"
+  assert_contains "$(PATH="$d:$PATH" "$YAYH" board --web --uninstall)" "uninstalled	com.yay.board"
+  assert_no_file "$T_TMP/agents/com.yay.board.plist"
+  assert_no_file "$YAY_HOME/board-token"
+  assert_contains "$(cat "$T_TMP/launchctl.log")" "bootout gui/"
+}

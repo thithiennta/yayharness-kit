@@ -54,8 +54,11 @@ Where am I (all work in flight, every worktree)
 
   board [--repos=all|a,b]          the board in the terminal: fzf list with a preview (Enter starts or jumps to the
                                    item's Claude session, ctrl-o opens its PR), or a numbered menu without fzf
-  board --web [--port=4387]        the kanban in the browser on 127.0.0.1 (prints the link with its token); anyone
-                                   on it can start, open and stop sessions and change the roadmap through a docs PR
+  board --web [--port=4387]        the board in the browser on 127.0.0.1 (prints the link with its token): Now and
+                                   Roadmap; anyone on it can start, open and stop sessions
+  board --web --install|--uninstall
+                                   always on: a launchd agent starts it at login with a kept token (one link);
+                                   --uninstall removes the agent and the token
   board --web --phone              also serve it through Tailscale to your own devices (phone): prints an
                                    https://<this-mac>.ts.net link; needs Tailscale signed in on both
   board … --repo=<slug|path>       open that plugin (a path, or a plugin next to this or the last one). Runs from

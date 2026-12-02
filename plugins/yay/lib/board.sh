@@ -287,7 +287,13 @@ _yay_board_web() {
   command -v node >/dev/null 2>&1 || yay_die "the web board needs node (brew install node)"
   case "$port" in ""|*[!0-9]*) yay_die "bad port '$port'" ;; esac
   [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || yay_die "port must be between 1024 and 65535"
-  token="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
+  token="${YAY_BOARD_TOKEN:-$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')}"
+  # The always-on board (--install) already holds the port: give its link instead of failing.
+  if [ -z "${YAY_BOARD_TOKEN:-}" ] && [ -s "$(yay_home)/board-token" ] && command -v curl >/dev/null 2>&1 \
+    && [ "$(curl -s -o /dev/null -w '%{http_code}' -H "X-Yay-Token: $(cat "$(yay_home)/board-token")" "http://127.0.0.1:$port/api/sessions" 2>/dev/null)" = 200 ]; then
+    printf 'board\thttp://127.0.0.1:%s/#t=%s\nnote\tthe always-on board is running (yayh board --web --uninstall stops it)\n' "$port" "$(cat "$(yay_home)/board-token")"
+    return 0
+  fi
   if [ -z "$phone" ]; then
     YAY_BOARD_TOKEN="$token" YAY_BOARD_YAYH="$YAY_KIT_ROOT/bin/yayh" \
       YAY_REPO="$(yay_main_checkout)" exec node "$YAY_KIT_ROOT/board/server.js" --port="$port"
@@ -311,6 +317,55 @@ _yay_board_web() {
   trap 'kill "$YAY_BOARD_SRV" 2>/dev/null; "$ts" serve --https=443 off >/dev/null 2>&1 || true' EXIT
   trap 'exit 130' INT TERM
   wait "$YAY_BOARD_SRV"
+}
+
+# Always-on web board: a launchd agent starts it at login on a fixed port, with a token kept in
+# $YAY_HOME/board-token (mode 600), so one bookmarked link keeps working.
+YAY_BOARD_AGENT=com.yay.board
+_yay_board_plist() { printf '%s/%s.plist\n' "${YAY_LAUNCH_AGENTS:-$HOME/Library/LaunchAgents}" "$YAY_BOARD_AGENT"; }
+
+# _yay_board_install <port> <repo> -> board <link>, log <file>
+_yay_board_install() {
+  local port="${1:-4387}" repo="$2" h run plist tok i y
+  command -v launchctl >/dev/null 2>&1 || yay_die "--install needs macOS (launchd)"
+  command -v node >/dev/null 2>&1 || yay_die "the web board needs node (brew install node)"
+  case "$port" in ""|*[!0-9]*) yay_die "bad port '$port'" ;; esac
+  h="$(yay_home)"; mkdir -p "$h"
+  [ -s "$h/board-token" ] || (umask 077; od -An -tx1 -N24 /dev/urandom | tr -d ' \n' > "$h/board-token")
+  tok="$(cat "$h/board-token")"; run="$h/board-run.sh"; plist="$(_yay_board_plist)"
+  # From the plugin cache, run the newest installed kit, so a plugin update reaches the board.
+  y="$(printf '%q' "$YAY_KIT_ROOT/bin/yayh")"
+  case "$YAY_KIT_ROOT" in "$HOME"/.claude/plugins/cache/*)
+    y="\"\$(ls -dt \"\$HOME\"/.claude/plugins/cache/*/yay/*/bin/yayh 2>/dev/null | sed -n 1p)\"" ;;
+  esac
+  { printf '#!/bin/bash\n# Written by yayh board --web --install: runs the always-on board for launchd.\n'
+    printf 'export PATH=%q YAY_HOME=%q\n' "$PATH" "$h"
+    printf 'YAY_BOARD_TOKEN="$(cat %q)" exec %s board --web --repo=%q --port=%s\n' "$h/board-token" "$y" "$repo" "$port"; } > "$run"
+  chmod 700 "$run"; mkdir -p "$(dirname "$plist")"
+  cat > "$plist" <<EOT
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$YAY_BOARD_AGENT</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$run</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>$h/board.log</string>
+  <key>StandardErrorPath</key><string>$h/board.log</string>
+</dict></plist>
+EOT
+  launchctl bootout "gui/$(id -u)/$YAY_BOARD_AGENT" >/dev/null 2>&1 || true
+  launchctl bootstrap "gui/$(id -u)" "$plist" || yay_die "launchctl couldn't load $plist"
+  for i in $(seq 1 50); do curl -s -o /dev/null "http://127.0.0.1:$port/" 2>/dev/null && break; sleep 0.2; done
+  printf 'board\thttp://127.0.0.1:%s/#t=%s\nlog\t%s\nnote\tit starts at login and restarts if it stops; yayh board --web --uninstall removes it\n' "$port" "$tok" "$h/board.log"
+}
+
+_yay_board_uninstall() {
+  local plist; plist="$(_yay_board_plist)"
+  command -v launchctl >/dev/null 2>&1 && launchctl bootout "gui/$(id -u)/$YAY_BOARD_AGENT" >/dev/null 2>&1 || true
+  rm -f "$plist" "$(yay_home)/board-run.sh" "$(yay_home)/board-token"
+  printf 'uninstalled\t%s\n' "$YAY_BOARD_AGENT"
 }
 
 # _yay_board_home [<slug|path>] -> the repo the board opens, remembered in $YAY_HOME/board.last: the
@@ -344,7 +399,7 @@ EOT
 # installed (Enter starts or jumps to the item's Claude session), else a numbered menu. Runs from anywhere:
 # see _yay_board_home.
 yay_board() {
-  local a repos="" y web="" port="" want="" phone=""
+  local a repos="" y web="" port="" want="" phone="" agent=""
   for a in "$@"; do
     case "$a" in
       --repos=*) repos="$a" ;;
@@ -352,10 +407,13 @@ yay_board() {
       --web) web=1 ;;
       --phone) web=1; phone=1 ;;
       --port=*) port="${a#--port=}" ;;
-      *) yay_die "usage: yayh board [--repo=<slug|path>] [--repos=all|a,b] | board --web [--phone] [--repo=<slug|path>] [--port=4387]" ;;
+      --install|--uninstall) web=1; agent="${a#--}" ;;
+      *) yay_die "usage: yayh board [--repo=<slug|path>] [--repos=all|a,b] | board --web [--phone] [--repo=<slug|path>] [--port=4387] [--install|--uninstall]" ;;
     esac
   done
+  [ "$agent" != uninstall ] || { _yay_board_uninstall; return; }
   YAY_REPO="$(_yay_board_home "$want")" || exit 1; export YAY_REPO
+  [ "$agent" != install ] || { _yay_board_install "${port:-4387}" "$YAY_REPO"; return; }
   [ -z "$web" ] || { _yay_board_web "$port" "$phone"; return; }
   y="$(printf '%q' "$YAY_KIT_ROOT/bin/yayh")"
   if command -v fzf >/dev/null 2>&1 && [ -t 1 ]; then _yay_board_fzf "$y" "$repos"; else _yay_board_menu "$repos"; fi
