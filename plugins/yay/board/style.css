@@ -112,6 +112,7 @@ svg.g{color:var(--sc)}
 .claude i{width:7px;height:7px;border-radius:50%;background:var(--s-build)}
 .claude.s-running i{animation:pulse 1.2s ease-in-out infinite}
 .claude.s-idle{color:var(--amber)}
+.claude.s-open i{background:var(--faint)}
 .claude.s-idle i{background:none;border:1.5px solid var(--amber)}
 .c-ask{font-size:12.5px;line-height:1.4;color:var(--ink);background:var(--red-bg);border-radius:6px;padding:6px 8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .claude.s-waiting{color:var(--red);font-weight:500}

@@ -42,7 +42,23 @@ _yay_session_window() { yay_in_list "$1" "$(tmux list-windows -t "$YAY_TMUX_SESS
 
 _yay_session_select() {
   if [ -n "${TMUX:-}" ]; then tmux switch-client -t "$YAY_TMUX_SESSION:=$1" 2>/dev/null || tmux select-window -t "$YAY_TMUX_SESSION:=$1"
-  else tmux select-window -t "$YAY_TMUX_SESSION:=$1"; printf 'attach\ttmux -CC attach -t %s\n' "$YAY_TMUX_SESSION"; fi
+  else tmux select-window -t "$YAY_TMUX_SESSION:=$1"; _yay_session_show; fi
+}
+
+# _yay_session_show: outside tmux (the web board), bring the `yay` tmux session up in iTerm2: its window
+# when one is attached, else a new one running tmux -CC attach. Prints "shown iterm2", or "attach <cmd>"
+# when it can't (no iTerm2, or YAY_OPEN_TERMINAL=0).
+_yay_session_show() {
+  local attach="tmux -CC attach -t $YAY_TMUX_SESSION"
+  if [ "${YAY_OPEN_TERMINAL:-1}" != 0 ] && command -v osascript >/dev/null 2>&1 && [ -d /Applications/iTerm.app ]; then
+    if [ -n "$(tmux list-clients -t "$YAY_TMUX_SESSION" 2>/dev/null)" ]; then
+      osascript -e 'tell application "iTerm2" to activate' >/dev/null 2>&1 && { printf 'shown\titerm2\n'; return; }
+    else
+      osascript -e 'tell application "iTerm2"' -e "create window with default profile command \"$attach\"" -e 'activate' -e 'end tell' >/dev/null 2>&1 \
+        && { printf 'shown\titerm2\n'; return; }
+    fi
+  fi
+  printf 'attach\t%s\n' "$attach"
 }
 
 # yay_session start|jump|stop <id> [--repo=<slug>] [--yes] | list
@@ -66,7 +82,8 @@ yay_session() {
       $YAY_SESSION_ENV tmux new-window -t "$YAY_TMUX_SESSION:" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
         "$YAY_SESSION_ENV claude $([ "${YAY_REMOTE_CONTROL:-}" != 1 ] || printf -- '--remote-control %q ' "$name")$(printf '%q' "$cmd")"
       printf 'started\t%s\t%s\t%s\n' "$name" "$dir" "$cmd"
-      [ -n "${TMUX:-}" ] || printf 'attach\ttmux -CC attach -t %s\n' "$YAY_TMUX_SESSION" ;;
+      tmux select-window -t "$YAY_TMUX_SESSION:=$name" 2>/dev/null || true
+      [ -n "${TMUX:-}" ] || _yay_session_show ;;
     jump)
       _yay_session_window "$name" || yay_die "no session for $id (yayh session start $id)"
       _yay_session_select "$name"; printf 'jumped\t%s\n' "$name" ;;

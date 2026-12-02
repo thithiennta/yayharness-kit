@@ -125,6 +125,8 @@ $(_yay_board_repos "$repos")
 EOT
   wait
   YAY_BOARD_SESS="$(yay_board_sessions)"; export YAY_BOARD_SESS
+  # A board window with no tracked session (hooks not installed yet) still counts as open.
+  YAY_BOARD_WINS="$(tmux list-windows -t "${YAY_TMUX_SESSION:-yay}" -F '#{window_name}' 2>/dev/null || true)"; export YAY_BOARD_WINS
   n=0
   while [ "$n" -lt "$i" ]; do
     n=$((n + 1)); repo="$(cat "$t/$n")"; key="$dir/$(_yay_board_key "$repo")"
@@ -133,11 +135,12 @@ EOT
       BEGIN {
         k = split(ENVIRON["YAY_BOARD_SESS"], L, "\n")
         for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == repo && c[4] != "ended" && !(c[3] in ss)) { ss[c[3]] = c[4]; sn[c[3]] = c[7] } }
+        k = split(ENVIRON["YAY_BOARD_WINS"], L, "\n"); for (j = 1; j <= k; j++) win[L[j]] = 1
       }
       FILENAME == ARGV[1] && ARGV[1] != "/dev/null" { if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5; next }
       {
         p = $8; if ($7 != "-" && ($7 in prb)) p = prb[$7]
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), (p in own ? own[p] : "-"), ($2 in ss ? ss[$2] : "-"), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-")
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), (p in own ? own[p] : "-"), (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-")
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"
@@ -146,7 +149,7 @@ EOT
 # _yay_board_lines [data args] -> slug id pr display, one per item (display for people).
 _yay_board_lines() {
   yay_board_data "$@" | awk -F '\t' -v OFS='\t' '
-    function badge(s) { return s == "running" ? "● run " : s == "waiting" ? "◐ WAIT" : s == "idle" ? "○ turn" : "      " }
+    function badge(s) { return s == "running" ? "● run " : s == "waiting" ? "◐ WAIT" : s == "idle" ? "○ turn" : s == "open" ? "□ open" : "      " }
     {
       pr = $8 == "-" ? "" : "#" $8 ($13 == "-" ? "" : " " $13) ($9 == "-" ? "" : " " $9)
       sp = $2 ~ /^[0-9]+$/ ? "S" $2 : $2

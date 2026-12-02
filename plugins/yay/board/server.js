@@ -73,7 +73,8 @@ async function session(op, body) {
   if (op === "stop") args.push("--yes");
   const out = tsv(await yayh(args));
   const attach = (out.find((l) => l[0] === "attach") || [])[1];
-  return { ok: true, result: (out.find((l) => l[0] !== "attach") || [])[0], attach };
+  const shown = (out.find((l) => l[0] === "shown") || [])[1];
+  return { ok: true, result: (out.find((l) => l[0] !== "attach" && l[0] !== "shown") || [])[0], attach, shown };
 }
 
 async function openPr(body) {

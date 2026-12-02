@@ -85,6 +85,14 @@ test_board_menu_without_fzf_starts_the_picked_item() {
   assert_contains "$out" "started	alpha/R-2"
 }
 
+test_board_shows_an_open_window_without_a_tracked_session() {
+  local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha"
+  assert_contains "$("$YAYH" session start R-2)" "attach	tmux -CC attach -t yay" "no iTerm2 here (YAY_OPEN_TERMINAL=0): the command to see it"
+  assert_contains "$("$YAYH" board data --refresh 2>/dev/null)" "Gift wrap	/yay:brainstorm --from=R-2	-	-	-	open"
+  assert_contains "$("$YAYH" board lines 2>/dev/null)" "□ open"
+}
+
 test_board_runs_from_anywhere_and_remembers_the_plugin() {
   local p out nowhere; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX YAY_REPO
   nowhere="$(mktemp -d "$T_TMP/nowhere.XXXXXX")"

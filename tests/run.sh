@@ -115,7 +115,7 @@ run_one() {
     export YAY_JSON_ENGINE="$engine"
     T_TMP="$(mktemp -d "$RUN_ROOT/run.XXXXXX")"; export T_TMP
     # Never let a test see or remove this machine's real test sites.
-    export YAY_HOME="$T_TMP/.yay-home" WP_ENV_HOME="$T_TMP/.wp-env" BRANCHPRESS_HOME="$T_TMP/.branchpress" YAY_CLEANUP_HOME="$T_TMP/.yay" YAY_CLEANUP_AUTO=0
+    export YAY_HOME="$T_TMP/.yay-home" YAY_OPEN_TERMINAL=0 WP_ENV_HOME="$T_TMP/.wp-env" BRANCHPRESS_HOME="$T_TMP/.branchpress" YAY_CLEANUP_HOME="$T_TMP/.yay" YAY_CLEANUP_AUTO=0
     . "$ROOT/tests/lib/assert.sh"
     . "$f"
     T_NAME="$(basename "$f" .sh):$t"

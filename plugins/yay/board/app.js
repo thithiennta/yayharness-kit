@@ -106,7 +106,7 @@ function inView(it) {
 
 function action(it) {
   if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
-  if (it.session === "running" || it.session === "idle") return ["", ic.jump + "Open session", "jump"];
+  if (it.session === "running" || it.session === "idle" || it.session === "open") return ["", ic.jump + "Open session", "jump"];
   if (/^gh pr view/.test(it.next)) return ["", ic.pr + "Review PR", "pr"];
   if (it.stage === "done" || it.dropped) return null;
   const n = it.next === "-" ? "/yay:brainstorm" : it.next;
@@ -128,7 +128,7 @@ const ciBadge = (c) => `<span class="cib ${c}" title="${CIS[c]}">${ic[c]}</span>
 function card(it) {
   const a = action(it);
   const k = col(it);
-  const sess = { running: "Claude working", waiting: "Needs your answer", idle: "Your turn" }[it.session];
+  const sess = { running: "Claude working", waiting: "Needs your answer", idle: "Your turn", open: "Session open" }[it.session];
   const ci = CIS[it.ci] ? it.ci : "";
   const st = PRS[it.prstate] ? it.prstate : "open";
   const meta = [
@@ -201,10 +201,10 @@ function render() {
   $("note").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Refreshes every 10 s.`;
 }
 
-function toast(msg, link) {
+function toast(msg, link, ms) {
   const t = $("toast"); t.textContent = msg;
   if (link && /^https:\/\//.test(link.href)) { const a = document.createElement("a"); a.href = link.href; a.target = "_blank"; a.rel = "noopener"; a.textContent = link.text; t.append(" ", a); }
-  t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), link ? 9000 : 4200);
+  t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms || (link ? 9000 : 4200));
 }
 
 function ask(title, body, ok, onOk, danger) {
@@ -264,7 +264,8 @@ function sessionDo(op, it) {
   return onCard(it, SESSION[op], async () => {
     const r = await api.session(op, it.repo, it.id);
     if (op === "stop") toast(`Stopped Claude on ${it.id}`);
-    else toast(r.attach ? `Opened in tmux. In iTerm2: ${r.attach}` : `Claude is on ${it.id}`);
+    else if (r.shown) toast(`${op === "start" ? "Started" : "Opened"} ${it.id} in iTerm2`);
+    else toast(r.attach ? `Claude runs in tmux. To see it, run in iTerm2: ${r.attach}` : `Claude is on ${it.id}`, null, 15000);
   });
 }
 
