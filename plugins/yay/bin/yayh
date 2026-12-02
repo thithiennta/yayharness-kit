@@ -56,6 +56,8 @@ Where am I (all work in flight, every worktree)
                                    item's Claude session, ctrl-o opens its PR), or a numbered menu without fzf
   board --web [--port=4387]        the kanban in the browser on 127.0.0.1 (prints the link with its token); anyone
                                    on it can start, open and stop sessions and change the roadmap through a docs PR
+  board … --repo=<slug|path>       open that plugin (a path, or a plugin next to this or the last one). Runs from
+                                   anywhere: outside a plugin repo it opens the last one the board opened
   board repos                      this repo and its harnessed peers (R slug name path capacity current) and their
                                    sprints (S slug n start end)
   board edit <slug> move <R-n> <n|later> | retarget <R-n> <x.y.z> | drop <R-n> "<why>"
@@ -540,7 +542,7 @@ case "$cmd" in
       pr) [ $# -eq 2 ] || yay_die "usage: yayh board pr <slug> <pr>"; yay_board_pr "$1" "$2" ;;
       "") yay_board "$@" ;;
       --*) yay_board "$sub" "$@" ;;
-      *) yay_die "usage: yayh board [--repos=all|a,b] | board data [--repos=all|a,b] [--refresh]" ;;
+      *) yay_die "usage: yayh board [--web] [--repo=<slug|path>] [--repos=all|a,b] | board data [--repos=all|a,b] [--refresh]" ;;
     esac ;;
   session) yay_session "$@" ;;
   cleanup) yay_cleanup "$@" ;;

@@ -201,18 +201,48 @@ _yay_board_web() {
     YAY_REPO="$(yay_main_checkout)" exec node "$YAY_KIT_ROOT/board/server.js" --port="$port"
 }
 
-# yay_board [--repos=all|a,b] [--web [--port=]]: the board in the terminal. fzf when installed (Enter starts
-# or jumps to the item's Claude session), else a numbered menu.
+# _yay_board_home [<slug|path>] -> the repo the board opens, remembered in $YAY_HOME/board.last: the
+# one asked for (a path, or a plugin next to this or the last repo), else this repo, else the last one.
+_yay_board_home() {
+  local want="$1" f last="" here base d _n slug h path
+  f="$(yay_home)/board.last"
+  [ -f "$f" ] && last="$(cat "$f")"
+  [ -f "$last/.yay/config.json" ] || last=""
+  here="$( (yay_repo_root) 2>/dev/null || true)"
+  if [ -n "$here" ] && [ -f "$here/.yay/config.json" ]; then here="$(yay_main_checkout "$here")"; else here=""; fi
+  if [ -n "$want" ] && [ -f "$want/.yay/config.json" ]; then
+    here="$(yay_main_checkout "$(cd "$want" && pwd -P)")"
+  elif [ -n "$want" ]; then
+    base="${here:-$last}"; [ -n "$base" ] || yay_die "no plugin '$want' found: run it once with --repo=<path to the plugin repo>"
+    here=""
+    while IFS="$YAY_TAB" read -r d _n slug h path; do
+      if [ "$h" = yes ] && { [ "$d" = "$want" ] || [ "$slug" = "$want" ]; }; then here="$(cd "$path" && pwd -P)"; break; fi
+    done <<EOT
+$(YAY_REPO="$base" yay_roadmap_peers)
+EOT
+    [ -n "$here" ] || yay_die "no plugin '$want' next to $base (yayh board repos lists them)"
+  fi
+  here="${here:-$last}"
+  [ -n "$here" ] || yay_die "run the board once inside a plugin repo, or with --repo=<path to it>; it opens that one from anywhere after"
+  mkdir -p "$(dirname "$f")" && printf '%s\n' "$here" > "$f"
+  printf '%s\n' "$here"
+}
+
+# yay_board [--repo=<slug|path>] [--repos=all|a,b] [--web [--port=]]: the board in the terminal. fzf when
+# installed (Enter starts or jumps to the item's Claude session), else a numbered menu. Runs from anywhere:
+# see _yay_board_home.
 yay_board() {
-  local a repos="" y web="" port=""
+  local a repos="" y web="" port="" want=""
   for a in "$@"; do
     case "$a" in
       --repos=*) repos="$a" ;;
+      --repo=*) want="${a#--repo=}" ;;
       --web) web=1 ;;
       --port=*) port="${a#--port=}" ;;
-      *) yay_die "usage: yayh board [--repos=all|a,b] | board --web [--port=4387]" ;;
+      *) yay_die "usage: yayh board [--repo=<slug|path>] [--repos=all|a,b] | board --web [--repo=<slug|path>] [--port=4387]" ;;
     esac
   done
+  YAY_REPO="$(_yay_board_home "$want")" || exit 1; export YAY_REPO
   [ -z "$web" ] || { _yay_board_web "$port"; return; }
   y="$(printf '%q' "$YAY_KIT_ROOT/bin/yayh")"
   if command -v fzf >/dev/null 2>&1 && [ -t 1 ]; then _yay_board_fzf "$y" "$repos"; else _yay_board_menu "$repos"; fi

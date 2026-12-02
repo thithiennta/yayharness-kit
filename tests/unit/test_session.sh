@@ -85,6 +85,22 @@ test_board_menu_without_fzf_starts_the_picked_item() {
   assert_contains "$out" "started	alpha/R-2"
 }
 
+test_board_runs_from_anywhere_and_remembers_the_plugin() {
+  local p out nowhere; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX YAY_REPO
+  nowhere="$(mktemp -d "$T_TMP/nowhere.XXXXXX")"
+  assert_exit 1 sh -c "cd '$nowhere' && printf 'q\\n' | '$YAYH' board"
+  out="$(cd "$nowhere" && printf 'q\n' | PATH="$(_path_no_fzf)" "$YAYH" board --repo="$p/alpha" 2>&1)"
+  assert_contains "$out" "  1  alpha"
+  out="$(cd "$nowhere" && printf 'q\n' | PATH="$(_path_no_fzf)" "$YAYH" board 2>&1)"
+  assert_contains "$out" "  1  alpha" "the last plugin opens from anywhere"
+  out="$(cd "$nowhere" && printf 'q\n' | PATH="$(_path_no_fzf)" "$YAYH" board --repo=beta 2>&1)"
+  assert_contains "$out" "  1  beta" "a plugin next to the last one, by name"
+  assert_eq "$(cd "$p/beta" && pwd -P)" "$(cat "$YAY_HOME/board.last")"
+  assert_exit 1 sh -c "cd '$nowhere' && printf 'q\\n' | '$YAYH' board --repo=nope"
+  out="$(cd "$p/alpha" && printf 'q\n' | PATH="$(_path_no_fzf)" "$YAYH" board 2>&1)"
+  assert_contains "$out" "  1  alpha" "inside a plugin repo, that repo wins"
+}
+
 test_board_preview_shows_the_item_and_its_context() {
   local p out; p="$(_bpeers)"; export YAY_REPO="$p/alpha"
   out="$("$YAYH" board preview alpha R-1 2>/dev/null)"

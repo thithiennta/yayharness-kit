@@ -11,9 +11,13 @@ gh auth login              # PR and CI columns; without it they stay empty
 
 Then use iTerm2's tmux integration: `tmux -CC attach -t yay` shows every Claude session as a native tab. The `yay` tmux session is created the first time a session starts.
 
+## Where to run it
+
+Anywhere. Inside a plugin repo the board opens that plugin; anywhere else it opens the last plugin it opened (remembered in `~/.yay/board.last`). `--repo=<slug|path>` picks one: a path, or a plugin next to this or the last repo, such as `yayh board --web --repo=yayreviews`. The first time on a machine, run it inside a plugin repo or with `--repo=<path>`.
+
 ## In the terminal: `yayh board`
 
-Run it in a plugin repo, ideally in a tmux window. It lists that repo's items (fzf, with a preview of the item, its brief, PR and checks):
+Ideally in a tmux window. It lists that repo's items (fzf, with a preview of the item, its brief, PR and checks):
 
 | Key | Does |
 |---|---|

@@ -8,6 +8,7 @@
   - **In the browser:** `yayh board --web` serves a kanban on 127.0.0.1 behind a new token each start. Leads and POs run it on their own machine. Besides the session buttons, anyone can move, retarget, drop or add roadmap items. Edits collect into one board PR per plugin (`docs/roadmap-board-*`, in the board's own worktree, never a branch someone has checked out) that a dev reviews; nothing merges from the board.
   - **Session state:** new plugin hooks (SessionStart, UserPromptSubmit, Notification, PreToolUse on AskUserQuestion, PostToolUse, Stop, SessionEnd) record each Claude session in a yay repo, and what it asks you, in `~/.yay/sessions/`. They are silent and always exit 0.
   - **Answer from your phone (opt-in):** with `export YAY_REMOTE_CONTROL=1`, sessions the board starts run with Claude Code's Remote Control, named `<slug>/<id>`, so you can answer them from claude.ai or the Claude app. Needs a claude.ai login on a plan with Remote Control.
+  - **Runs from anywhere:** outside a plugin repo, `yayh board` opens the last plugin it opened; `--repo=<slug|path>` picks another.
   - `yayh doctor` checks `tmux` and `fzf`.
 
 ## 0.30.0 (2026-12-02)
