@@ -1,0 +1,60 @@
+# The Yay board
+
+One place to see a plugin's sprint and every item's state, and to act on it: start or reopen the Claude session for an item, and change the roadmap through a PR. Git stays the source of truth. The board reads `docs/roadmap/`, the plans, brainstorms and bugs, and GitHub's PRs and checks; it writes only roadmap edits, on a docs branch, through a PR a dev reviews.
+
+## Setup (once per machine)
+
+```bash
+brew install tmux fzf      # yayh doctor checks both
+gh auth login              # PR and CI columns; without it they stay empty
+```
+
+Then use iTerm2's tmux integration: `tmux -CC attach -t yay` shows every Claude session as a native tab. The `yay` tmux session is created the first time a session starts.
+
+## In the terminal: `yayh board`
+
+Run it in a plugin repo, ideally in a tmux window. It lists that repo's items (fzf, with a preview of the item, its brief, PR and checks):
+
+| Key | Does |
+|---|---|
+| Enter | Start Claude on the item's next step, or jump to its session when it already runs |
+| ctrl-o | Open the item's PR in the browser |
+| ctrl-r | Refresh now (it also reloads every 5 s) |
+| ctrl-a / ctrl-t | All plugins next to this one / this plugin only |
+| typing | Filter |
+
+Without fzf it shows a numbered menu.
+
+## In the browser: `yayh board --web`
+
+```bash
+yayh board --web            # prints http://127.0.0.1:4387/#t=<token>; open that link
+yayh board --web --port=4400
+```
+
+The kanban has one column per stage (To do, Brainstorm, Plan, Build, Review, Done) and a sidebar to add the other plugins next to this repo. It shows the current sprint by default, with Next sprint, Later and All one click away. Leads and POs run it on their own machine the same way.
+
+- **Sessions:** Start, Open session, Answer Claude (red when a session waits for you), Stop.
+- **Roadmap:** move an item to another sprint or Later, set its target version, drop it with a reason, add an item, and have Claude write its brief. Edits wait as "unsaved changes" until **Save and open PR**. They go to the plugin's open `docs/roadmap*` PR, or to a new `docs/roadmap-board-<date>` branch and PR. Nothing merges from the board; a dev reviews the PR. Each edit runs `yayh roadmap check`, and an edit that breaks it is undone.
+
+**Security.** The server listens on 127.0.0.1 only and makes a new token each start. Every API call needs that token, a local `Host` and, when sent, a local `Origin`, so another site in the browser can't drive it. It runs `yayh` with fixed arguments it has checked, never a shell. Stop it with ctrl-c. It isn't reachable from a phone or another machine (BL-3).
+
+## The commands behind it
+
+| Command | Does |
+|---|---|
+| `yayh board data [--repos=all\|a,b] [--refresh]` | One TSV row per item: repo, sprint, id, stage, size, title, next, pr, ci, owner, session |
+| `yayh board repos` | This repo and its harnessed peers, with capacity, current sprint and sprint dates |
+| `yayh session start\|jump\|stop <id> [--repo=<slug>]` | The tmux window `<slug>/<id>` running `claude "<yayh next id>"` in the item's checkout (its branch's worktree, else the repo). `--brief` opens `/yay:roadmap --brief=R-<n>`; `stop` needs `--yes` |
+| `yayh session list` | Tracked Claude sessions and their state |
+| `yayh board edit <slug> …` / `yayh board save <slug> …` | One roadmap edit on the docs branch / commit and push it to the PR |
+
+## State on this machine
+
+Everything lives in `~/.yay` (`YAY_HOME`), never in the repos:
+
+- `sessions/<id>.tsv`: one line per Claude session in a yay repo (repo, branch, item, tmux pane, state, time), written by the plugin's session hooks. States: `running` (working), `waiting` (asked you something), `idle` (finished its turn), `ended`. A session whose tmux pane is gone counts as ended.
+- `cache/board/`: items for 30 s, PRs and checks for 120 s.
+- `board-pr-<slug>.md`: the body of the last roadmap PR, for the printed commands when it couldn't be pushed.
+
+Deleting `~/.yay` loses nothing that matters; the board rebuilds it.

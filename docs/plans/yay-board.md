@@ -134,7 +134,7 @@ Done means:
   - the page shows unsaved edits and the PR link.
   - Files: `plugins/yay/board/server.js`, `plugins/yay/board/app.js`, `tests/unit/test_board_web.sh`
   - Reuse: `yay_roadmap_branch`, `yay_roadmap_add|move|set|render|check`, `yay_pr_open`
-- [ ] T9 Docs (`plugins/yay/reference/board.md`, README, CHANGELOG, `/yay:go`): [size: S] [risk: 1] [after: T8]
+- [x] T9 Docs (`plugins/yay/reference/board.md`, README, CHANGELOG, `/yay:go`): [size: S] [risk: 1] [after: T8]
   - `reference/board.md` (new): setup (`brew install tmux fzf`, iTerm2 `tmux -CC`), the commands, the web board and its security, the state in `~/.yay`;
   - a README section;
   - a CHANGELOG entry;
