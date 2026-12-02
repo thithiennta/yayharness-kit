@@ -147,7 +147,7 @@ _yay_board_lines() {
     {
       pr = $8 == "-" ? "" : "#" $8 ($9 == "-" ? "" : " " $9)
       sp = $2 ~ /^[0-9]+$/ ? "S" $2 : $2
-      print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %s  %s", $1, sp, $3, $4, badge($11), $5 == "-" ? "" : $5, $6, pr)
+      print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %-8.8s %s  %s", $1, sp, $3, $4, badge($11), $5 == "-" ? "" : $5, $12 == "-" ? "" : "v" $12, $6, pr)
     }'
 }
 
@@ -155,7 +155,7 @@ _yay_board_lines() {
 yay_board_preview() {
   local repo; repo="$(_yay_session_repo "$1")"
   YAY_REPO="$repo" yay_board_data 2>/dev/null | awk -F '\t' -v i="$2" '$3 == i {
-    printf "%s  %s\nstage: %s · size: %s · sprint: %s\nnext:  %s\n", $3, $6, $4, $5, $2, $7
+    printf "%s  %s\nstage: %s · size: %s · sprint: %s · target: %s\nnext:  %s\n", $3, $6, $4, $5, $2, $12, $7
     if ($8 != "-") printf "PR:    #%s  CI: %s  by %s\n", $8, $9, $10
     if ($11 != "-") printf "Claude: %s\n", $11
     exit }'

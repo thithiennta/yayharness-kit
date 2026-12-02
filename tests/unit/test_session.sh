@@ -79,7 +79,9 @@ test_board_preview_shows_the_item_and_its_context() {
   local p out; p="$(_bpeers)"; export YAY_REPO="$p/alpha"
   out="$("$YAYH" board preview alpha R-1 2>/dev/null)"
   assert_contains "$out" "R-1  Coupons"
+  assert_contains "$out" "target: 1.1.0"
   assert_contains "$out" "next:  /yay:implement P-1 --continue"
+  assert_contains "$("$YAYH" board lines 2>/dev/null)" "M  v1.1.0   Coupons"
   assert_contains "$out" "### R-1 Coupons"
 }
 
