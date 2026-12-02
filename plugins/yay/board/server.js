@@ -39,7 +39,14 @@ function yayh(args, opts = {}) {
 }
 const tsv = (out) => out.split("\n").filter(Boolean).map((l) => l.split("\t"));
 
-async function meta() {
+// The plugins and their sprints change rarely and take seconds to read: kept for a minute.
+let metaCache = null, metaAt = 0;
+function meta() {
+  if (!metaCache || Date.now() - metaAt > 60000) { metaAt = Date.now(); metaCache = readMeta().catch((e) => { metaCache = null; throw e; }); }
+  return metaCache;
+}
+
+async function readMeta() {
   const repos = [], bySlug = {};
   for (const [kind, ...f] of tsv(await yayh(["board", "repos"]))) {
     if (kind === "R") { const r = { slug: f[0], name: f[1], path: f[2], capacity: Number(f[3]) || 8, current: f[4], sprints: [] }; repos.push(r); bySlug[r.slug] = r; }
@@ -48,21 +55,31 @@ async function meta() {
   return { repos, bySlug };
 }
 
-async function board(q) {
+// One load per plugin list at a time: calls that arrive while it runs share its result.
+const loading = new Map();
+function board(q) {
+  const k = q.get("repos") || "";
+  if (!loading.has(k)) loading.set(k, loadBoard(q).finally(() => loading.delete(k)));
+  return loading.get(k);
+}
+
+async function loadBoard(q) {
   const want = (q.get("repos") || "").split(",").filter(Boolean);
   if (!want.every((s) => SLUG.test(s))) throw Object.assign(new Error("bad plugin name"), { code: 400 });
-  const { repos } = await meta();
   const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active"];
-  const items = tsv(await yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])])).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
+  const [{ repos }, data, qOut, sOut] = await Promise.all([meta(), yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])]),
+    yayh(["session", "queue"]).catch(() => ""), yayh(["session", "slots"]).catch(() => "")]);
+  const items = tsv(data).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const pending = [];
-  for (const slug of [...new Set([repos[0] && repos[0].slug, ...items.map((i) => i.repo)])].filter(Boolean)) {
-    const ps = await pendingOf(slug);
-    overlay(slug, items, ps);
-    for (const p of ps) pending.push({ repo: slug, id: p.id, label: p.label });
-  }
-  const queue = tsv(await yayh(["session", "queue"]).catch(() => "")).map(([repo, , id, added]) => ({ repo, id, added }));
-  const slots = (tsv(await yayh(["session", "slots"]).catch(() => "")).find((l) => l[0] === "slots") || []).slice(1).map(Number);
+  const slugs = [...new Set([repos[0] && repos[0].slug, ...items.map((i) => i.repo)])].filter(Boolean);
+  const all = await Promise.all(slugs.map((slug) => pendingOf(slug)));
+  slugs.forEach((slug, n) => {
+    overlay(slug, items, all[n]);
+    for (const p of all[n]) pending.push({ repo: slug, id: p.id, label: p.label });
+  });
+  const queue = tsv(qOut).map(([repo, , id, added]) => ({ repo, id, added }));
+  const slots = (tsv(sOut).find((l) => l[0] === "slots") || []).slice(1).map(Number);
   return { remoteControl: process.env.YAY_REMOTE_CONTROL === "1", today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items, pending, queue, slots: slots.length === 2 ? { working: slots[0], max: slots[1] } : null };
 }
 
@@ -134,7 +151,8 @@ async function roadmap(body) {
 
 async function pendingOf(slug) {
   const cols = ["op", "id", "label", "sprint", "target", "title", "size"];
-  return tsv(await yayh(["board", "pending", slug])).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
+  const r = (await meta()).bySlug[slug];
+  return tsv(await yayh(["board", "pending", r ? r.path : slug])).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
 }
 
 async function discard(body) {

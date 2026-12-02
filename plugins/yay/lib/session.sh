@@ -14,6 +14,7 @@ _yay_session_need_tmux() { command -v tmux >/dev/null 2>&1 || yay_die "tmux is n
 _yay_session_repo() {
   local want="${1:-}" d _n slug h path
   if [ -z "$want" ]; then yay_main_checkout || yay_die "not inside a git repo"; return; fi
+  case "$want" in /*) [ -f "$want/.yay/config.json" ] && { (cd "$want" && pwd -P); return; } ;; esac
   while IFS="$YAY_TAB" read -r d _n slug h path; do
     [ "$h" = yes ] || continue
     if [ "$d" = "$want" ] || [ "$slug" = "$want" ]; then (cd "$path" && pwd -P); return; fi

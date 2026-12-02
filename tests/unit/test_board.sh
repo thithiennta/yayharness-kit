@@ -68,10 +68,14 @@ test_board_data_lists_this_repo_then_peers_on_request() {
 test_board_data_caches_items_and_prs() {
   local p; p="$(_bpeers)"; PATH="$(_gh_stub 0):$PATH"
   export YAY_REPO="$p/alpha"
+  local c; "$YAYH" board data >/dev/null
+  c="$(ls "$YAY_HOME"/cache/board/*.tsv | grep -v '\.gh\.tsv$' | sed -n 1p)"; touch "$T_TMP/ref"; sleep 1
   "$YAYH" board data >/dev/null
-  sed -i.bak 's/Gift wrap/Gift box/' "$YAY_REPO/docs/roadmap.md"
-  assert_contains "$("$YAYH" board data)" "Gift wrap" "a second call within 30 s uses the cache"
+  if [ "$c" -nt "$T_TMP/ref" ]; then _fail "nothing changed: the items should come from the cache"; else _pass; fi
   assert_eq 1 "$(wc -l < "$T_TMP/gh.calls" | tr -d ' ')" "gh called once"
+  sleep 1; sed -i.bak 's/Gift wrap/Gift box/' "$YAY_REPO/docs/roadmap.md"; rm -f "$YAY_REPO/docs/roadmap.md.bak"
+  assert_contains "$("$YAYH" board data)" "Gift box" "an edit under docs/ shows at once"
+  assert_eq 1 "$(wc -l < "$T_TMP/gh.calls" | tr -d ' ')" "PRs keep their own cache"
   assert_contains "$("$YAYH" board data --refresh)" "Gift box"
   assert_eq 2 "$(wc -l < "$T_TMP/gh.calls" | tr -d ' ')"
 }

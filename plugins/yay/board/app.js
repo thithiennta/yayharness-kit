@@ -42,6 +42,7 @@ let nowPlug = "";
 let ended = [];
 const alerted = new Set();
 let firstLoad = true;
+let loadError = "";
 let query = "";
 let pending = [];
 const busy = new Map();
@@ -221,7 +222,8 @@ function nowView() {
     const fill = id === "ready" && data.slots ? `<button class="btn fill" data-do="fill" data-n="${Math.min(free || 1, list.length)}" title="Start the top items, or queue them when every slot is busy">${ic.play}${free ? `Start next ${Math.min(free, list.length)}` : "Queue the next one"}</button>` : "";
     html += `<section class="ngroup g-${id}"><h3>${title}<span class="n">${list.length}</span>${fill}</h3><div class="nlist">${list.slice(0, max).map((i) => nowRow(i, why(i), loud ? ago(id === "stalled" ? i.active : i.since) : "")).join("")}</div>${list.length > max ? `<p class="more-n">and ${list.length - max} more in the sprint tabs</p>` : ""}</section>`;
   }
-  const done = ended.filter((s) => (!nowPlug || s.slug === nowPlug) && Date.now() - new Date(s.updated) < 864e5);
+  const done = ended.filter((s) => (!nowPlug || s.slug === nowPlug) && Date.now() - new Date(s.updated) < 864e5
+    && (!query || (s.item + " " + ((find(s.slug, s.item) || {}).title || "")).toLowerCase().includes(query)));
   if (done.length) html += `<section class="ngroup g-done"><h3>Finished in the last day<span class="n">${done.length}</span></h3><div class="nlist">${done.slice(0, 10).map((s) => { const it = find(s.slug, s.item); return `<div class="nrow quiet">${glyph(it ? col(it) : "done")}<span class="n-main"><span class="n-head"><span class="n-plug">${esc(repo(s.slug).name)}</span><span class="n-id">${esc(s.item)}</span><span class="n-title">${esc(it ? it.title : "")}</span></span><span class="n-why">Session ended</span></span><span class="n-age">${ago(s.updated)}</span></div>`; }).join("")}</div></section>`;
   return { html, urgent, groups };
 }
@@ -275,11 +277,12 @@ function tabs() {
 
 function renderNow() {
   const { html, urgent, groups } = nowView();
-  const out = `<div class="now">${html}</div>`;
+  // Never say "nothing needs you" about a board that didn't load.
+  const out = !data.repos.length ? (loadError ? `<div class="now"><div class="calm err"><b>Couldn't load the board.</b> ${esc(loadError)}</div></div>` : skeleton()) : `<div class="now">${html}</div>`;
   if (out !== render.lanes) { $("lanes").innerHTML = out; render.lanes = out; }
   $("h-title").textContent = nowPlug ? `Now · ${repo(nowPlug).name}` : "Now";
   const working = data.slots ? `${data.slots.working} of ${data.slots.max} sessions working` : `${groups[4][2].length} working`;
-  $("h-meta").innerHTML = `<span>${urgent ? `${urgent} need${urgent === 1 ? "s" : ""} you` : "Nothing needs you"} · ${working} · ${nowPlug ? "one plugin" : `${data.repos.length} plugin${data.repos.length === 1 ? "" : "s"}`}</span>`;
+  $("h-meta").innerHTML = !data.repos.length ? `<span>${loadError ? "Not loaded" : "Loading…"}</span>` : `<span>${urgent ? `${urgent} need${urgent === 1 ? "s" : ""} you` : "Nothing needs you"} · ${working} · ${nowPlug ? "one plugin" : `${data.repos.length} plugin${data.repos.length === 1 ? "" : "s"}`}</span>`;
   tabs(); plugins(); $("add").hidden = true; $("waiting").hidden = true;
   footer();
 }
@@ -459,8 +462,11 @@ function legend() {
 }
 
 async function refresh(visible) {
+  if (refresh.busy && !visible) return;
+  refresh.busy = true;
   const p = Promise.all([api.load(view === "now" ? ["all"] : shown), view === "now" ? api.sessions().catch(() => []) : Promise.resolve(ended)]);
-  try { const [d, s] = await (visible ? track(p) : p); data = d; pending = d.pending || []; ended = (s || []).filter((x) => x.state === "ended"); } catch (err) { toast(err.message); }
+  try { const [d, s] = await (visible ? track(p) : p); data = d; pending = d.pending || []; ended = (s || []).filter((x) => x.state === "ended"); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
+  refresh.busy = false;
   render();
 }
 
@@ -473,7 +479,7 @@ addEventListener("hashchange", () => { if (readToken()) refresh(true); });
 (async () => {
   readToken();
   $("lanes").innerHTML = skeleton();
-  try { data = await track(api.load([])); pending = data.pending || []; } catch (err) { toast(err.message); }
+  try { data = await track(api.load([])); pending = data.pending || []; } catch (err) { loadError = err.message; toast(err.message); }
   shown = [data.home || (data.repos[0] || {}).slug].filter(Boolean);
   legend();
   await refresh(true);

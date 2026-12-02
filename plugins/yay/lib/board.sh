@@ -119,8 +119,11 @@ yay_board_data() {
     i=$((i + 1)); key="$dir/$(_yay_board_key "$repo")"
     printf '%s\n' "$repo" > "$t/$i"
     (
-      if [ -n "$refresh" ] || [ "$(yay_file_age "$key.tsv")" -ge 30 ]; then
-        YAY_REPO="$repo" _yay_board_items $today_arg > "$key.tsv.$$" && mv "$key.tsv.$$" "$key.tsv"
+      # Items change with commits (any worktree) or edits under docs/: recompute then, or after 5 min.
+      fp="$( { git -C "$repo" worktree list --porcelain 2>/dev/null; git -C "$repo" status --porcelain -- docs 2>/dev/null; printf '%s\n' "$today_arg"; } | cksum)"
+      if [ -n "$refresh" ] || [ ! -f "$key.tsv" ] || [ "$(yay_file_age "$key.tsv")" -ge 300 ] || [ "$fp" != "$(cat "$key.fp" 2>/dev/null)" ] \
+        || [ -n "$(find "$repo/docs" -newer "$key.tsv" -print 2>/dev/null | sed -n 1p)" ]; then
+        YAY_REPO="$repo" _yay_board_items $today_arg > "$key.tsv.$$" && mv "$key.tsv.$$" "$key.tsv" && printf '%s\n' "$fp" > "$key.fp"
       fi
       if [ -z "${YAY_BOARD_NO_GH:-}" ] && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.gh.tsv")" -ge 120 ]; }; then
         _yay_board_prs "$repo" > "$key.gh.tsv.$$" && mv "$key.gh.tsv.$$" "$key.gh.tsv"
