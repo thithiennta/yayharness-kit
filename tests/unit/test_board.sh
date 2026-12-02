@@ -94,3 +94,12 @@ test_board_data_shows_live_session_state() {
   assert_contains "$out" "Gift wrap	/yay:brainstorm --from=R-2	-	-	-	waiting"
   assert_contains "$out" "Wishlist	-	-	-	-	-"
 }
+
+test_board_data_shows_an_items_brainstorm_on_the_item() {
+  local p out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
+  export YAY_REPO="$p/alpha"; mkdir -p "$YAY_REPO/docs/brainstorms"
+  printf -- '---\nid: BS-4\ntitle: Wishlist ideas\nstatus: decided\nfrom: R-3\n---\n' > "$YAY_REPO/docs/brainstorms/w.md"
+  out="$("$YAYH" board data --today=2026-11-30 2>/dev/null)"
+  assert_contains "$out" "alpha	later	R-3	plan	L	Wishlist	/yay:plan --from=BS-4"
+  assert_not_contains "$out" "	BS-4	"
+}

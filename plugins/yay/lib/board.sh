@@ -47,10 +47,13 @@ _yay_board_items() {
       next
     }
     {
-      id = $2; sub(/\/.*/, "", id); seen[id] = 1
-      s = sec[id]; if (s == "") { r = rm[id]; if (r == "" || r == "-") r = fr[id]; s = sec[r]; if (s != "" && size[id] == "") size[id] = size[r] }
-      a = (id in br) ? id : plan[id]
-      print nz(s), id, $3, nz(size[id]), $5, nz($4), nz(br[a]), nz(pr[a])
+      art = $2; sub(/\/.*/, "", art); id = art
+      r = rm[art]; if (r == "" || r == "-") r = fr[art]
+      if (art !~ /^R-/ && r ~ /^R-/ && (r in sec)) id = r
+      if (id in seen) next
+      seen[id] = 1
+      a = (art in br) ? art : plan[id]
+      print nz(sec[id]), id, $3, nz(size[id]), (id == art ? $5 : title[id]), nz($4), nz(br[a]), nz(pr[a])
     }
     END {
       for (i = 1; i <= n; i++) {
