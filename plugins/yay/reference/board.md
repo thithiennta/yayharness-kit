@@ -45,7 +45,17 @@ The sprint tabs are the kanban: one column per stage (To do, Brainstorm, Plan, B
 - **Sessions:** Start, Open session, Answer Claude, Stop. Start and Open session bring the session up in iTerm2: the window attached to the `yay` tmux session, or a new one running `tmux -CC attach -t yay` (macOS asks once to let the terminal control iTerm2; `YAY_OPEN_TERMINAL=0` turns this off and the board shows the command instead). A board window counts as an open session even before its Claude session is tracked. A session that asks you something (a question or a permission) turns its card red, shows the question on the card and counts in "N sessions need you"; you answer in its tmux tab. One that finished its turn shows "Your turn".
 - **Roadmap:** move an item to another sprint or Later, set its target version, drop it with a reason, and add an item. Edits wait as "unsaved changes" until **Save and open PR**. They go to the board's open `docs/roadmap-board-*` PR, or to a new `docs/roadmap-board-<date>` branch and PR, in the board's own worktree. A teammate's `/yay:roadmap` PR, and a branch someone has checked out, are never written to. Nothing merges from the board; a dev reviews the PR. An edit that adds a `yayh roadmap check` error is undone, and a Save whose push or PR failed is retried by the next Save.
 
-**Security.** The server listens on 127.0.0.1 only and makes a new token each start. Every API call needs that token, a local `Host` and, when sent, a local `Origin`, so another site in the browser can't drive it. It runs `yayh` with fixed arguments it has checked, never a shell. Stop it with ctrl-c. It isn't reachable from a phone or another machine (BL-3).
+**Security.** The server listens on 127.0.0.1 only and makes a new token each start. Every API call needs that token, a local `Host` and, when sent, a local `Origin`, so another site in the browser can't drive it. It runs `yayh` with fixed arguments it has checked, never a shell. Stop it with ctrl-c. Without `--phone` it isn't reachable from a phone or another machine.
+
+## On your phone: `yayh board --web --phone`
+
+Once per person: install Tailscale (free for personal use) on the Mac (`brew install --cask tailscale` or the App Store) and on the phone, sign in to the same account on both, and in the Tailscale admin turn on MagicDNS and HTTPS certificates. Then:
+
+```bash
+yayh board --web --phone     # prints the local link and https://<this-mac>.<tailnet>.ts.net/#t=<token>
+```
+
+Open the phone link (with `brew install qrencode` it also prints a QR code to scan). It is the same board, live, with every action. It runs `tailscale serve`, so only devices signed in to your tailnet reach it, never the internet (no funnel); the server also checks that each call comes from the Tailscale user signed in on this Mac, and still needs the token. Stopping the board (ctrl-c) stops serving it. On the phone, Open session and Answer Claude can't open iTerm2: with Remote Control on (below) they take you to the Claude app to answer.
 
 ## Answer a session from your phone
 

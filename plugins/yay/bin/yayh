@@ -56,6 +56,8 @@ Where am I (all work in flight, every worktree)
                                    item's Claude session, ctrl-o opens its PR), or a numbered menu without fzf
   board --web [--port=4387]        the kanban in the browser on 127.0.0.1 (prints the link with its token); anyone
                                    on it can start, open and stop sessions and change the roadmap through a docs PR
+  board --web --phone              also serve it through Tailscale to your own devices (phone): prints an
+                                   https://<this-mac>.ts.net link; needs Tailscale signed in on both
   board … --repo=<slug|path>       open that plugin (a path, or a plugin next to this or the last one). Runs from
                                    anywhere: outside a plugin repo it opens the last one the board opened
   board repos                      this repo and its harnessed peers (R slug name path capacity current) and their

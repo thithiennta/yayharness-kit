@@ -376,10 +376,18 @@ function openPr(it) {
 }
 
 const SESSION = { start: "Starting Claude…", jump: "Opening session…", stop: "Stopping…" };
+// Opened through Tailscale (yayh board --web --phone): the sessions run on the Mac, so answer them in
+// the Claude app when Remote Control is on.
+const REMOTE = !/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
 function sessionDo(op, it) {
+  if (op === "jump" && REMOTE) {
+    if (data.remoteControl) { window.open("https://claude.ai/code", "_blank", "noopener"); return toast(`Open ${repo(it.repo).slug}/${it.id} in the Claude app's session list to answer it.`, null, 9000); }
+    return toast("Its session runs in tmux on your Mac. To answer from your phone, start sessions with Remote Control on: export YAY_REMOTE_CONTROL=1, then restart the board.", null, 12000);
+  }
   return onCard(it, SESSION[op], async () => {
     const r = await api.session(op, it.repo, it.id);
     if (op === "stop") toast(`Stopped Claude on ${it.id}`);
+    else if (REMOTE) toast(`Started ${it.id} on your Mac${data.remoteControl ? ": it shows up in the Claude app" : ""}`);
     else if (r.shown) toast(`${op === "start" ? "Started" : "Opened"} ${it.id} in iTerm2`);
     else toast(r.attach ? `Claude runs in tmux. To see it, run in iTerm2: ${r.attach}` : `Claude is on ${it.id}`, null, 15000);
   });
@@ -442,6 +450,7 @@ $("add").onclick = () => {
 function legend() {
   const row = (sym, label) => `<li>${sym}<span>${label}</span></li>`;
   const meaning = { todo: "Not started", bs: "Brainstormed, no plan yet", plan: "Planned, not built", build: "Being built", review: "PR waiting for review", done: "Merged" };
+  if (innerWidth <= 900) $("legend").open = false;
   $("legend").innerHTML = `<summary>Legend</summary>
     <p>Stage</p><ul>${COLS.map(([k, n]) => row(glyph(k), `<b>${n}</b> ${meaning[k]}`)).join("")}</ul>
     <p>Pull request</p><ul>${Object.keys(PRS).map((s) => row(prBadge(null, s), "")).join("")}${Object.keys(CIS).map((c) => row(ciBadge(c), CIS[c])).join("")}</ul>

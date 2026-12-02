@@ -201,13 +201,54 @@ EOT
 }
 
 # _yay_board_web [port]: serve the board on 127.0.0.1 behind a new random token each start.
+# _yay_board_ts -> the tailscale command, or dies with how to get it.
+_yay_board_ts() {
+  local ts; ts="$(command -v tailscale 2>/dev/null || true)"
+  [ -n "$ts" ] || ts=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+  [ -x "$ts" ] || yay_die "--phone needs Tailscale: install it on this Mac (brew install --cask tailscale, or the App Store) and on your phone, and sign in to the same account on both"
+  printf '%s\n' "$ts"
+}
+
+# _yay_board_tailnet <ts> -> "dnsname login" of this machine in its tailnet, or dies.
+_yay_board_tailnet() {
+  local ts="$1" st dns uid login
+  st="$(yay_mktemp)"
+  "$ts" status --json > "$st" 2>/dev/null || true
+  [ "$(yay_json_get "$st" BackendState 2>/dev/null || true)" = Running ] || { rm -f "$st"; yay_die "Tailscale isn't connected on this Mac: open it and sign in"; }
+  dns="$(yay_json_get "$st" Self.DNSName 2>/dev/null || true)"; dns="${dns%.}"
+  uid="$(yay_json_get "$st" Self.UserID 2>/dev/null || true)"
+  login="$(yay_json_get "$st" "User.$uid.LoginName" 2>/dev/null || true)"
+  rm -f "$st"
+  [ -n "$dns" ] && [ -n "$login" ] || yay_die "couldn't read this Mac's Tailscale name (tailscale status)"
+  printf '%s\t%s\n' "$dns" "$login"
+}
+
 _yay_board_web() {
-  local port="${1:-4387}"
+  local port="${1:-4387}" phone="${2:-}" token ts net host login served
   command -v node >/dev/null 2>&1 || yay_die "the web board needs node (brew install node)"
   case "$port" in ""|*[!0-9]*) yay_die "bad port '$port'" ;; esac
   [ "$port" -ge 1024 ] && [ "$port" -le 65535 ] || yay_die "port must be between 1024 and 65535"
-  YAY_BOARD_TOKEN="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')" YAY_BOARD_YAYH="$YAY_KIT_ROOT/bin/yayh" \
-    YAY_REPO="$(yay_main_checkout)" exec node "$YAY_KIT_ROOT/board/server.js" --port="$port"
+  token="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"
+  if [ -z "$phone" ]; then
+    YAY_BOARD_TOKEN="$token" YAY_BOARD_YAYH="$YAY_KIT_ROOT/bin/yayh" \
+      YAY_REPO="$(yay_main_checkout)" exec node "$YAY_KIT_ROOT/board/server.js" --port="$port"
+  fi
+  # --phone: Tailscale serve gives this Mac's tailnet name an https URL that proxies to the board.
+  # Only devices signed in to the tailnet reach it (never funnel), and the server checks the user.
+  ts="$(_yay_board_ts)"; net="$(_yay_board_tailnet "$ts")"
+  host="$(printf '%s' "$net" | cut -f1)"; login="$(printf '%s' "$net" | cut -f2)"
+  served="$("$ts" serve status 2>/dev/null || true)"
+  case "$served" in *"https://"*) case "$served" in *"127.0.0.1:$port"*) ;; *) yay_die "Tailscale serve already serves something on this Mac (tailscale serve status); turn it off first" ;; esac ;; esac
+  "$ts" serve --bg "http://127.0.0.1:$port" >/dev/null 2>&1 || yay_die "tailscale serve failed: in the Tailscale admin, turn on HTTPS certificates and MagicDNS, then try again"
+  if command -v qrencode >/dev/null 2>&1; then qrencode -t ansiutf8 "https://$host/#t=$token"; else printf 'tip\tbrew install qrencode to scan the phone link\n'; fi
+  # The server runs in the background so a signal reaches this shell (wait can be interrupted),
+  # and stopping the board always stops serving it on the tailnet.
+  YAY_BOARD_TOKEN="$token" YAY_BOARD_YAYH="$YAY_KIT_ROOT/bin/yayh" YAY_BOARD_HOST="$host" YAY_BOARD_TS_LOGIN="$login" \
+    YAY_REPO="$(yay_main_checkout)" node "$YAY_KIT_ROOT/board/server.js" --port="$port" &
+  YAY_BOARD_SRV=$!
+  trap 'kill "$YAY_BOARD_SRV" 2>/dev/null; "$ts" serve --https=443 off >/dev/null 2>&1 || true' EXIT
+  trap 'exit 130' INT TERM
+  wait "$YAY_BOARD_SRV"
 }
 
 # _yay_board_home [<slug|path>] -> the repo the board opens, remembered in $YAY_HOME/board.last: the
@@ -241,18 +282,19 @@ EOT
 # installed (Enter starts or jumps to the item's Claude session), else a numbered menu. Runs from anywhere:
 # see _yay_board_home.
 yay_board() {
-  local a repos="" y web="" port="" want=""
+  local a repos="" y web="" port="" want="" phone=""
   for a in "$@"; do
     case "$a" in
       --repos=*) repos="$a" ;;
       --repo=*) want="${a#--repo=}" ;;
       --web) web=1 ;;
+      --phone) web=1; phone=1 ;;
       --port=*) port="${a#--port=}" ;;
-      *) yay_die "usage: yayh board [--repo=<slug|path>] [--repos=all|a,b] | board --web [--repo=<slug|path>] [--port=4387]" ;;
+      *) yay_die "usage: yayh board [--repo=<slug|path>] [--repos=all|a,b] | board --web [--phone] [--repo=<slug|path>] [--port=4387]" ;;
     esac
   done
   YAY_REPO="$(_yay_board_home "$want")" || exit 1; export YAY_REPO
-  [ -z "$web" ] || { _yay_board_web "$port"; return; }
+  [ -z "$web" ] || { _yay_board_web "$port" "$phone"; return; }
   y="$(printf '%q' "$YAY_KIT_ROOT/bin/yayh")"
   if command -v fzf >/dev/null 2>&1 && [ -t 1 ]; then _yay_board_fzf "$y" "$repos"; else _yay_board_menu "$repos"; fi
 }

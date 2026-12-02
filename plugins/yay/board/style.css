@@ -185,8 +185,8 @@ svg.g{color:var(--sc)}
 .nrow .more:hover{background:var(--hover);color:var(--ink)}
 .n-main{flex:1;min-width:0;display:grid;gap:2px}
 .n-head{display:flex;align-items:baseline;gap:8px;min-width:0}
-.n-plug{font-size:12px;color:var(--faint);white-space:nowrap}
-.n-id{font-size:12px;color:var(--sub);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.n-plug{font-size:12px;color:var(--faint);white-space:nowrap;flex:none}
+.n-id{font-size:12px;color:var(--sub);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap;flex:none}
 .n-title{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .n-why{font-size:12.5px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nrow.wait .n-why{color:var(--ink)}
@@ -201,4 +201,4 @@ svg.g{color:var(--sc)}
 .calm{display:flex;align-items:center;gap:8px;padding:14px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--sub)}
 .calm svg{color:var(--green)}
 .calm b{color:var(--ink);font-weight:600}
-@media(max-width:600px){.n-plug{display:none}.nrow{flex-wrap:wrap}}
+@media(max-width:600px){.nrow{flex-wrap:wrap;row-gap:6px}.n-main{flex-basis:calc(100% - 30px)}.nrow>svg.g{align-self:flex-start;margin-top:3px}.nrow .prb{margin-left:24px}.n-head{flex-wrap:wrap;row-gap:0}.nrow .act{margin-left:auto}.n-title{white-space:normal}.n-why{white-space:normal}.seg{overflow-x:auto;max-width:100%}.seg button{flex:none}.now{gap:18px;padding-top:12px}}

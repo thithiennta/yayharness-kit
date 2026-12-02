@@ -1,6 +1,8 @@
 // `yayh board --web`: the board on 127.0.0.1. Node built-ins only. Every /api call needs
 // the token `yayh board --web` printed, a local Host and, when sent, a local Origin;
-// it runs yayh with execFile and checked arguments, never a shell.
+// it runs yayh with execFile and checked arguments, never a shell. With --phone, Tailscale
+// serve proxies this machine's tailnet name to it: that Host and Origin are allowed too, and
+// a call through it must come from the tailnet user signed in on this machine.
 "use strict";
 const http = require("http");
 const fs = require("fs");
@@ -18,7 +20,11 @@ if (!TOKEN || !YAYH || !REPO) { console.error("yayh: start the board with `yayh 
 
 const ID = /^(R|P|BS|B|UX)-[0-9]+$/;
 const SLUG = /^[A-Za-z0-9._-]+$/;
+const TS_HOST = process.env.YAY_BOARD_HOST || "";
+const TS_LOGIN = process.env.YAY_BOARD_TS_LOGIN || "";
 const LOCAL = new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
+const hostOk = (h) => LOCAL.has(h) || (!!TS_HOST && h === TS_HOST);
+const originOk = (o) => LOCAL.has(o.replace(/^http:\/\//, "")) || (!!TS_HOST && o === `https://${TS_HOST}`);
 
 function yayh(args, opts = {}) {
   return new Promise((resolve, reject) => {
@@ -57,7 +63,7 @@ async function board(q) {
   }
   const queue = tsv(await yayh(["session", "queue"]).catch(() => "")).map(([repo, , id, added]) => ({ repo, id, added }));
   const slots = (tsv(await yayh(["session", "slots"]).catch(() => "")).find((l) => l[0] === "slots") || []).slice(1).map(Number);
-  return { today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items, pending, queue, slots: slots.length === 2 ? { working: slots[0], max: slots[1] } : null };
+  return { remoteControl: process.env.YAY_REMOTE_CONTROL === "1", today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items, pending, queue, slots: slots.length === 2 ? { working: slots[0], max: slots[1] } : null };
 }
 
 async function knownRepo(slug) {
@@ -216,14 +222,16 @@ function readBody(req) {
 
 async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
-  if (!LOCAL.has(req.headers.host || "")) return send(res, 403, { error: "the board only answers on 127.0.0.1" });
+  if (!hostOk(req.headers.host || "")) return send(res, 403, { error: "the board only answers on 127.0.0.1" });
+  const tsUser = req.headers["tailscale-user-login"];
+  if (TS_HOST && (req.headers.host === TS_HOST || tsUser) && tsUser !== TS_LOGIN) return send(res, 403, { error: "only the Tailscale user signed in on this machine can use its board" });
   if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/index.html")) {
     return send(res, 200, HEAD + fs.readFileSync(path.join(DIR, "index.html"), "utf8"), "text/html");
   }
   if (req.method === "GET" && STATIC[url.pathname]) return send(res, 200, fs.readFileSync(path.join(DIR, url.pathname.slice(1)), "utf8"), STATIC[url.pathname]);
   if (!url.pathname.startsWith("/api/")) return send(res, 404, { error: "not found" });
   const origin = req.headers.origin;
-  if (origin && !LOCAL.has(origin.replace(/^http:\/\//, ""))) return send(res, 403, { error: "foreign origin" });
+  if (origin && !originOk(origin)) return send(res, 403, { error: "foreign origin" });
   if (!tokenOk(req.headers["x-yay-token"])) return send(res, 401, { error: "missing or wrong token: open the link `yayh board --web` printed" });
   const route = ROUTES[`${req.method} ${url.pathname}`];
   if (!route) return send(res, 404, { error: "not found" });
@@ -241,6 +249,7 @@ if (require.main === module) {
   setInterval(() => { yayh(["session", "drain"], { timeout: 120000 }).catch(() => {}); }, 15000).unref();
   server.listen(PORT, "127.0.0.1", () => {
     console.log(`board\thttp://127.0.0.1:${PORT}/#t=${TOKEN}`);
+    if (TS_HOST) console.log(`phone\thttps://${TS_HOST}/#t=${TOKEN}`);
     console.log("stop\tctrl-c");
   });
 }
