@@ -255,3 +255,163 @@ _yay_board_menu() {
     yay_session start "$id" --repo="$slug" || true
   done
 }
+
+# _yay_board_docs_branch <repo> <base-ref> -> the branch board edits go to: this repo's own
+# open docs/roadmap PR (board branch first), else an unmerged board branch with no closed
+# PR, else a new docs/roadmap-board-<date>.
+_yay_board_docs_branch() {
+  local repo="$1" from="$2" br="" b gh=""
+  yay_gh_logged_in && gh=1
+  if [ -n "$gh" ]; then
+    br="$( (cd "$repo" && gh pr list --state open --limit 50 --json headRefName,isCrossRepository \
+      --jq '[.[] | select(.isCrossRepository | not) | .headRefName | select(test("^docs/roadmap(-|$)"))] | (map(select(startswith("docs/roadmap-board"))) + .) | .[0] // empty') 2>/dev/null || true)"
+  fi
+  if [ -z "$br" ]; then
+    for b in $(git -C "$repo" branch --format='%(refname:short)' --no-merged "$from" --list 'docs/roadmap-board*' 2>/dev/null); do
+      if [ -n "$gh" ] && [ -n "$( (cd "$repo" && gh pr list --head "$b" --state closed --json number --jq '.[0].number // empty') 2>/dev/null)" ]; then continue; fi
+      br="$b"; break
+    done
+  fi
+  printf '%s\n' "${br:-docs/roadmap-board-$(yay_today)}"
+}
+
+# _yay_board_docs_wt <repo> -> the board's own worktree for the docs branch, up to date
+# with origin. Refuses a branch checked out anywhere else (the main checkout, a dev's
+# worktree): the board never writes where someone works.
+_yay_board_docs_wt() {
+  local repo="$1" base from br want wt
+  base="$(YAY_REPO="$repo" yay_base_branch)"; from="$base"
+  if git -C "$repo" remote get-url origin >/dev/null 2>&1 && git -C "$repo" fetch -q origin "$base" 2>/dev/null; then from="origin/$base"; fi
+  br="$(_yay_board_docs_branch "$repo" "$from")"
+  if ! git -C "$repo" show-ref --verify --quiet "refs/heads/$br" && git -C "$repo" ls-remote --exit-code --heads origin "$br" >/dev/null 2>&1; then
+    git -C "$repo" fetch -q origin "$br:$br" || yay_die "can't fetch $br"
+  fi
+  want="$(YAY_REPO="$repo" yay_worktree_path "${br#*/}")"
+  wt="$(git -C "$repo" worktree list --porcelain | awk -v b="refs/heads/$br" '/^worktree /{ p = substr($0, 10) } $0 == "branch " b { print p; exit }')"
+  if [ -n "$wt" ] && [ "$(cd "$wt" && pwd -P)" != "$(mkdir -p "$want" 2>/dev/null; cd "$want" && pwd -P)" ]; then
+    rmdir "$want" 2>/dev/null
+    yay_die "$br is checked out at $wt: finish or commit the roadmap work there first"
+  fi
+  [ -n "$wt" ] || { rmdir "$want" 2>/dev/null; wt="$(YAY_REPO="$repo" yay_worktree_create "$br" "$from")"; }
+  if git -C "$wt" rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    git -C "$wt" pull -q --ff-only 2>/dev/null || yay_die "$br has moved on origin in a way that can't fast-forward: a dev needs to sort it out in $wt"
+  fi
+  mkdir -p "$(yay_home)/board-docs"; printf '%s\n' "$wt" > "$(yay_home)/board-docs/$(_yay_board_key "$repo")"
+  printf '%s\n' "$wt"
+}
+
+_yay_board_roadmap_paths() { local p; for p in docs/roadmap docs/roadmap.md; do [ -e "$1/$p" ] && printf '%s\n' "$p"; done; return 0; }
+
+# Edits made from the board, one per line (op id label sprint target title size), kept
+# in the docs worktree's git dir so they survive a restart and show for every board.
+_yay_board_pending_file() { printf '%s/yay-board-pending\n' "$(git -C "$1" rev-parse --absolute-git-dir)"; }
+
+_yay_board_lock() { # <worktree>: one writer at a time across servers and the CLI
+  local d i=0; d="$(git -C "$1" rev-parse --absolute-git-dir)/yay-board.lock"
+  while ! mkdir "$d" 2>/dev/null; do i=$((i + 1)); [ "$i" -lt 300 ] || { rmdir "$d" 2>/dev/null; i=0; }; sleep 0.2; done
+  YAY_BOARD_LOCK="$d"
+}
+_yay_board_unlock() { [ -z "${YAY_BOARD_LOCK:-}" ] || rmdir "$YAY_BOARD_LOCK" 2>/dev/null; YAY_BOARD_LOCK=""; }
+
+_yay_board_check_errors() { (YAY_REPO="$1" yay_roadmap_check 2>&1 || true) | grep '^error:' | sort -u || true; }
+
+# yay_board_pending <slug> -> the board's unsaved edits for that plugin (op id label sprint
+# target title size); "edit - roadmap edits made outside the board" for other changes.
+yay_board_pending() {
+  local repo wt f
+  repo="$(_yay_session_repo "$1")"
+  f="$(yay_home)/board-docs/$(_yay_board_key "$repo")"; [ -f "$f" ] || return 0
+  wt="$(cat "$f")"; [ -d "$wt" ] || return 0
+  f="$(_yay_board_pending_file "$wt")"
+  [ ! -s "$f" ] || cat "$f"
+  if [ ! -s "$f" ] && [ -n "$(git -C "$wt" status --porcelain -- $(_yay_board_roadmap_paths "$wt"))" ]; then
+    printf 'edit\t-\troadmap edits made outside the board\t-\t-\t-\t-\n'
+  fi
+  return 0
+}
+
+# yay_board_edit <slug> move <R-n> <n|later> | retarget <R-n> <x.y.z> | drop <R-n> "<why>"
+#   | add "<title>" <n|later> <S|M|L> "<why>" "<done when>" | discard
+# One roadmap edit in the board's docs worktree. An edit that adds a `roadmap check` error
+# is undone. Prints ok <id> (discard: discarded).
+yay_board_edit() {
+  local slug="$1" op="${2:-}" repo wt a snap p id label rc=0
+  shift 2 || yay_die "usage: yayh board edit <slug> <move|retarget|drop|add|discard> ..."
+  for a in "$@"; do case "$a" in *$'\n'*|*$'\t'*|*'\'*) yay_die "values can't hold newlines, tabs or backslashes" ;; esac; done
+  repo="$(_yay_session_repo "$slug")"; wt="$(_yay_board_docs_wt "$repo")" || exit 1
+  _yay_board_lock "$wt"; trap _yay_board_unlock EXIT
+  if [ "$op" = discard ]; then
+    for p in $(git -C "$wt" ls-files -- docs/roadmap docs/roadmap.md); do git -C "$wt" restore --source=HEAD --staged --worktree -- "$p"; done
+    git -C "$wt" clean -fdq -- docs/roadmap docs/roadmap.md
+    : > "$(_yay_board_pending_file "$wt")"; _yay_board_unlock
+    printf 'discarded\t%s\n' "$slug"; return
+  fi
+  snap="$(yay_mktemp -d)"
+  for p in $(_yay_board_roadmap_paths "$wt"); do mkdir -p "$snap/$(dirname "$p")"; cp -R "$wt/$p" "$snap/$p"; done
+  _yay_board_check_errors "$wt" > "$snap/before"
+  (
+    export YAY_REPO="$wt"
+    case "$op" in
+      move) [ $# -eq 2 ] || yay_die "usage: board edit <slug> move <R-n> <n|later>"; yay_roadmap_move "$1" "$2" >/dev/null; printf '%s\n' "$1" ;;
+      retarget) [ $# -eq 2 ] || yay_die "usage: board edit <slug> retarget <R-n> <x.y.z>"; yay_roadmap_set "$1" target "$2" >/dev/null; printf '%s\n' "$1" ;;
+      drop) [ $# -eq 2 ] || yay_die "usage: board edit <slug> drop <R-n> \"<why>\""
+        yay_roadmap_set "$1" status dropped >/dev/null; yay_roadmap_set "$1" note "$2" >/dev/null; printf '%s\n' "$1" ;;
+      add) [ $# -eq 5 ] || yay_die "usage: board edit <slug> add \"<title>\" <n|later> <S|M|L> \"<why>\" \"<done when>\""
+        set -- "$1" "sprint=$2" "size=$3" ${4:+"why=$4"} ${5:+"acceptance=$5"}
+        yay_roadmap_add "$@" ;;
+      *) yay_die "unknown edit '$op'" ;;
+    esac > "$snap/id"
+    [ "$(yay_roadmap_layout)" != split ] || yay_roadmap_render >/dev/null
+  ) || rc=1
+  if [ "$rc" = 0 ]; then _yay_board_check_errors "$wt" | comm -13 "$snap/before" - > "$snap/new"; [ ! -s "$snap/new" ] || rc=1; fi
+  if [ "$rc" != 0 ]; then
+    for p in docs/roadmap docs/roadmap.md; do rm -rf "${wt:?}/$p"; [ ! -e "$snap/$p" ] || cp -R "$snap/$p" "$wt/$p"; done
+    local why=""; [ ! -s "$snap/new" ] || why="$(head -3 "$snap/new" | tr '\n' ' ')"
+    rm -rf "$snap"; _yay_board_unlock; yay_die "the edit failed and nothing changed${why:+: $why}"
+  fi
+  id="$(cat "$snap/id")"; rm -rf "$snap"
+  case "$op" in
+    move) if [ "$2" = later ]; then label="$id to Later"; else label="$id to Sprint $2"; fi
+      printf 'move\t%s\t%s\t%s\t-\t-\t-\n' "$id" "$label" "$2" ;;
+    retarget) printf 'retarget\t%s\t%s targets %s\t-\t%s\t-\t-\n' "$id" "$id" "$2" "$2" ;;
+    drop) printf 'drop\t%s\t%s dropped\t-\t-\t-\t-\n' "$id" "$id" ;;
+    add) printf 'add\t%s\tadd %s %s\t%s\t-\t%s\t%s\n' "$id" "$id" "$1" "$2" "$1" "$3" ;;
+  esac >> "$(_yay_board_pending_file "$wt")"
+  _yay_board_unlock
+  printf 'ok\t%s\n' "$id"
+}
+
+# yay_board_save <slug> -> commits the board's roadmap edits (only the roadmap) on the docs
+# branch and pushes them to its open PR, or opens one; never merges. A save whose push
+# failed is retried by the next save. TSV: pr <number> <url> | skipped <reason> | command <cmd>.
+yay_board_save() {
+  local slug="$1" repo wt br title body n pf pr ahead
+  repo="$(_yay_session_repo "$slug")"; wt="$(_yay_board_docs_wt "$repo")" || exit 1
+  _yay_board_lock "$wt"; trap _yay_board_unlock EXIT
+  br="$(git -C "$wt" branch --show-current)"; pf="$(_yay_board_pending_file "$wt")"
+  if [ -n "$(git -C "$wt" status --porcelain -- $(_yay_board_roadmap_paths "$wt"))" ]; then
+    n="$(grep -c . "$pf" 2>/dev/null || true)"; n="${n:-0}"
+    if [ "$n" -eq 1 ]; then title="docs(roadmap): $(cut -f3 "$pf" | cut -c1-56)"
+    elif [ "$n" -gt 1 ]; then title="docs(roadmap): $n changes from the board"
+    else title="docs(roadmap): roadmap edits from the board"; fi
+    git -C "$wt" add -- $(_yay_board_roadmap_paths "$wt")
+    git -C "$wt" commit -q -m "$title" -m "$( [ -s "$pf" ] && cut -f3 "$pf" | sed 's/^/- /' || echo '- roadmap edits')" -- $(_yay_board_roadmap_paths "$wt") \
+      || yay_die "commit failed"
+    : > "$pf"
+  else
+    ahead="$(git -C "$wt" rev-list --count '@{u}..HEAD' 2>/dev/null || git -C "$wt" rev-list --count "$(YAY_REPO="$repo" yay_base_branch)..HEAD" 2>/dev/null || echo 0)"
+    [ "$ahead" -gt 0 ] || yay_die "no roadmap changes to save"
+    title="$(git -C "$wt" log -1 --format=%s)"
+  fi
+  mkdir -p "$(yay_home)"; body="$(yay_home)/board-pr-$slug.md"
+  { echo "Roadmap changes made on the Yay board:"; echo; git -C "$wt" log --format='- %s' "$(YAY_REPO="$repo" yay_base_branch)..HEAD" 2>/dev/null | head -30; echo
+    echo "Review before merging: nothing merges from the board."; } > "$body"
+  pr=""
+  if yay_gh_logged_in; then pr="$( (cd "$wt" && gh pr list --head "$br" --state open --json number,url,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0] | "\(.number)\t\(.url)" // empty') 2>/dev/null || true)"; fi
+  if [ -n "$pr" ]; then
+    git -C "$wt" push -q -u origin "$br" >&2 || yay_die "push failed: the commit is kept, Save again to retry"
+    printf 'pr\t%s\n' "$pr"
+  else
+    YAY_REPO="$wt" yay_pr_open - --title="$title" --body-file="$body" || yay_die "push or PR failed: the commit is kept, Save again to retry"
+  fi
+}

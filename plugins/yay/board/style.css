@@ -118,6 +118,7 @@ h1{font-size:22px;font-weight:600;letter-spacing:-.015em;margin:0;line-height:1.
 .savebar-actions{display:flex;gap:6px;flex:none}
 .savebar .btn{background:transparent;border-color:color-mix(in srgb,var(--canvas) 25%,transparent);color:var(--canvas)}
 .savebar .btn.primary{background:var(--canvas);color:var(--ink);border-color:var(--canvas)}
+.toast a{color:var(--s-plan);font-weight:600}
 .toast{position:fixed;right:20px;top:20px;z-index:40;background:var(--card);border:1px solid var(--line2);color:var(--ink);padding:10px 14px;border-radius:10px;font-size:13px;max-width:380px;box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .modal{position:fixed;inset:0;z-index:50;background:rgba(10,10,12,.4);display:grid;place-items:start center;padding:12vh 16px 16px}
 .sheet{background:var(--card);border-radius:14px;width:min(480px,100%);border:1px solid var(--line2);box-shadow:0 24px 64px rgba(0,0,0,.25);overflow:hidden}

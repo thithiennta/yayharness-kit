@@ -127,7 +127,7 @@ Done means:
   - board JSON → 200.
   - Files: `plugins/yay/board/server.js` (new), `plugins/yay/board/app.js`, `plugins/yay/lib/board.sh`, `tests/unit/test_board_web.sh` (new)
   - Reuse: T1 and T3 commands, called with `execFile`
-- [ ] T8 Roadmap actions on the web (`plugins/yay/board/server.js`, `plugins/yay/board/app.js`): [size: L] [after: T7] [risk: 3]
+- [x] T8 Roadmap actions on the web (`plugins/yay/board/server.js`, `plugins/yay/board/app.js`): [size: L] [after: T7] [risk: 3]
   - `POST /api/roadmap` with `{repo, op: add|move|retarget|drop, …}` runs the matching `yayh roadmap` command in the docs worktree (one open docs PR per repo, as in Approach), then `render` and `check`. On a check error it rolls back with `git checkout -- docs/roadmap` and returns the error;
   - `POST /api/roadmap/save` commits, pushes and reuses or opens the PR (no auto-merge);
   - Brief = `session start` with `/yay:roadmap --brief=R-<n>`;

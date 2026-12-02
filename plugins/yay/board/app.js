@@ -48,6 +48,7 @@ const api = LIVE ? {
   session: (op, repo, id) => call("POST", "/api/session/" + op, { repo, id }),
   roadmap: (repo, op, args) => call("POST", "/api/roadmap", { repo, op, ...args }),
   save: (repo) => call("POST", "/api/roadmap/save", { repo }),
+  discard: (repo) => call("POST", "/api/roadmap/discard", { repo }),
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
 } : {
   async load() { if (!data.repos.length) data = await (await fetch("fixtures.json")).json(); return data; },
@@ -164,7 +165,11 @@ function render() {
     : "Mockup with real roadmaps. Sessions and PRs on YayReviews R-19 to R-24 and YayCheckout R-5 are samples; actions change this page only.";
 }
 
-function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 4200); }
+function toast(msg, link) {
+  const t = $("toast"); t.textContent = msg;
+  if (link && /^https:\/\//.test(link.href)) { const a = document.createElement("a"); a.href = link.href; a.target = "_blank"; a.rel = "noopener"; a.textContent = link.text; t.append(" ", a); }
+  t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), link ? 9000 : 4200);
+}
 
 function ask(title, body, ok, onOk, danger) {
   $("m-title").textContent = title; $("m-body").innerHTML = body; $("m-ok").textContent = ok;
@@ -191,11 +196,14 @@ function closeMenu() { $("menu").hidden = true; document.querySelectorAll("[aria
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); $("modal").hidden = true; } });
 
-function edit(it, op, args, label, apply) {
+async function edit(it, op, args, label, apply) {
+  if (LIVE) {
+    try { await api.roadmap(it.repo, op, { id: it.id, ...args }); } catch (err) { toast(err.message); }
+    return refresh();
+  }
   if (!snapshot) snapshot = JSON.stringify(data.items);
   apply(); it.dirty = true;
   pending.push({ repo: it.repo, id: it.id, op, args, label });
-  api.roadmap(it.repo, op, { id: it.id, ...args }).catch((err) => toast(err.message));
   render();
 }
 
@@ -245,14 +253,24 @@ $("plugins").addEventListener("click", (e) => {
   refresh();
 });
 $("waiting").onclick = () => { const w = document.querySelector(".card.wait .act"); if (w) { w.scrollIntoView({ block: "center", behavior: "smooth" }); w.focus(); } };
-$("discard").onclick = () => { data.items = JSON.parse(snapshot); snapshot = null; pending = []; render(); };
+$("discard").onclick = async () => {
+  if (LIVE) {
+    try { for (const r of [...new Set(pending.map((p) => p.repo))]) await api.discard(r); } catch (err) { toast(err.message); }
+    return refresh();
+  }
+  data.items = JSON.parse(snapshot); snapshot = null; pending = []; render();
+};
 $("save").onclick = async () => {
   try {
     const out = [];
-    for (const r of [...new Set(pending.map((p) => p.repo))]) { const res = await api.save(r); out.push(`${repo(r).name} #${res.pr}`); }
-    data.items.forEach((i) => (i.dirty = false)); pending = []; snapshot = null;
-    toast(`Roadmap PR opened: ${out.join(", ")}. It waits for a dev's review.`);
-    render();
+    let skipped = "", url = "";
+    for (const r of [...new Set(pending.map((p) => p.repo))]) {
+      const res = await api.save(r);
+      if (res.pr) { out.push(`${repo(r).name} #${res.pr}`); url = res.url || url; } else skipped = res.skipped;
+    }
+    if (!LIVE) { data.items.forEach((i) => (i.dirty = false)); pending = []; snapshot = null; }
+    toast(out.length ? `Roadmap PR: ${out.join(", ")}. It waits for a dev's review.` : `Committed on the docs branch, but not pushed (${skipped}). Save again once that's fixed.`, url ? { href: url, text: "Open PR" } : null);
+    LIVE ? refresh() : render();
   } catch (err) { toast(err.message); }
 };
 $("add").onclick = () => {
@@ -264,19 +282,19 @@ $("add").onclick = () => {
     <label>Why<input name="why" placeholder="3 support tickets this month"></label>
     <label>Done when<textarea name="acceptance" placeholder="What a merchant can see or do when it's done"></textarea></label>`, "Add item", (v) => {
     const it = { repo: r.slug, sprint: v.sprint, id: "New", stage: "todo", size: v.size, title: v.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", tags: ["new"] };
-    data.items.push(it);
+    if (!LIVE) data.items.push(it);
     edit(it, "add", v, `add "${v.title}"`, () => {});
   });
 };
 
 async function refresh() {
-  try { const d = await api.load(shown); if (LIVE && !pending.length) data = d; } catch (err) { toast(err.message); }
+  try { const d = await api.load(shown); if (LIVE) { data = d; pending = d.pending || []; } } catch (err) { toast(err.message); }
   render();
 }
 
 (async () => {
   try { const m = location.hash.match(/t=([\w-]+)/); if (m) { sessionStorage.setItem("yay-token", m[1]); history.replaceState(null, "", location.pathname); } } catch (e) {}
-  const first = await api.load([]); if (LIVE) data = first;
+  const first = await api.load([]); if (LIVE) { data = first; pending = first.pending || []; }
   shown = [data.home || (data.repos[0] || {}).slug].filter(Boolean);
   render();
   if (LIVE) setInterval(() => { if ($("modal").hidden && $("menu").hidden) refresh(); }, 10000);

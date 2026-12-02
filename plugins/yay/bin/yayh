@@ -58,6 +58,14 @@ Where am I (all work in flight, every worktree)
                                    on it can start, open and stop sessions and change the roadmap through a docs PR
   board repos                      this repo and its harnessed peers (R slug name path capacity current) and their
                                    sprints (S slug n start end)
+  board edit <slug> move <R-n> <n|later> | retarget <R-n> <x.y.z> | drop <R-n> "<why>"
+             | add "<title>" <n|later> <S|M|L> "<why>" "<done when>" | discard
+                                   one roadmap edit on the plugin's docs branch (the open docs/roadmap PR's, else
+                                   docs/roadmap-board-<date>; never a branch checked out elsewhere); an edit that adds
+                                   a roadmap check error is undone. TSV: ok <id>
+  board save <slug>                commit the edits (only the roadmap) and push them to that PR, or open one;
+                                   never merged here; a failed push is retried by the next save
+  board pending <slug>             the board's unsaved edits: op id label sprint target title size (TSV)
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
                                    size, title, next, pr, ci, owner, session (TSV; cached 30 s, PRs and CI 120 s)
@@ -524,6 +532,9 @@ case "$cmd" in
       data) yay_board_data "$@" ;;
       lines) _yay_board_lines "$@" ;;
       repos) yay_board_repos_meta ;;
+      edit) [ $# -ge 2 ] || yay_die "usage: yayh board edit <slug> <move|retarget|drop|add|discard> ..."; yay_board_edit "$@" ;;
+      save) [ $# -eq 1 ] || yay_die "usage: yayh board save <slug>"; yay_board_save "$1" ;;
+      pending) [ $# -eq 1 ] || yay_die "usage: yayh board pending <slug>"; yay_board_pending "$1" ;;
       preview) [ $# -eq 2 ] || yay_die "usage: yayh board preview <slug> <id>"; yay_board_preview "$1" "$2" ;;
       pr) [ $# -eq 2 ] || yay_die "usage: yayh board pr <slug> <pr>"; yay_board_pr "$1" "$2" ;;
       "") yay_board "$@" ;;

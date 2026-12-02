@@ -49,7 +49,13 @@ async function board(q) {
   const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session"];
   const items = tsv(await yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])])).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
-  return { today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items };
+  const pending = [];
+  for (const slug of [...new Set([repos[0] && repos[0].slug, ...items.map((i) => i.repo)])].filter(Boolean)) {
+    const ps = await pendingOf(slug);
+    overlay(slug, items, ps);
+    for (const p of ps) pending.push({ repo: slug, id: p.id, label: p.label });
+  }
+  return { today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items, pending };
 }
 
 async function knownRepo(slug) {
@@ -78,6 +84,74 @@ async function openPr(body) {
   return { ok: true };
 }
 
+// Roadmap edits wait in the plugin's docs worktree until Save; `yayh board pending` lists
+// them, so a restart or a CLI edit shows too. The board reads the base roadmap and lays
+// the waiting edits, and this server's saved ones, over it.
+const saved = {};
+const locks = {};
+const serial = (slug, fn) => { const run = (locks[slug] || Promise.resolve()).then(fn, fn); locks[slug] = run.catch(() => {}); return run; };
+const TEXT = (v, max) => typeof v === "string" && v.trim() && v.length <= max && !/[\x00-\x1f\\]/.test(v);
+const bad = (m) => Object.assign(new Error(m), { code: 400 });
+
+async function roadmap(body) {
+  const r = await knownRepo(body.repo);
+  const { op, id } = body;
+  let args;
+  if (op === "add") {
+    if (!TEXT(body.title, 120)) throw bad("the title needs 1 to 120 characters on one line, without backslashes");
+    if (!/^([0-9]+|later)$/.test(String(body.sprint))) throw bad("bad sprint");
+    if (!["S", "M", "L"].includes(body.size)) throw bad("size must be S, M or L");
+    for (const k of ["why", "acceptance"]) if (body[k] && !TEXT(body[k], 300)) throw bad(`${k} must be one line of up to 300 characters`);
+    args = ["add", body.title, String(body.sprint), body.size, body.why || "", body.acceptance || ""];
+  } else {
+    if (!/^R-[0-9]+$/.test(String(id))) throw bad("bad item id");
+    if (op === "move") { if (!/^([0-9]+|later)$/.test(String(body.sprint))) throw bad("bad sprint"); args = ["move", id, String(body.sprint)]; }
+    else if (op === "retarget") { if (!/^[0-9]+\.[0-9]+(\.[0-9]+)?$/.test(String(body.target))) throw bad("the version must look like 2.2.0"); args = ["retarget", id, body.target]; }
+    else if (op === "drop") { if (!TEXT(body.note, 300)) throw bad("say why in one line"); args = ["drop", id, body.note]; }
+    else throw bad("unknown change");
+  }
+  return serial(r.slug, async () => {
+    const out = tsv(await yayh(["board", "edit", r.slug, ...args], { timeout: 120000 }));
+    return { ok: true, id: (out.find((l) => l[0] === "ok") || [])[1] || id };
+  });
+}
+
+async function pendingOf(slug) {
+  const cols = ["op", "id", "label", "sprint", "target", "title", "size"];
+  return tsv(await yayh(["board", "pending", slug])).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
+}
+
+async function discard(body) {
+  const r = await knownRepo(body.repo);
+  return serial(r.slug, async () => { await yayh(["board", "edit", r.slug, "discard"]); return { ok: true }; });
+}
+
+async function save(body) {
+  const r = await knownRepo(body.repo);
+  return serial(r.slug, async () => {
+    const before = await pendingOf(r.slug);
+    const out = tsv(await yayh(["board", "save", r.slug], { timeout: 180000 }));
+    const pr = out.find((l) => l[0] === "pr");
+    const skipped = out.find((l) => l[0] === "skipped");
+    saved[r.slug] = saved[r.slug] || {};
+    for (const p of before) if (p.id !== "-") saved[r.slug][p.id] = pr ? `In PR #${pr[1]}` : "Saved on docs branch";
+    return { ok: true, pr: pr ? pr[1] : null, url: pr && /^https:\/\//.test(pr[2] || "") ? pr[2] : null, skipped: skipped ? skipped[1] : null, commands: out.filter((l) => l[0] === "command").map((l) => l[1]) };
+  });
+}
+
+function overlay(slug, items, pending) {
+  for (const it of items) { const t = (saved[slug] || {})[it.id]; if (t && it.repo === slug) it.tags = [...(it.tags || []), t]; }
+  for (const p of pending) {
+    let it = items.find((i) => i.repo === slug && i.id === p.id);
+    if (!it && p.op === "add") { it = { repo: slug, sprint: p.sprint, id: p.id, stage: "todo", size: p.size, title: p.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", tags: ["new"] }; items.push(it); }
+    if (!it) continue;
+    it.dirty = true;
+    if (p.op === "move") it.sprint = p.sprint;
+    if (p.op === "retarget") it.tags = [...(it.tags || []), "v" + p.target];
+    if (p.op === "drop") it.dropped = true;
+  }
+}
+
 async function sessions() {
   const cols = ["session", "repo", "item", "state", "pane", "updated"];
   return tsv(await yayh(["session", "list"])).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
@@ -90,6 +164,9 @@ const ROUTES = {
   "POST /api/session/jump": (q, b) => session("jump", b),
   "POST /api/session/stop": (q, b) => session("stop", b),
   "POST /api/pr": (q, b) => openPr(b),
+  "POST /api/roadmap": (q, b) => roadmap(b),
+  "POST /api/roadmap/discard": (q, b) => discard(b),
+  "POST /api/roadmap/save": (q, b) => save(b),
 };
 
 const STATIC = { "/app.js": "application/javascript", "/style.css": "text/css" };

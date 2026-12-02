@@ -103,3 +103,83 @@ test_board_data_shows_an_items_brainstorm_on_the_item() {
   assert_contains "$out" "alpha	later	R-3	plan	L	Wishlist	/yay:plan --from=BS-4"
   assert_not_contains "$out" "	BS-4	"
 }
+
+_docs_wt() { git -C "$1" worktree list | awk '/roadmap-board/ { print $1 }'; }
+
+test_board_edit_goes_to_a_docs_branch_and_undoes_a_failing_edit() {
+  local p a wt; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
+  assert_eq "ok	R-2" "$("$YAYH" board edit alpha move R-2 later)"
+  assert_eq "ok	R-5" "$("$YAYH" board edit alpha add "Gift box" 1 S "asked twice" "a shopper picks a box")"
+  wt="$(_docs_wt "$a")"
+  assert_contains "$wt" "roadmap-board-"
+  assert_eq main "$(git -C "$a" branch --show-current)" "the main checkout stays on its branch"
+  assert_eq "" "$(git -C "$a" status --porcelain --untracked-files=no)" "the main checkout is untouched"
+  assert_exit 1 "$YAYH" board edit alpha retarget R-1 abc
+  assert_exit 1 "$YAYH" board edit alpha move R-99 later
+  assert_exit 1 "$YAYH" board edit alpha drop R-1 "$(printf 'a\nb')"
+  local f="$wt/docs/roadmap.md"
+  assert_contains "$(cat "$f")" "### R-5 Gift box"
+  assert_eq "later" "$(YAY_REPO="$wt" "$YAYH" roadmap list 2>/dev/null | awk -F '\t' '$1 == "R-2" { print $4 }')" "earlier edits survive a failing one"
+  "$YAYH" board edit alpha discard >/dev/null
+  assert_not_contains "$(cat "$f")" "Gift box"
+}
+
+test_board_save_commits_once_per_save_on_one_branch() {
+  local p a wt out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
+  "$YAYH" board edit alpha move R-2 later >/dev/null
+  assert_eq "move	R-2	R-2 to Later	later	-	-	-" "$("$YAYH" board pending alpha)"
+  out="$("$YAYH" board save alpha)"
+  assert_contains "$out" "skipped	no origin remote"
+  wt="$(_docs_wt "$a")"
+  assert_eq "docs(roadmap): R-2 to Later" "$(git -C "$wt" log -1 --format=%s)"
+  assert_eq "" "$("$YAYH" board pending alpha)" "saved edits are no longer pending"
+  assert_file "$YAY_HOME/board-pr-alpha.md"
+  "$YAYH" board edit alpha drop R-3 "covered elsewhere" >/dev/null
+  "$YAYH" board edit alpha retarget R-1 1.2.0 >/dev/null
+  "$YAYH" board save alpha >/dev/null
+  assert_eq "$wt" "$(_docs_wt "$a")" "the unmerged board branch is reused"
+  assert_eq "docs(roadmap): 2 changes from the board" "$(git -C "$wt" log -1 --format=%s)"
+  assert_contains "$(git -C "$wt" log -1 --format=%b)" "- R-1 targets 1.2.0"
+}
+
+test_board_save_commits_only_the_roadmap() {
+  local p a wt; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
+  "$YAYH" board edit alpha move R-2 later >/dev/null
+  wt="$(_docs_wt "$a")"; printf 'x\n' > "$wt/other.txt"; git -C "$wt" add other.txt
+  "$YAYH" board save alpha >/dev/null
+  assert_eq "docs/roadmap.md" "$(git -C "$wt" show --name-only --format= HEAD)"
+}
+
+test_board_never_writes_where_the_branch_is_checked_out() {
+  local p a; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
+  git -C "$a" switch -q -c "docs/roadmap-board-2026-01-01"
+  printf '\n' >> "$a/docs/roadmap.md"; commit_all "$a" "docs(roadmap): unmerged"
+  sed -i.bak 's/Gift wrap/Gift wrap (dev edit)/' "$a/docs/roadmap.md"
+  assert_exit 1 "$YAYH" board edit alpha move R-2 later
+  assert_contains "$("$YAYH" board edit alpha move R-2 later 2>&1)" "is checked out at"
+  assert_contains "$(cat "$a/docs/roadmap.md")" "Gift wrap (dev edit)" "the dev's edit is untouched"
+}
+
+test_board_discard_and_rejected_values() {
+  local p a wt; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
+  "$YAYH" board edit alpha move R-2 later >/dev/null
+  wt="$(_docs_wt "$a")"; mkdir -p "$wt/docs/roadmap"; printf 'x\n' > "$wt/docs/roadmap/sprint-9.md"
+  "$YAYH" board edit alpha discard >/dev/null
+  assert_no_file "$wt/docs/roadmap/sprint-9.md"
+  assert_eq "" "$(git -C "$wt" status --porcelain)"
+  assert_eq "" "$("$YAYH" board pending alpha)"
+  assert_exit 1 "$YAYH" board edit alpha drop R-1 'covered\n- status: done'
+}
+
+test_board_edit_allows_errors_that_were_already_there() {
+  local p a; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
+  printf '\n### R-1 Duplicate\n- status: todo\n' >> "$a/docs/roadmap.md"; commit_all "$a" "chore: broken roadmap"
+  assert_contains "$("$YAYH" roadmap check 2>&1 || true)" "error:"
+  assert_eq "ok	R-2" "$("$YAYH" board edit alpha move R-2 later)"
+}
+
+test_board_failed_edit_says_so_and_frees_the_lock() {
+  local p a; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
+  assert_contains "$("$YAYH" board edit alpha move R-99 later 2>&1)" "the edit failed and nothing changed"
+  assert_eq "" "$(find "$a/.git" -name yay-board.lock)" "no lock left behind"
+}
