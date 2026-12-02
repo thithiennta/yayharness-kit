@@ -67,10 +67,9 @@ async function knownRepo(slug) {
 
 async function session(op, body) {
   const r = await knownRepo(body.repo);
-  const [id, brief] = String(body.id || "").split(":");
-  if (!ID.test(id) || (brief && brief !== "brief")) throw Object.assign(new Error("bad item id"), { code: 400 });
+  const id = String(body.id || "");
+  if (!ID.test(id)) throw Object.assign(new Error("bad item id"), { code: 400 });
   const args = ["session", op, id, "--repo=" + r.slug];
-  if (brief) args.push("--brief");
   if (op === "stop") args.push("--yes");
   const out = tsv(await yayh(args));
   const attach = (out.find((l) => l[0] === "attach") || [])[1];

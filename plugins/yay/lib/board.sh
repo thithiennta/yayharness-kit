@@ -150,7 +150,8 @@ _yay_board_lines() {
     {
       pr = $8 == "-" ? "" : "#" $8 ($13 == "-" ? "" : " " $13) ($9 == "-" ? "" : " " $9)
       sp = $2 ~ /^[0-9]+$/ ? "S" $2 : $2
-      print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %-8.8s %s  %s", $1, sp, $3, $4, badge($11), $5 == "-" ? "" : $5, $12 == "-" ? "" : "v" $12, $6, pr)
+      st = $4 ~ /^(decide|plan)$/ ? "brainstormed" : $4 ~ /^(implement|draft|ready)$/ ? "planned" : $4 ~ /^(continue|in-progress|debug|fix)$/ ? "building" : $4 ~ /^(finished|in-review)$/ ? "review" : $4 == "brainstorm" ? "todo" : $4
+      print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %-8.8s %s  %s", $1, sp, $3, st, badge($11), $5 == "-" ? "" : $5, $12 == "-" ? "" : "v" $12, $6, pr)
     }'
 }
 

@@ -1,6 +1,8 @@
 {
 const COLS = [["todo", "To do"], ["bs", "Brainstorm"], ["plan", "Plan"], ["build", "Build"], ["review", "Review"], ["done", "Done"]];
-const STAGE = { todo: "todo", brainstorm: "todo", brainstorming: "bs", decide: "bs", plan: "plan", implement: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done" };
+// yayh's stage is the next step; the column is what's already there: a brainstorm (decide, plan),
+// a plan not started (implement), work in progress, a PR.
+const STAGE = { todo: "todo", brainstorm: "todo", decide: "bs", plan: "bs", implement: "plan", draft: "plan", ready: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done" };
 const FILL = { todo: 0, bs: 0.25, plan: 0.5, build: 0.75, review: 0.9, done: 1 };
 const DAYS = { S: 1, M: 1.5, L: 2.5 };
 const $ = (id) => document.getElementById(id);
@@ -21,7 +23,6 @@ const ic = {
   move: '<svg viewBox="0 0 16 16"><path d="M2.5 8h11M10 4.5 13.5 8 10 11.5"/></svg>',
   later: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>',
   tag: '<svg viewBox="0 0 16 16"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r=".9" fill="currentColor"/></svg>',
-  brief: '<svg viewBox="0 0 16 16"><path d="M4 2.5h5.5l2.5 2.5v8.5H4z"/><path d="M6 8h4M6 10.5h4"/></svg>',
   stop: '<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>',
   drop: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>',
 };
@@ -108,8 +109,15 @@ function action(it) {
   if (it.session === "running" || it.session === "idle") return ["", ic.jump + "Open session", "jump"];
   if (/^gh pr view/.test(it.next)) return ["", ic.pr + "Review PR", "pr"];
   if (it.stage === "done" || it.dropped) return null;
-  const skill = (it.next.match(/^\/yay:(\w+)/) || [, "brainstorm"])[1];
-  return ["", ic.play + "Start " + skill, "start"];
+  const n = it.next === "-" ? "/yay:brainstorm" : it.next;
+  const label = /^\/yay:brainstorm/.test(n) ? "Brainstorm"
+    : /^\/yay:plan/.test(n) ? (it.stage === "decide" ? "Pick a direction" : "Write the plan")
+    : /^\/yay:implement .*--continue/.test(n) ? "Continue building"
+    : /^\/yay:implement/.test(n) ? "Start building"
+    : /^\/yay:debug/.test(n) ? "Find the cause"
+    : /^\/yay:fix/.test(n) ? "Fix it"
+    : /^git push/.test(n) ? "Open the PR" : "";
+  return label ? ["", ic.play + label, "start"] : null;
 }
 
 const PRS = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" };
@@ -171,18 +179,19 @@ function render() {
     const head = shown.length > 1 ? `<div class="lane-head"><h2>${esc(r.name)}</h2>${sprintText(r, items)}</div>` : "";
     return `<section class="lane">${head}<div class="cols">${cols}</div></section>`;
   }).join("");
-  $("lanes").innerHTML = lanes;
+  if (lanes !== render.lanes) { $("lanes").innerHTML = lanes; render.lanes = lanes; }
   const one = shown.length === 1 ? repo(shown[0]) : null;
   $("h-title").textContent = one ? one.name : `${shown.length} plugins`;
   $("h-meta").innerHTML = one ? sprintText(one, data.items.filter((i) => i.repo === one.slug && inView(i))) : `<span>${{ current: "Current sprint of each plugin", next: "Next sprint of each plugin", later: "Later", all: "Every sprint" }[view]}</span>`;
   $("tabs").innerHTML = [["current", "Current sprint"], ["next", "Next sprint"], ["later", "Later"], ["all", "All"]]
     .map(([k, l]) => `<button role="tab" aria-selected="${view === k}" data-view="${k}">${l}</button>`).join("");
-  $("plugins").innerHTML = data.repos.map((r) => {
+  const plugs = data.repos.map((r) => {
     const on = shown.includes(r.slug), home = r.slug === data.home;
     const open = on ? data.items.filter((i) => i.repo === r.slug && i.stage !== "done" && !i.dropped).length : "";
     const w = data.items.filter((i) => i.repo === r.slug && i.session === "waiting").length;
     return `<li><button class="plug${on ? " on" : ""}${home ? " home" : ""}" data-plug="${esc(r.slug)}" aria-pressed="${on}" title="${home ? "This repo" : on ? "Hide" : "Show"}">${loadingRepos.has(r.slug) ? spin : '<span class="box"></span>'}${esc(r.name)}${w ? `<span class="w">${w}</span>` : ""}<span class="n">${open}</span></button></li>`;
   }).join("");
+  if (plugs !== render.plugs) { $("plugins").innerHTML = plugs; render.plugs = plugs; }
   const waiting = data.items.filter((i) => shown.includes(i.repo) && i.session === "waiting");
   $("waiting").hidden = !waiting.length;
   $("waiting").textContent = waiting.length === 1 ? "1 session needs you" : `${waiting.length} sessions need you`;
@@ -239,7 +248,6 @@ function itemMenu(btn, it) {
     if (it.sprint !== "later") e.push({ icon: ic.later, label: "Later", run: () => edit(it, "move", { sprint: "later" }) });
     e.push("-");
     e.push({ icon: ic.tag, label: "Set target version…", run: () => ask(`Target version for ${it.id}`, `<label>Version<input name="target" placeholder="2.2.0" pattern="[0-9]+\\.[0-9]+(\\.[0-9]+)?" required></label><p>The release that ships it. The sprint stays the same.</p>`, "Set version", (v) => edit(it, "retarget", { target: v.target })) });
-    e.push({ icon: ic.brief, label: "Write a brief with Claude", run: () => sessionDo("brief", it) });
   }
   if (it.pr && it.pr !== "-") e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
   if (it.session && it.session !== "-") e.push({ icon: ic.stop, label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>The tmux window closes. You can pick the conversation up again with <b>claude --resume</b>.</p>`, "Stop session", () => sessionDo("stop", it), true) });
@@ -251,10 +259,10 @@ function openPr(it) {
   return onCard(it, `Opening PR #${it.pr}…`, async () => { await api.pr(it.repo, it.pr); toast(`Opened PR #${it.pr} in your browser`); });
 }
 
-const SESSION = { start: "Starting Claude…", jump: "Opening session…", stop: "Stopping…", brief: "Starting Claude…" };
+const SESSION = { start: "Starting Claude…", jump: "Opening session…", stop: "Stopping…" };
 function sessionDo(op, it) {
   return onCard(it, SESSION[op], async () => {
-    const r = await api.session(op === "brief" ? "start" : op, it.repo, op === "brief" ? it.id + ":brief" : it.id);
+    const r = await api.session(op, it.repo, it.id);
     if (op === "stop") toast(`Stopped Claude on ${it.id}`);
     else toast(r.attach ? `Opened in tmux. In iTerm2: ${r.attach}` : `Claude is on ${it.id}`);
   });
@@ -304,7 +312,7 @@ $("add").onclick = () => {
 
 function legend() {
   const row = (sym, label) => `<li>${sym}<span>${label}</span></li>`;
-  const meaning = { todo: "Not started", bs: "Choosing a direction", plan: "Planned, not built", build: "Being built", review: "PR waiting for review", done: "Merged" };
+  const meaning = { todo: "Not started", bs: "Brainstormed, no plan yet", plan: "Planned, not built", build: "Being built", review: "PR waiting for review", done: "Merged" };
   $("legend").innerHTML = `<summary>Legend</summary>
     <p>Stage</p><ul>${COLS.map(([k, n]) => row(glyph(k), `<b>${n}</b> ${meaning[k]}`)).join("")}</ul>
     <p>Pull request</p><ul>${Object.keys(PRS).map((s) => row(prBadge(null, s), "")).join("")}${Object.keys(CIS).map((c) => row(ciBadge(c), CIS[c])).join("")}</ul>

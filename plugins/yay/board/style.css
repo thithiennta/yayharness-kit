@@ -116,11 +116,11 @@ svg.g{color:var(--sc)}
 .c-ask{font-size:12.5px;line-height:1.4;color:var(--ink);background:var(--red-bg);border-radius:6px;padding:6px 8px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .claude.s-waiting{color:var(--red);font-weight:500}
 .claude.s-waiting i{background:var(--red)}
-.c-act{display:flex;justify-content:flex-start;max-height:0;overflow:hidden;opacity:0;transition:opacity .12s}
-.card:hover .c-act,.card:focus-within .c-act,.card.wait .c-act{max-height:40px;opacity:1}
-@media(hover:none){.c-act{max-height:40px;opacity:1}.c-top .more{opacity:1}}
-.act{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:6px;font-size:12.5px;font-weight:500;background:var(--hover);color:var(--ink)}
-.act:hover{background:var(--line2)}
+.c-act{display:flex;justify-content:flex-start;margin:0 -6px -2px}
+@media(hover:none){.c-top .more{opacity:1}}
+.act{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;font-size:12.5px;font-weight:500;background:transparent;color:var(--sub);transition:background-color .12s,color .12s}
+.card:hover .act,.card:focus-within .act{color:var(--ink);background:var(--hover)}
+.act:hover{background:var(--line2)!important}
 .act.answer{background:var(--red);color:#fff}
 .act svg{width:13px;height:13px}
 .spin{width:13px;height:13px;flex:none;border-radius:50%;border:1.8px solid color-mix(in srgb,currentColor 25%,transparent);border-top-color:currentColor;animation:spin .7s linear infinite;display:inline-block}
@@ -138,7 +138,7 @@ svg.g{color:var(--sc)}
 @keyframes sk{from{background-position:100% 0}to{background-position:-100% 0}}
 .btn:disabled{opacity:.7;cursor:progress}
 @media(prefers-reduced-motion:reduce){.spin,.bar::after,.sk{animation-duration:2.4s}
-.waiting::before,.claude.s-running i{animation:none}.card,.c-act{transition:none}}
+.waiting::before,.claude.s-running i{animation:none}.card,.act{transition:none}}
 .menu{position:fixed;z-index:30;background:var(--card);border:1px solid var(--line2);border-radius:10px;padding:5px;min-width:232px;box-shadow:0 12px 32px rgba(0,0,0,.14),0 2px 6px rgba(0,0,0,.06)}
 .menu button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 9px;border-radius:6px;font-size:13px}
 .menu button svg{color:var(--faint);width:15px;height:15px}

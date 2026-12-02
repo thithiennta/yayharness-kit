@@ -41,11 +41,10 @@ test_board_web_starts_a_session_through_yayh() {
   local p B; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
   _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/start")" '"result":"started","attach":"tmux -CC attach -t yay"'
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2:brief"}' "$B/api/session/start")" '"result":"started"'
-  assert_contains "$(cat "$T_TMP/tmux.log")" "/yay:roadmap\\ --brief=R-2"
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2:brief"}' "$B/api/session/jump")" '"result":"jumped"'
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/jump")" '"result":"jumped"'
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2:brief"}' "$B/api/session/start")"
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/stop")" '"result":"stopped"'
-  assert_eq "alpha/R-2-brief" "$(grep brief "$T_TMP/tmux.windows")" "stopping R-2 leaves its brief window"
+  assert_not_contains "$(cat "$T_TMP/tmux.windows")" "alpha/R-2" "the window is gone"
   local root; root="$(cd "$p/alpha" && pwd -P)"; mkdir -p "$YAY_HOME/sessions"
   printf 's9\t%s\talpha\tmain\t%s\tR-2\t%%1\twaiting\t%s\tPick one\n' "$root" "$root" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$YAY_HOME/sessions/s9.tsv"
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/sessions")" '{"session":"s9","repo":"'"$root"'","item":"R-2","state":"waiting"'

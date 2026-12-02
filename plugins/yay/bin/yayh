@@ -70,7 +70,7 @@ Where am I (all work in flight, every worktree)
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
                                    size, title, next, pr, ci, owner, session, target, prstate, ask (TSV; cached 30 s, PRs and CI 120 s)
 
-  session start|jump|stop <id> [--repo=<slug>] [--yes] [--brief]
+  session start|jump|stop <id> [--repo=<slug>] [--yes]
                                    a tmux window <slug>/<id> in the `yay` tmux session running Claude on the item's
                                    next command in its checkout; start jumps when it's already open; stop needs --yes
                                    YAY_REMOTE_CONTROL=1 starts it with --remote-control <slug>/<id>

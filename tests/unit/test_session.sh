@@ -41,8 +41,6 @@ test_session_start_turns_on_remote_control_when_asked() {
   export YAY_REPO="$p/alpha"
   YAY_REMOTE_CONTROL=1 "$YAYH" session start R-2 >/dev/null
   assert_contains "$(cat "$T_TMP/tmux.log")" "claude --remote-control alpha/R-2 /yay:brainstorm\\ --from=R-2"
-  YAY_REMOTE_CONTROL=1 "$YAYH" session start R-1 --brief >/dev/null
-  assert_contains "$(cat "$T_TMP/tmux.log")" "claude --remote-control alpha/R-1-brief /yay:roadmap\\ --brief=R-1"
   YAY_REMOTE_CONTROL=0 "$YAYH" session start R-3 >/dev/null
   assert_not_contains "$(grep 'R-3' "$T_TMP/tmux.log")" "remote-control" "off unless set to 1"
 }

@@ -45,31 +45,23 @@ _yay_session_select() {
   else tmux select-window -t "$YAY_TMUX_SESSION:=$1"; printf 'attach\ttmux -CC attach -t %s\n' "$YAY_TMUX_SESSION"; fi
 }
 
-# yay_session start|jump|stop <id> [--repo=<slug>] [--yes] [--brief] | list
-# --brief (start, R-<n> only): a separate window writing the item brief.
+# yay_session start|jump|stop <id> [--repo=<slug>] [--yes] | list
 yay_session() {
-  local sub="${1:-}" id="" repo_arg="" yes="" brief="" a repo slug name dir cmd
+  local sub="${1:-}" id="" repo_arg="" yes="" a repo slug name dir cmd
   shift || true
   if [ "$sub" = list ]; then yay_board_sessions; return; fi
   for a in "$@"; do
-    case "$a" in --repo=*) repo_arg="${a#--repo=}" ;; --yes) yes=1 ;; --brief) brief=1 ;; -*) yay_die "unknown option $a" ;; *) id="$a" ;; esac
+    case "$a" in --repo=*) repo_arg="${a#--repo=}" ;; --yes) yes=1 ;; -*) yay_die "unknown option $a" ;; *) id="$a" ;; esac
   done
   case "$sub" in start|jump|stop) ;; *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] | list" ;; esac
   printf '%s' "$id" | grep -Eq '^(R|P|BS|B|UX)-[0-9]+$' || yay_die "expected R-<n>, P-<n>, BS-<n>, B-<n> or UX-<n>, got '$id'"
   _yay_session_need_tmux
   repo="$(_yay_session_repo "$repo_arg")"; slug="$(yay_plugin_slug "$repo")"; name="$slug/$id"
-  if [ -n "$brief" ]; then
-    case "$id" in R-*) ;; *) yay_die "--brief needs a roadmap item (R-<n>)" ;; esac
-    name="$name-brief"
-  fi
   case "$sub" in
     start)
       if _yay_session_window "$name"; then _yay_session_select "$name"; printf 'jumped\t%s\n' "$name"; return; fi
-      if [ -n "$brief" ]; then cmd="/yay:roadmap --brief=$id"; dir="$repo"
-      else
-        cmd="$(YAY_REPO="$repo" yay_next "$id")" || yay_die "nothing left to do for $id"
-        dir="$(_yay_session_dir "$repo" "$id")"
-      fi
+      cmd="$(YAY_REPO="$repo" yay_next "$id")" || yay_die "nothing left to do for $id"
+      dir="$(_yay_session_dir "$repo" "$id")"
       tmux has-session -t "$YAY_TMUX_SESSION" 2>/dev/null || $YAY_SESSION_ENV tmux new-session -d -s "$YAY_TMUX_SESSION" -n board -c "$repo"
       $YAY_SESSION_ENV tmux new-window -t "$YAY_TMUX_SESSION:" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
         "$YAY_SESSION_ENV claude $([ "${YAY_REMOTE_CONTROL:-}" != 1 ] || printf -- '--remote-control %q ' "$name")$(printf '%q' "$cmd")"
