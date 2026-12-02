@@ -86,6 +86,7 @@ h1{font-size:22px;font-weight:600;letter-spacing:-.015em;margin:0;line-height:1.
 .pill.pending svg.ci{color:var(--s-bs)}
 .pill.new{color:var(--ink);border-color:var(--line2)}
 .size{font-weight:600;color:var(--sub);font-size:11px;border-radius:5px;background:var(--hover);padding:1px 6px}
+.ver{font-weight:500;color:var(--sub);font-size:11px;border-radius:5px;border:1px solid var(--line);padding:0 5px;font-variant-numeric:tabular-nums}
 .av{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;font-size:10px;font-weight:600;color:#fff;margin-left:auto}
 .claude{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);white-space:nowrap}
 .claude i{width:7px;height:7px;border-radius:50%;background:var(--s-build)}

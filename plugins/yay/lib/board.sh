@@ -20,7 +20,7 @@ $(yay_roadmap_peers)
 EOT
 }
 
-# _yay_board_items [--today=] -> sprint id stage size title next branch pr, for $YAY_REPO:
+# _yay_board_items [--today=] -> sprint id stage size title next branch pr target, for $YAY_REPO:
 # every row of `yayh status`, then the roadmap items it doesn't list (shipped ones left out).
 _yay_board_items() {
   local t
@@ -30,7 +30,7 @@ _yay_board_items() {
   { yay_status "$@" 2>/dev/null || true; } > "$t/status"
   awk -F '\t' -v OFS='\t' '
     function nz(v) { return v == "" ? "-" : v }
-    FILENAME == ARGV[1] { if ($1 == "I") { sec[$2] = $5; size[$2] = $4; title[$2] = $7; rst[$2] = $3; order[++n] = $2 } next }
+    FILENAME == ARGV[1] { if ($1 == "I") { sec[$2] = $5; size[$2] = $4; title[$2] = $7; rst[$2] = $3; order[++n] = $2 } else if ($1 == "T") tgt[$2] = $3; next }
     FILENAME == ARGV[2] {
       rm[$2] = $4; fr[$2] = $5; br[$2] = $6; pr[$2] = $7
       if ($1 == "plan" && $3 != "dropped" && $4 != "-") plan[$4] = $2
@@ -43,14 +43,14 @@ _yay_board_items() {
       if (id in seen) next
       seen[id] = 1
       a = (art in br) ? art : plan[id]
-      print nz(sec[id]), id, $3, nz(size[id]), (id == art ? $5 : title[id]), nz($4), nz(br[a]), nz(pr[a])
+      print nz(sec[id]), id, $3, nz(size[id]), (id == art ? $5 : title[id]), nz($4), nz(br[a]), nz(pr[a]), nz(tgt[id])
     }
     END {
       for (i = 1; i <= n; i++) {
         id = order[i]; if (id in seen) continue
         st = rst[id]; sub(/:.*/, "", st); if (st ~ /^shipped/) continue
         a = plan[id]
-        print sec[id], id, st, size[id], title[id], "-", nz(br[a]), nz(pr[a])
+        print sec[id], id, st, size[id], title[id], "-", nz(br[a]), nz(pr[a]), nz(tgt[id])
       }
     }' "$t/parse" "$t/arts" "$t/status"
   rm -rf "$t"
@@ -75,7 +75,7 @@ _yay_board_prs() {
 yay_board_sessions() {
   local d f panes="" day week
   d="$(yay_home)/sessions"; [ -d "$d" ] || return 0
-  command -v tmux >/dev/null 2>&1 && panes=" $(tmux list-panes -a -F '#{pane_id}' 2>/dev/null | tr '\n' ' ')"
+  command -v tmux >/dev/null 2>&1 && panes=" $(tmux list-panes -a -F '#{pane_id}' 2>/dev/null | tr '\n' ' ' || true)"
   day="$(date -u -v-1d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '1 day ago' +%Y-%m-%dT%H:%M:%SZ)"
   week="$(date -u -v-7d +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)"
   for f in "$d"/*.tsv; do [ -f "$f" ] || continue; if [ "$(cut -f9 "$f")" \< "$week" ]; then rm -f "$f"; else cat "$f"; fi; done \
@@ -89,7 +89,7 @@ yay_board_sessions() {
 }
 
 # yay_board_data [--repos=all|a,b] [--refresh] [--today=] ->
-#   repo sprint id stage size title next pr ci owner session
+#   repo sprint id stage size title next pr ci owner session target
 yay_board_data() {
   local a repos="" refresh="" today_arg="" dir t i=0 n repo key prs
   for a in "$@"; do
@@ -134,7 +134,7 @@ EOT
       FILENAME == ARGV[1] && ARGV[1] != "/dev/null" { prb[$1] = $2; ci[$2] = $3; own[$2] = $4; next }
       {
         p = $8; if ($7 != "-" && ($7 in prb)) p = prb[$7]
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), (p in own ? own[p] : "-"), ($2 in ss ? ss[$2] : "-")
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), (p in own ? own[p] : "-"), ($2 in ss ? ss[$2] : "-"), ($9 == "" ? "-" : $9)
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"

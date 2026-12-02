@@ -94,6 +94,7 @@ function card(it) {
   const ci = it.ci && it.ci !== "-" ? it.ci : "";
   const meta = [
     it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
+    it.target && it.target !== "-" ? `<span class="ver" title="Target version">v${esc(it.target)}</span>` : "",
     it.pr && it.pr !== "-" ? `<span class="pill ${ci}">${ic.pr}#${esc(it.pr)}${ci ? ic[ci] : ""}</span>` : "",
     ...(it.tags || []).map((t) => `<span class="pill new">${esc(t)}</span>`),
     sess ? `<span class="claude ${esc(it.session)}"><i></i>${sess}</span>` : "",

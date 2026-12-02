@@ -46,7 +46,7 @@ async function board(q) {
   const want = (q.get("repos") || "").split(",").filter(Boolean);
   if (!want.every((s) => SLUG.test(s))) throw Object.assign(new Error("bad plugin name"), { code: 400 });
   const { repos } = await meta();
-  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session"];
+  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target"];
   const items = tsv(await yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])])).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const pending = [];
@@ -139,7 +139,7 @@ async function save(body) {
 }
 
 function overlay(slug, items, pending) {
-  const added = (p, tag) => { const it = { repo: slug, sprint: p.sprint, id: p.id, stage: "todo", size: p.size, title: p.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", tags: [tag] }; items.push(it); return it; };
+  const added = (p, tag) => { const it = { repo: slug, sprint: p.sprint, id: p.id, stage: "todo", size: p.size, title: p.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", target: p.target || "-", tags: [tag] }; items.push(it); return it; };
   for (const p of Object.values(saved[slug] || {})) {
     const it = items.find((i) => i.repo === slug && i.id === p.id) || (p.op === "add" ? added(p, "new") : null);
     if (it) it.tags = [...(it.tags || []), p.tag];
@@ -150,7 +150,7 @@ function overlay(slug, items, pending) {
     if (!it) continue;
     it.dirty = true;
     if (p.op === "move") it.sprint = p.sprint;
-    if (p.op === "retarget") it.tags = [...(it.tags || []), "v" + p.target];
+    if (p.op === "retarget") it.target = p.target;
     if (p.op === "drop") it.dropped = true;
   }
 }

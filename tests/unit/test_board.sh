@@ -16,6 +16,7 @@ _bpeers() { # -> parent dir holding alpha (current) and beta, both harnessed
 ### R-1 Coupons
 - status: in-progress
 - size: M
+- target: 1.1.0
 
 ### R-2 Gift wrap
 - status: todo
@@ -53,9 +54,9 @@ test_board_data_lists_this_repo_then_peers_on_request() {
   local p out; p="$(_bpeers)"; PATH="$(_gh_stub 0):$PATH"
   export YAY_REPO="$p/alpha"
   out="$("$YAYH" board data --today=2026-11-30)"
-  assert_contains "$out" "alpha	1	R-1	continue	M	Coupons · 0/1 tasks	/yay:implement P-1 --continue	12	pass	alice	-"
-  assert_contains "$out" "alpha	1	R-2	brainstorm	S	Gift wrap	/yay:brainstorm --from=R-2	-	-	-	-"
-  assert_contains "$out" "alpha	later	R-3	todo	L	Wishlist	-	-	-	-	-"
+  assert_contains "$out" "alpha	1	R-1	continue	M	Coupons · 0/1 tasks	/yay:implement P-1 --continue	12	pass	alice	-	1.1.0"
+  assert_contains "$out" "alpha	1	R-2	brainstorm	S	Gift wrap	/yay:brainstorm --from=R-2	-	-	-	-	-"
+  assert_contains "$out" "alpha	later	R-3	todo	L	Wishlist	-	-	-	-	-	-"
   assert_not_contains "$out" "R-4" "shipped items are left out"
   assert_not_contains "$out" "beta" "peers only on request"
   out="$("$YAYH" board data --repos=all --today=2026-11-30)"
@@ -92,7 +93,7 @@ test_board_data_shows_live_session_state() {
   printf 's2\t%s\talpha\tmain\t%s\tR-3\t-\tended\t2026-12-02T10:00:00\n' "$root" "$root" > "$YAY_HOME/sessions/s2.tsv"
   local out; out="$("$YAYH" board data --today=2026-11-30 2>/dev/null)"
   assert_contains "$out" "Gift wrap	/yay:brainstorm --from=R-2	-	-	-	waiting"
-  assert_contains "$out" "Wishlist	-	-	-	-	-"
+  assert_contains "$out" "Wishlist	-	-	-	-	-	-"
 }
 
 test_board_data_shows_an_items_brainstorm_on_the_item() {

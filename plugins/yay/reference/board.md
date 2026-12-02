@@ -43,7 +43,7 @@ The kanban has one column per stage (To do, Brainstorm, Plan, Build, Review, Don
 
 | Command | Does |
 |---|---|
-| `yayh board data [--repos=all\|a,b] [--refresh]` | One TSV row per item: repo, sprint, id, stage, size, title, next, pr, ci, owner, session |
+| `yayh board data [--repos=all\|a,b] [--refresh]` | One TSV row per item: repo, sprint, id, stage, size, title, next, pr, ci, owner, session, target version |
 | `yayh board repos` | This repo and its harnessed peers, with capacity, current sprint and sprint dates |
 | `yayh session start\|jump\|stop <id> [--repo=<slug>]` | The tmux window `<slug>/<id>` running `claude "<yayh next id>"` in the item's checkout (its branch's worktree, else the repo). `--brief` opens `/yay:roadmap --brief=R-<n>`; `stop` needs `--yes` |
 | `yayh session list` | Tracked Claude sessions and their state |
