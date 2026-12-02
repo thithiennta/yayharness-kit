@@ -141,6 +141,8 @@ Done means:
   - the `/yay:go` and `/yay:roadmap --status` reports mention `yayh board`.
   - Files: `plugins/yay/reference/board.md` (new), `plugins/yay/README.md`, `plugins/yay/CHANGELOG.md`, `plugins/yay/skills/go/SKILL.md`
 
+**Decided (2026-12-03):** roadmap editing from the board (move, retarget, drop, add, Save → PR) was built, then removed at the user's request: the board only reads the roadmap, and `/yay:roadmap` stays the one way to change it. Its tasks and Verify items below are kept as history.
+
 ## Verify
 - ✅ `./tests/run.sh board session hooks doctor` → exit 0
 - ✅ `bash -n plugins/yay/lib/board.sh plugins/yay/lib/session.sh plugins/yay/hooks/session-track.sh` → exit 0

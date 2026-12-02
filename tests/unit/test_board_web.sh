@@ -52,33 +52,6 @@ test_board_web_starts_a_session_through_yayh() {
   _web_stop
 }
 
-test_board_web_roadmap_edits_overlay_and_save() {
-  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
-  local p B out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
-  _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
-  _post() { curl -s -H "X-Yay-Token: $TOK" -d "$2" "$B$1"; }
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","op":"retarget","id":"R-1","target":"1.0; rm"}' "$B/api/roadmap")"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","op":"add","title":"a\nb","sprint":"1","size":"S"}' "$B/api/roadmap")"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","op":"move","id":"R-99","sprint":"later"}' "$B/api/roadmap")" "a failing edit"
-  assert_contains "$(_post /api/roadmap '{"repo":"alpha","op":"move","id":"R-2","sprint":"later"}')" '"ok":true'
-  assert_contains "$(_post /api/roadmap '{"repo":"alpha","op":"add","title":"Gift box","sprint":"1","size":"S","why":"","acceptance":""}')" '"id":"R-5"'
-  out="$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board")"
-  assert_contains "$out" '"sprint":"later","id":"R-2"'
-  assert_contains "$out" '"dirty":true'
-  assert_contains "$out" '"id":"R-5","stage":"todo"'
-  assert_contains "$out" '"label":"R-2 to Later"'
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","op":"drop","id":"R-3","note":"a\\n- status: done"}' "$B/api/roadmap")" "backslashes"
-  YAY_REPO="$p/alpha" "$YAYH" board edit alpha retarget R-1 1.3.0 >/dev/null
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board")" '"label":"R-1 targets 1.3.0"' "a CLI edit shows on the page"
-  out="$(_post /api/roadmap/save '{"repo":"alpha"}')"
-  assert_contains "$out" '"skipped":"no origin remote"'
-  out="$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board")"
-  assert_contains "$out" '"pending":[]'
-  assert_contains "$out" '"tags":["Saved on docs branch"]'
-  assert_contains "$(_post /api/roadmap/save '{"repo":"alpha"}')" '"skipped":"no origin remote"' "an unpushed save is retried"
-  _web_stop
-}
-
 test_board_web_through_tailscale_only_for_this_machines_user() {
   command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
   local p B H=mac.tail1.ts.net; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"

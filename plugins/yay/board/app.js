@@ -20,7 +20,6 @@ const ic = {
   jump: '<svg viewBox="0 0 16 16"><path d="M6 3.5h6.5V10M12.5 3.5 4 12"/></svg>',
   reply: '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h11v6h-6l-3 2.5v-2.5h-2z"/></svg>',
   dots: '<svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".9" fill="currentColor"/><circle cx="8" cy="8" r=".9" fill="currentColor"/><circle cx="12.5" cy="8" r=".9" fill="currentColor"/></svg>',
-  move: '<svg viewBox="0 0 16 16"><path d="M2.5 8h11M10 4.5 13.5 8 10 11.5"/></svg>',
   later: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>',
   tag: '<svg viewBox="0 0 16 16"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r=".9" fill="currentColor"/></svg>',
   stop: '<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>',
@@ -52,7 +51,6 @@ const alerted = new Set();
 let firstLoad = true;
 let loadError = "";
 let query = "";
-let pending = [];
 const busy = new Map();
 const loadingRepos = new Set();
 let loads = 0;
@@ -85,9 +83,6 @@ const api = {
   queue: (repo, ids) => call("POST", "/api/session/queue", { repo, ids }),
   unqueue: (repo, id) => call("POST", "/api/session/unqueue", { repo, id }),
   session: (op, repo, id, force) => call("POST", "/api/session/" + op, force ? { repo, id, force: true } : { repo, id }),
-  roadmap: (repo, op, args) => call("POST", "/api/roadmap", { repo, op, ...args }),
-  save: (repo) => call("POST", "/api/roadmap/save", { repo }),
-  discard: (repo) => call("POST", "/api/roadmap/discard", { repo }),
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
 };
 
@@ -102,7 +97,7 @@ async function call(method, url, body) {
 
 const repo = (slug) => data.repos.find((r) => r.slug === slug) || { slug, name: slug, sprints: [], current: "", capacity: 8 };
 const find = (slug, id) => data.items.find((i) => i.repo === slug && i.id === id);
-const col = (it) => (it.dropped ? "todo" : STAGE[it.stage] || "todo");
+const col = (it) => STAGE[it.stage] || "todo";
 
 function sprintFor(r) {
   if (scope === "current") return r.current;
@@ -112,7 +107,6 @@ function sprintFor(r) {
 }
 
 function inView(it) {
-  if (it.dropped && !it.dirty) return false;
   if (query && !(it.id + " " + it.title).toLowerCase().includes(query)) return false;
   const want = sprintFor(repo(it.repo));
   if (want === null) return true;
@@ -127,7 +121,7 @@ function action(it) {
   if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
   if (it.session === "running" || it.session === "idle" || it.session === "open" || it.session === "stalled") return ["", ic.jump + "Open session", "jump"];
   if (/^gh pr view/.test(it.next)) return ["", ic.pr + "Review PR", "pr"];
-  if (it.stage === "done" || it.dropped || taken(it)) return null;
+  if (it.stage === "done" || taken(it)) return null;
   const n = it.next === "-" ? "/yay:brainstorm" : it.next;
   const label = /^\/yay:brainstorm/.test(n) ? "Brainstorm"
     : /^\/yay:plan/.test(n) ? (it.stage === "decide" ? "Pick a direction" : "Write the plan")
@@ -154,13 +148,12 @@ function card(it) {
     it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
     it.target && it.target !== "-" ? `<span class="ver" title="Target version">${ic.tag}v${esc(it.target)}</span>` : "",
     it.pr && it.pr !== "-" ? prBadge(it.pr, st) + (ci ? ciBadge(ci) : "") : "",
-    ...(it.tags || []).map((t) => `<span class="pill new">${esc(t)}</span>`),
     sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
     taken(it) ? `<span class="pill taken" title="Claimed by @${esc(it.claim.split(",").join(", @"))}">Taken by @${esc(it.claim.split(",")[0])}</span>` : "",
     it.owner && it.owner !== "-" ? avatar(it.owner) : "",
   ].join("");
   const b = busy.get(key(it));
-  return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+  return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
     <div class="c-title">${esc(it.title)}</div>
     ${it.session === "waiting" && it.ask && it.ask !== "-" ? `<div class="c-ask" title="${esc(it.ask)}">${esc(it.ask)}</div>` : ""}
@@ -180,7 +173,7 @@ function sprintText(r, items) {
     let t = `Sprint ${sp.n} · ${fmt(sp.start)} – ${fmt(sp.end)}`;
     if (scope === "current") { const left = Math.round((new Date(sp.end) - new Date(data.today)) / 864e5) + 1; t += left > 0 ? ` · ${left} day${left === 1 ? "" : "s"} left` : " · ended"; }
     parts.push(esc(t));
-    const used = items.filter((i) => /^R-/.test(i.id) && !i.dropped).reduce((s, i) => s + (DAYS[i.size] || 0), 0);
+    const used = items.filter((i) => /^R-/.test(i.id)).reduce((s, i) => s + (DAYS[i.size] || 0), 0);
     const over = used > r.capacity;
     parts.push(`<span class="cap${over ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used} / ${r.capacity} dev-days${over ? ", over capacity" : ""}</span>`);
   }
@@ -196,7 +189,7 @@ const ago = (iso) => {
 
 // The Now view: what needs a person, across every plugin, most urgent first.
 function nowGroups() {
-  const items = data.items.filter((i) => !i.dropped && (!nowPlug || i.repo === nowPlug) && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
+  const items = data.items.filter((i) => (!nowPlug || i.repo === nowPlug) && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
   const by = (s) => items.filter((i) => i.session === s).sort((a, b) => (a.since || "").localeCompare(b.since || ""));
   const cur = (i) => i.sprint === "-" || i.sprint === repo(i.repo).current;
   const queued = (i) => (data.queue || []).some((q) => q.repo === i.repo && q.id === i.id);
@@ -276,7 +269,6 @@ function render() {
   $("h-meta").innerHTML = one ? sprintText(one, data.items.filter((i) => i.repo === one.slug && inView(i))) : `<span>${{ current: "Current sprint of each plugin", next: "Next sprint of each plugin", later: "Later", all: "Every sprint" }[scope]}</span>`;
   tabs();
   plugins();
-  $("add").hidden = false;
   const waiting = data.items.filter((i) => shown.includes(i.repo) && i.session === "waiting");
   $("waiting").hidden = !waiting.length;
   $("waiting").textContent = waiting.length === 1 ? "1 session needs you" : `${waiting.length} sessions need you`;
@@ -303,9 +295,9 @@ function listRow(it) {
   const a = action(it), b = busy.get(key(it)), k = col(it);
   const note = it.session === "waiting" ? (it.ask && it.ask !== "-" ? it.ask : "Needs your answer")
     : it.session === "stalled" ? `No activity for ${ago(it.active)}` : it.session === "idle" ? "Your turn"
-    : taken(it) ? `Taken by @${it.claim.split(",")[0]}` : (it.tags || []).join(" · ");
+    : taken(it) ? `Taken by @${it.claim.split(",")[0]}` : "";
   const live = it.session && it.session !== "-";
-  return `<div class="lrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+  return `<div class="lrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     ${glyph(k)}<span class="l-id">${esc(it.id)}</span><span class="l-title">${esc(it.title)}${note ? `<span class="l-note${URGENT.test(it.session) ? " hot" : ""}">${esc(note)}</span>` : ""}</span>
     <span class="l-meta">${it.size && it.size !== "-" ? `<span class="size">${esc(it.size)}</span>` : ""}${it.target && it.target !== "-" ? `<span class="ver">${ic.tag}v${esc(it.target)}</span>` : ""}${it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") : ""}${/^(running|open)$/.test(it.session) ? `<span class="claude s-${esc(it.session)}" title="${SESS[it.session]}"><i></i></span>` : ""}${it.owner && it.owner !== "-" ? avatar(it.owner) : ""}</span>
     ${b ? `<span class="c-busy">${spin}${esc(b)}</span>` : live && a ? `<button class="act ${a[0]}" data-do="main">${a[1]}</button>` : ""}
@@ -313,7 +305,7 @@ function listRow(it) {
   </div>`;
 }
 function plugBox(r, items) {
-  const open = items.filter((i) => col(i) !== "done" && !i.dropped);
+  const open = items.filter((i) => col(i) !== "done");
   const hot = items.filter((i) => URGENT.test(i.session));
   const working = items.filter((i) => /^(running|open)$/.test(i.session));
   const state = hot.length ? ["needs", "Needs you"] : working.length ? ["working", `${working.length} working`] : open.length ? ["", ""] : ["done", "Done"];
@@ -334,7 +326,7 @@ function plugBox(r, items) {
   }).join("");
   const top = hot[0];
   const cur = r.sprints.find((x) => x.n === r.current);
-  const used = items.filter((i) => i.sprint === r.current && /^R-/.test(i.id) && !i.dropped).reduce((t, i) => t + (DAYS[i.size] || 0), 0);
+  const used = items.filter((i) => i.sprint === r.current && /^R-/.test(i.id)).reduce((t, i) => t + (DAYS[i.size] || 0), 0);
   return `<section class="pbox${state[0] ? " " + state[0] : ""}">
     <header class="p-head"><h2>${esc(r.name)}</h2>${state[1] ? `<span class="p-state">${state[1]}</span>` : ""}</header>
     ${cur ? `<p class="p-sprint">Sprint ${esc(cur.n)} · ${fmt(cur.start)} – ${fmt(cur.end)}<span class="cap${used > r.capacity ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used}/${r.capacity}</span></p>` : ""}
@@ -345,7 +337,7 @@ function plugBox(r, items) {
 function renderList() {
   const rank = (b) => (b.includes("pbox needs") ? 0 : b.includes("pbox working") ? 1 : b.includes("pbox done") ? 3 : 2);
   const boxes = data.repos.filter((r) => !nowPlug || r.slug === nowPlug).map((r) => {
-    const items = data.items.filter((i) => i.repo === r.slug && (!i.dropped || i.dirty) && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
+    const items = data.items.filter((i) => i.repo === r.slug && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
     return query && !items.length ? "" : plugBox(r, items);
   }).filter(Boolean).sort((a, b) => rank(a) - rank(b));
   const out = !data.repos.length ? (loadError ? `<div class="now"><div class="calm err"><b>Couldn't load the board.</b> ${esc(loadError)}</div></div>` : skeleton())
@@ -353,7 +345,7 @@ function renderList() {
   if (out !== render.lanes) { $("lanes").innerHTML = out; render.lanes = out; }
   $("h-title").textContent = nowPlug ? repo(nowPlug).name : "Roadmap";
   $("h-meta").innerHTML = `<span>${nowPlug ? "One plugin" : `${data.repos.length} plugin${data.repos.length === 1 ? "" : "s"}`} · every sprint, the current one open</span>`;
-  tabs(); plugins(); $("add").hidden = false; $("waiting").hidden = true;
+  tabs(); plugins(); $("waiting").hidden = true;
   footer();
 }
 
@@ -365,13 +357,11 @@ function renderNow() {
   $("h-title").textContent = nowPlug ? `Now · ${repo(nowPlug).name}` : "Now";
   const working = data.slots ? `${data.slots.working} of ${data.slots.max} sessions working` : `${groups[4][2].length} working`;
   $("h-meta").innerHTML = !data.repos.length ? `<span>${loadError ? "Not loaded" : "Loading…"}</span>` : `<span>${urgent ? `${urgent} need${urgent === 1 ? "s" : ""} you` : "Nothing needs you"} · ${working} · ${nowPlug ? "one plugin" : `${data.repos.length} plugin${data.repos.length === 1 ? "" : "s"}`}</span>`;
-  tabs(); plugins(); $("add").hidden = true; $("waiting").hidden = true;
+  tabs(); plugins(); $("waiting").hidden = true;
   footer();
 }
 
 function footer() {
-  $("savebar").hidden = !pending.length;
-  $("pending").textContent = `${pending.length} unsaved change${pending.length === 1 ? "" : "s"}: ${pending.map((p) => p.label).join(", ")}`;
   document.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; });
   $("note").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Refreshes every 10 s.`;
 }
@@ -380,7 +370,7 @@ function plugins() {
   const now = focusOne();
   const plugs = data.repos.map((r) => {
     const on = now ? !nowPlug || nowPlug === r.slug : shown.includes(r.slug), home = r.slug === data.home;
-    const open = on ? data.items.filter((i) => i.repo === r.slug && i.stage !== "done" && !i.dropped).length : "";
+    const open = on ? data.items.filter((i) => i.repo === r.slug && i.stage !== "done").length : "";
     const w = data.items.filter((i) => i.repo === r.slug && /^(waiting|stalled|idle)$/.test(i.session)).length;
     return `<li><button class="plug${on ? " on" : ""}${home ? " home" : ""}" data-plug="${esc(r.slug)}" aria-pressed="${on}" title="${now ? (nowPlug === r.slug ? "Show every plugin" : "Only this plugin") : home ? "This repo" : on ? "Hide" : "Show"}">${loadingRepos.has(r.slug) ? spin : '<span class="box"></span>'}${esc(r.name)}${w ? `<span class="w">${w}</span>` : ""}<span class="n">${open}</span></button></li>`;
   }).join("");
@@ -418,33 +408,17 @@ function closeMenu() { $("menu").hidden = true; document.querySelectorAll("[aria
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); $("modal").hidden = true; } });
 
-const EDITING = { move: "Moving…", retarget: "Setting version…", drop: "Dropping…" };
-function edit(it, op, args) {
-  if (op === "add") return track(api.roadmap(it.repo, op, { id: it.id, ...args }).catch((err) => toast(err.message))).then(() => refresh(true));
-  return onCard(it, EDITING[op] || "Saving…", () => api.roadmap(it.repo, op, { id: it.id, ...args }));
-}
-
 function itemMenu(btn, it) {
-  const r = repo(it.repo);
   const e = [];
   const a = action(it);
   if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : sessionDo(a[2], it)) }, "-");
-  if (/^R-/.test(it.id)) {
-    e.push("Move to");
-    r.sprints.filter((s) => s.end >= data.today && s.n !== it.sprint).forEach((s) =>
-      e.push({ icon: ic.move, label: `Sprint ${s.n} · ${fmt(s.start)} – ${fmt(s.end)}`, run: () => edit(it, "move", { sprint: s.n }) }));
-    if (it.sprint !== "later") e.push({ icon: ic.later, label: "Later", run: () => edit(it, "move", { sprint: "later" }) });
-    e.push("-");
-    e.push({ icon: ic.tag, label: "Set target version…", run: () => ask(`Target version for ${it.id}`, `<label>Version<input name="target" placeholder="2.2.0" pattern="[0-9]+\\.[0-9]+(\\.[0-9]+)?" required></label><p>The release that ships it. The sprint stays the same.</p>`, "Set version", (v) => edit(it, "retarget", { target: v.target })) });
-  }
   if (it.pr && it.pr !== "-") e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
   const inQueue = (data.queue || []).some((q) => q.repo === it.repo && q.id === it.id);
   if (inQueue) e.push({ icon: ic.later, label: "Remove from the queue", run: () => onCard(it, "Removing…", () => api.unqueue(it.repo, it.id)) });
   else if ((!it.session || it.session === "-") && (action(it) || [])[2] === "start") e.push({ icon: ic.later, label: "Add to the queue", run: () => onCard(it, "Queueing…", () => queueItems([it])) });
-  if (taken(it) && it.stage !== "done" && !it.dropped) e.push({ icon: ic.play, label: `Start anyway (claimed by @${it.claim.split(",")[0]})…`, run: () => ask(`Start ${it.id} anyway?`, `<p>@${esc(it.claim.split(",").join(", @"))} claimed it from their board. Check with them first, or you may do the same work twice.</p>`, "Start anyway", () => sessionDo("start", it, true), true) });
+  if (taken(it) && it.stage !== "done") e.push({ icon: ic.play, label: `Start anyway (claimed by @${it.claim.split(",")[0]})…`, run: () => ask(`Start ${it.id} anyway?`, `<p>@${esc(it.claim.split(",").join(", @"))} claimed it from their board. Check with them first, or you may do the same work twice.</p>`, "Start anyway", () => sessionDo("start", it, true), true) });
   if (it.mine === "yes" && (!it.session || it.session === "-")) e.push({ icon: ic.drop, label: "Release my claim", run: () => onCard(it, "Releasing…", async () => { await api.session("unclaim", it.repo, it.id); toast(`Released ${it.id}: teammates can take it`); }) });
   if (it.session && it.session !== "-") e.push({ icon: ic.stop, label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>The tmux window closes. You can pick the conversation up again with <b>claude --resume</b>.</p>`, "Stop session", () => sessionDo("stop", it), true) });
-  if (/^R-/.test(it.id) && !it.dropped) e.push("-", { icon: ic.drop, label: "Drop item…", danger: true, run: () => ask(`Drop ${it.id}?`, `<p>${esc(it.title)}</p><label>Reason<input name="note" required placeholder="Covered by R-12 instead"></label>`, "Drop item", (v) => edit(it, "drop", { note: v.note }), true) });
   menu(btn, e.length ? e : [{ label: "No actions for this item", run: () => {} }]);
 }
 
@@ -521,32 +495,6 @@ $("plugins").addEventListener("click", (e) => {
 });
 $("notify").onclick = () => { try { Notification.requestPermission().then(render); } catch (e) {} };
 $("waiting").onclick = () => { const w = document.querySelector(".wait .act"); if (w) { w.scrollIntoView({ block: "center", behavior: "smooth" }); w.focus(); } };
-$("discard").onclick = () => onButton($("discard"), "Discarding…", async () => {
-  try { for (const r of [...new Set(pending.map((p) => p.repo))]) await api.discard(r); } finally { await refresh(); }
-});
-$("save").onclick = () => onButton($("save"), "Saving and opening PR…", async () => {
-  try {
-    const out = [];
-    let skipped = "", url = "";
-    for (const r of [...new Set(pending.map((p) => p.repo))]) {
-      const res = await api.save(r);
-      if (res.pr) { out.push(`${repo(r).name} #${res.pr}`); url = res.url || url; } else skipped = res.skipped;
-    }
-    toast(out.length ? `Roadmap PR: ${out.join(", ")}. It waits for a dev's review.` : `Committed on the docs branch, but not pushed (${skipped}). Save again once that's fixed.`, url ? { href: url, text: "Open PR" } : null);
-  } finally { await refresh(); }
-});
-$("add").onclick = () => {
-  const r = repo(focusOne() ? nowPlug || data.home : shown[0]);
-  const opts = r.sprints.filter((s) => s.end >= data.today).map((s) => `<option value="${esc(s.n)}">Sprint ${esc(s.n)} · ${fmt(s.start)}</option>`).join("");
-  ask(`New item in ${r.name}`, `<label>Title<input name="title" required placeholder="Gift message on the order email"></label>
-    <div class="row"><label>Sprint<select name="sprint">${opts}<option value="later" selected>Later</option></select></label>
-    <label>Size<select name="size"><option value="S">S · about a day</option><option value="M" selected>M · a day and a half</option><option value="L">L · two to three days</option></select></label></div>
-    <label>Why<input name="why" placeholder="3 support tickets this month"></label>
-    <label>Done when<textarea name="acceptance" placeholder="What a merchant can see or do when it's done"></textarea></label>`, "Add item", (v) => {
-    edit({ repo: r.slug, id: "-" }, "add", v);
-  });
-};
-
 function legend() {
   const row = (sym, label) => `<li>${sym}<span>${label}</span></li>`;
   const meaning = { todo: "Not started", bs: "Brainstormed, no plan yet", plan: "Planned, not built", build: "Being built", review: "PR waiting for review", done: "Merged" };
@@ -555,14 +503,14 @@ function legend() {
     <p>Stage</p><ul>${COLS.map(([k, n]) => row(glyph(k), `<b>${n}</b> ${meaning[k]}`)).join("")}</ul>
     <p>Pull request</p><ul>${Object.keys(PRS).map((s) => row(prBadge(null, s), "")).join("")}${Object.keys(CIS).map((c) => row(ciBadge(c), CIS[c])).join("")}</ul>
     <p>Claude session</p><ul>${row('<span class="claude s-running"><i></i></span>', "Working")}${row('<span class="claude s-waiting"><i></i></span>', "Needs your answer: a question or a permission")}${row('<span class="claude s-idle"><i></i></span>', "Your turn: finished, waiting for you")}${row('<span class="claude s-stalled"><i></i></span>', "No activity: running, but no tool use for 20 min")}${row('<span class="claude s-open"><i></i></span>', "Session open: its window is there, its state isn't tracked")}</ul>
-    <p>Card</p><ul>${row('<span class="size">S</span><span class="size">M</span><span class="size">L</span>', "Size: 1, 1.5, 2.5 days")}${row(`<span class="ver">${ic.tag}v1.2.0</span>`, "Target version")}${row('<span class="lg-card dirty"></span>', "Unsaved change")}${row('<span class="lg-card dropped"></span>', "Dropped")}</ul>`;
+    <p>Card</p><ul>${row('<span class="size">S</span><span class="size">M</span><span class="size">L</span>', "Size: 1, 1.5, 2.5 days")}${row(`<span class="ver">${ic.tag}v1.2.0</span>`, "Target version")}</ul>`;
 }
 
 async function refresh(visible) {
   if (refresh.busy && !visible) return;
   refresh.busy = true;
   const p = Promise.all([api.load(focusOne() ? ["all"] : shown), view === "now" ? api.sessions().catch(() => []) : Promise.resolve(ended)]);
-  try { const [d, s] = await (visible ? track(p) : p); data = d; pending = d.pending || []; ended = (s || []).filter((x) => x.state === "ended"); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
+  try { const [d, s] = await (visible ? track(p) : p); data = d; ended = (s || []).filter((x) => x.state === "ended"); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
   refresh.busy = false;
   render();
 }
@@ -576,7 +524,7 @@ addEventListener("hashchange", () => { if (readToken()) refresh(true); });
 (async () => {
   readToken();
   $("lanes").innerHTML = skeleton();
-  try { data = await track(api.load([])); pending = data.pending || []; } catch (err) { loadError = err.message; toast(err.message); }
+  try { data = await track(api.load([])); } catch (err) { loadError = err.message; toast(err.message); }
   shown = [data.home || (data.repos[0] || {}).slug].filter(Boolean);
   legend();
   await refresh(true);

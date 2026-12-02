@@ -1,6 +1,6 @@
 # The Yay board
 
-One place to see a plugin's sprint and every item's state, and to act on it: start or reopen the Claude session for an item, and change the roadmap through a PR. Git stays the source of truth. The board reads `docs/roadmap/`, the plans, brainstorms and bugs, and GitHub's PRs and checks; it writes only roadmap edits, on a docs branch, through a PR a dev reviews.
+One place to see a plugin's sprint and every item's state, and to act on it: start or reopen the Claude session for an item. Git stays the source of truth. The board reads `docs/roadmap/`, the plans, brainstorms and bugs, and GitHub's PRs and checks; it never changes the roadmap (use `/yay:roadmap` for that). The only thing it writes to a repo is the claim branch below.
 
 ## Setup (once per machine)
 
@@ -43,7 +43,6 @@ It opens on **Now**: what needs a person across every plugin next to this repo, 
 **Roadmap** has two layouts, and the board remembers your pick. **List** (the default, and always on a phone) shows every plugin as a box, the ones that need you first: the current sprint, its capacity, the question a session is waiting on with its button, then each sprint as a group with "3/7 done", the current one open, the others folded. Each item is one line (stage, id, title, what it waits on or who took it, size, version, PR and checks); its actions are under `⋯`. The sidebar narrows it to one plugin. **Columns** is the kanban: one column per stage (To do, Brainstorm, Plan, Build, Review, Done), the current sprint by default with Next sprint, Later and All one click away, and a sidebar to add the other plugins next to this repo. Leads and POs run it on their own machine the same way.
 
 - **Sessions:** Start, Open session, Answer Claude, Stop. Start and Open session bring the session up in iTerm2: the window attached to the `yay` tmux session, or a new one running `tmux -CC attach -t yay` (macOS asks once to let the terminal control iTerm2; `YAY_OPEN_TERMINAL=0` turns this off and the board shows the command instead). A board window counts as an open session even before its Claude session is tracked. A session that asks you something (a question or a permission) turns its card red, shows the question on the card and counts in "N sessions need you"; you answer in its tmux tab. One that finished its turn shows "Your turn".
-- **Roadmap:** move an item to another sprint or Later, set its target version, drop it with a reason, and add an item. Edits wait as "unsaved changes" until **Save and open PR**. They go to the board's open `docs/roadmap-board-*` PR, or to a new `docs/roadmap-board-<date>` branch and PR, in the board's own worktree. A teammate's `/yay:roadmap` PR, and a branch someone has checked out, are never written to. Nothing merges from the board; a dev reviews the PR. An edit that adds a `yayh roadmap check` error is undone, and a Save whose push or PR failed is retried by the next Save.
 
 **Security.** The server listens on 127.0.0.1 only and makes a new token each start. Every API call needs that token, a local `Host` and, when sent, a local `Origin`, so another site in the browser can't drive it. It runs `yayh` with fixed arguments it has checked, never a shell. Stop it with ctrl-c. Without `--phone` it isn't reachable from a phone or another machine.
 
@@ -75,7 +74,6 @@ Set `export YAY_REMOTE_CONTROL=1` (in `~/.zshrc`, then restart the board) and ev
 | `yayh session unclaim <id> [--repo=<slug>]` | Release your claim on the item |
 | `yayh session list` | Tracked Claude sessions and their state |
 | `yayh session queue [<id>…] [--repo=<slug>]` / `unqueue <id>` / `drain` / `slots` / `max [<n>]` | Queue items and start them while fewer than the limit work / take one out / start what fits now / working and allowed / show or set the limit |
-| `yayh board edit <slug> …` / `yayh board save <slug> …` | One roadmap edit on the docs branch / commit and push it to the PR |
 
 ## State on this machine
 
