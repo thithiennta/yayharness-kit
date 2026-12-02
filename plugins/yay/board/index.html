@@ -1,34 +1,44 @@
 <title>Yay board</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
 <link rel="stylesheet" href="style.css">
 
-<header class="top band">
-  <div class="title">
-    <h1>Yay board</h1>
-    <div class="repos" id="repos"></div>
-  </div>
-  <div class="side">
-    <button class="alert" id="waiting" hidden></button>
-    <button class="btn" id="add">Add item</button>
-  </div>
-</header>
+<div class="app">
+  <aside class="nav">
+    <div class="brand"><span class="logo" aria-hidden="true"></span>Yay board</div>
+    <p class="nav-label">Plugins</p>
+    <ul class="plugins" id="plugins"></ul>
+    <p class="nav-foot" id="note"></p>
+  </aside>
 
-<nav class="band strip" aria-label="Sprint">
-  <div class="tabs" id="tabs" role="tablist"></div>
-  <p class="note" id="note"></p>
-</nav>
+  <div class="main">
+    <header class="head">
+      <div class="head-row">
+        <div class="head-title">
+          <h1 id="h-title">Board</h1>
+          <p class="head-meta" id="h-meta"></p>
+        </div>
+        <div class="head-actions">
+          <button class="waiting" id="waiting" hidden></button>
+          <button class="btn primary" id="add"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>New item</button>
+        </div>
+      </div>
+      <div class="head-row sub">
+        <div class="seg" id="tabs" role="tablist" aria-label="Sprint"></div>
+        <label class="search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q" type="search" placeholder="Filter by id or title" autocomplete="off"></label>
+      </div>
+    </header>
 
-<main class="band board-wrap" id="lanes"></main>
+    <main class="lanes" id="lanes"></main>
+  </div>
+</div>
 
 <div class="savebar" id="savebar" hidden>
-  <div class="savebar-in">
-    <p id="pending"></p>
-    <div class="savebar-actions">
-      <button class="btn ghost" id="discard">Discard</button>
-      <button class="btn dark" id="save">Save → PR</button>
-    </div>
+  <p id="pending"></p>
+  <div class="savebar-actions">
+    <button class="btn" id="discard">Discard</button>
+    <button class="btn primary" id="save">Save and open PR</button>
   </div>
 </div>
 
@@ -37,14 +47,14 @@
 <div class="modal" id="modal" hidden>
   <form class="sheet" id="sheet">
     <h2 id="m-title"></h2>
-    <div id="m-body"></div>
+    <div class="sheet-body" id="m-body"></div>
     <div class="sheet-actions">
-      <button type="button" class="btn ghost" id="m-cancel">Cancel</button>
-      <button type="submit" class="btn dark" id="m-ok"></button>
+      <button type="button" class="btn" id="m-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="m-ok"></button>
     </div>
   </form>
 </div>
 
-<div class="menu" id="menu" hidden></div>
+<div class="menu" id="menu" role="menu" hidden></div>
 
 <script src="app.js"></script>

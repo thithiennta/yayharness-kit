@@ -1,28 +1,60 @@
 {
 const LIVE = !!window.YAY_API;
-const COLS = [["todo", "To do"], ["brainstorm", "Brainstorm"], ["plan", "Plan"], ["build", "Build"], ["review", "Review"], ["done", "Done"]];
-const STAGE = { todo: "todo", brainstorm: "todo", brainstorming: "brainstorm", decide: "brainstorm", plan: "plan", implement: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done" };
+const COLS = [["todo", "To do"], ["bs", "Brainstorm"], ["plan", "Plan"], ["build", "Build"], ["review", "Review"], ["done", "Done"]];
+const STAGE = { todo: "todo", brainstorm: "todo", brainstorming: "bs", decide: "bs", plan: "plan", implement: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done" };
+const FILL = { todo: 0, bs: 0.25, plan: 0.5, build: 0.75, review: 0.9, done: 1 };
 const DAYS = { S: 1, M: 1.5, L: 2.5 };
+const AV = ["#c2410c", "#0f766e", "#4338ca", "#a21caf", "#15803d", "#b45309", "#be123c", "#0369a1"];
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const fmt = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const ic = {
+  pr: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V6.5A2 2 0 0 0 10 4.5H7.5M9 3 7.5 4.5 9 6"/></svg>',
+  pass: '<svg class="ci" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>',
+  fail: '<svg class="ci" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
+  pending: '<svg class="ci" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/><path d="M8 5.5V8l1.8 1.2"/></svg>',
+  play: '<svg viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z"/></svg>',
+  jump: '<svg viewBox="0 0 16 16"><path d="M6 3.5h6.5V10M12.5 3.5 4 12"/></svg>',
+  reply: '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h11v6h-6l-3 2.5v-2.5h-2z"/></svg>',
+  dots: '<svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".9" fill="currentColor"/><circle cx="8" cy="8" r=".9" fill="currentColor"/><circle cx="12.5" cy="8" r=".9" fill="currentColor"/></svg>',
+  move: '<svg viewBox="0 0 16 16"><path d="M2.5 8h11M10 4.5 13.5 8 10 11.5"/></svg>',
+  later: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>',
+  tag: '<svg viewBox="0 0 16 16"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r=".9" fill="currentColor"/></svg>',
+  brief: '<svg viewBox="0 0 16 16"><path d="M4 2.5h5.5l2.5 2.5v8.5H4z"/><path d="M6 8h4M6 10.5h4"/></svg>',
+  stop: '<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>',
+  drop: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>',
+};
+const glyph = (k) => {
+  const c = `var(--s-${k === "bs" ? "bs" : k})`, f = FILL[k];
+  if (f === 1) return `<svg viewBox="0 0 16 16" style="color:${c}"><circle cx="8" cy="8" r="6.5" fill="currentColor" stroke="none"/><path d="m5.2 8.2 2 2 3.8-4.2" stroke="var(--card)" stroke-width="1.8"/></svg>`;
+  if (!f) return `<svg viewBox="0 0 16 16" style="color:${c}"><circle cx="8" cy="8" r="6" stroke-dasharray="2.2 2"/></svg>`;
+  const a = f * 2 * Math.PI, x = 8 + 3.6 * Math.sin(a), y = 8 - 3.6 * Math.cos(a);
+  return `<svg viewBox="0 0 16 16" style="color:${c}"><circle cx="8" cy="8" r="6"/><path d="M8 8V4.4A3.6 3.6 0 ${f > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="currentColor" stroke="none"/></svg>`;
+};
+const avatar = (name) => {
+  const n = [...name].reduce((a, ch) => a + ch.charCodeAt(0), 0);
+  return `<span class="av" style="background:${AV[n % AV.length]}" title="@${esc(name)}">${esc(name.slice(0, 2).toUpperCase())}</span>`;
+};
 
 let data = { today: "", home: "", repos: [], items: [] };
 let shown = [];
 let view = "current";
+let query = "";
 let pending = [];
 let snapshot = null;
 
 const api = LIVE ? {
-  async load(repos) { const r = await call("GET", "/api/board?repos=" + encodeURIComponent(repos.join(","))); return r; },
+  load: (repos) => call("GET", "/api/board?repos=" + encodeURIComponent(repos.join(","))),
   session: (op, repo, id) => call("POST", "/api/session/" + op, { repo, id }),
   roadmap: (repo, op, args) => call("POST", "/api/roadmap", { repo, op, ...args }),
   save: (repo) => call("POST", "/api/roadmap/save", { repo }),
+  pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
 } : {
   async load() { if (!data.repos.length) data = await (await fetch("fixtures.json")).json(); return data; },
   async session(op, repo, id) { const it = find(repo, id); if (it) it.session = op === "stop" ? "-" : it.session === "-" ? "running" : it.session; return { ok: true }; },
   async roadmap() { return { ok: true }; },
   async save(repo) { return { ok: true, pr: 200 + pending.filter((p) => p.repo === repo).length + 1 }; },
+  async pr() { return { ok: true }; },
 };
 
 async function call(method, url, body) {
@@ -36,17 +68,18 @@ async function call(method, url, body) {
 
 const repo = (slug) => data.repos.find((r) => r.slug === slug) || { slug, name: slug, sprints: [], current: "", capacity: 8 };
 const find = (slug, id) => data.items.find((i) => i.repo === slug && i.id === id);
+const col = (it) => (it.dropped ? "todo" : STAGE[it.stage] || "todo");
 
 function sprintFor(r) {
-  const cur = r.current;
-  if (view === "current") return cur;
-  if (view === "next") return String(Number(cur) + 1);
+  if (view === "current") return r.current;
+  if (view === "next") return String(Number(r.current) + 1);
   if (view === "later") return "later";
   return null;
 }
 
 function inView(it) {
   if (it.dropped && !it.dirty) return false;
+  if (query && !(it.id + " " + it.title).toLowerCase().includes(query)) return false;
   const want = sprintFor(repo(it.repo));
   if (want === null) return true;
   if (it.sprint === "-") return view === "current";
@@ -54,44 +87,49 @@ function inView(it) {
 }
 
 function action(it) {
-  if (it.session === "waiting") return ["answer", "Answer Claude", "jump"];
-  if (it.session === "running" || it.session === "idle") return ["jump", "Jump to Claude", "jump"];
-  if (/^gh pr view/.test(it.next)) return ["", "Review PR #" + it.pr, "pr"];
-  if (it.stage === "done" || it.dropped) return ["none", it.stage === "done" ? "Merged, not released" : "Dropped", ""];
+  if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
+  if (it.session === "running" || it.session === "idle") return ["", ic.jump + "Open session", "jump"];
+  if (/^gh pr view/.test(it.next)) return ["", ic.pr + "Review PR", "pr"];
+  if (it.stage === "done" || it.dropped) return null;
   const skill = (it.next.match(/^\/yay:(\w+)/) || [, "brainstorm"])[1];
-  return ["", "Start · " + skill, "start"];
+  return ["", ic.play + "Start " + skill, "start"];
 }
 
 function card(it) {
-  const [cls, label] = action(it);
-  const sess = it.session && it.session !== "-" ? `<span class="sess ${esc(it.session)}"><i class="dot"></i>${it.session === "waiting" ? "waiting for you" : esc(it.session)}</span>` : "";
-  const ci = it.ci && it.ci !== "-" ? `<span class="ci ${esc(it.ci)}">${it.ci === "pass" ? "✓ checks pass" : it.ci === "fail" ? "✕ checks fail" : "◌ checks running"}</span>` : "";
-  const pr = it.pr && it.pr !== "-" ? `<span class="pr">#${esc(it.pr)}</span>` : "";
-  const owner = it.owner && it.owner !== "-" ? `<span>@${esc(it.owner)}</span>` : "";
-  const tags = (it.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
+  const a = action(it);
+  const sess = { running: "Claude working", waiting: "Needs your answer", idle: "Claude idle" }[it.session];
+  const ci = it.ci && it.ci !== "-" ? it.ci : "";
+  const meta = [
+    it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
+    it.pr && it.pr !== "-" ? `<span class="pill ${ci}">${ic.pr}#${esc(it.pr)}${ci ? ic[ci] : ""}</span>` : "",
+    ...(it.tags || []).map((t) => `<span class="pill new">${esc(t)}</span>`),
+    sess ? `<span class="claude ${esc(it.session)}"><i></i>${sess}</span>` : "",
+    it.owner && it.owner !== "-" ? avatar(it.owner) : "",
+  ].join("");
   return `<article class="card${it.session === "waiting" ? " wait" : ""}${it.dirty ? " dirty" : ""}${it.dropped ? " dropped" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    <div class="c-top"><span class="id">${esc(it.id)}</span>${it.size !== "-" ? `<span class="size">${esc(it.size)}</span>` : ""}${sess}</div>
+    <div class="c-top">${glyph(col(it))}<span>${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
     <div class="c-title">${esc(it.title)}</div>
-    ${pr || ci || owner || tags ? `<div class="c-meta">${pr}${ci}${owner}${tags}</div>` : ""}
-    <div class="c-foot"><button class="act ${cls}" data-do="main" ${cls === "none" ? "disabled" : ""}>${esc(label)}</button><button class="more" data-do="menu" aria-label="More for ${esc(it.id)}">···</button></div>
+    ${meta ? `<div class="c-row">${meta}</div>` : ""}
+    ${a ? `<div class="c-act"><button class="act ${a[0]}" data-do="main">${a[1]}</button></div>` : ""}
   </article>`;
 }
 
-function laneHead(r, items) {
+function sprintText(r, items) {
   const want = sprintFor(r);
   const sp = r.sprints.find((s) => s.n === want);
-  let when = want === "later" ? "Later" : want === null ? "Every sprint" : sp ? `Sprint ${sp.n} · ${fmt(sp.start)} – ${fmt(sp.end)}` : `Sprint ${want} (not planned yet)`;
-  if (sp && view === "current") {
-    const left = Math.round((new Date(sp.end) - new Date(data.today)) / 864e5) + 1;
-    when += left > 0 ? ` · ${left} day${left === 1 ? "" : "s"} left` : " · ended";
-  }
-  let cap = "";
-  if (sp) {
-    const used = items.filter((i) => /^R-/.test(i.id) && !i.dropped).reduce((a, i) => a + (DAYS[i.size] || 0), 0);
+  const parts = [];
+  if (want === "later") parts.push("Later: not scheduled yet");
+  else if (want === null) parts.push("Every sprint");
+  else if (!sp) parts.push(`Sprint ${want} isn't planned yet`);
+  else {
+    let t = `Sprint ${sp.n} · ${fmt(sp.start)} – ${fmt(sp.end)}`;
+    if (view === "current") { const left = Math.round((new Date(sp.end) - new Date(data.today)) / 864e5) + 1; t += left > 0 ? ` · ${left} day${left === 1 ? "" : "s"} left` : " · ended"; }
+    parts.push(esc(t));
+    const used = items.filter((i) => /^R-/.test(i.id) && !i.dropped).reduce((s, i) => s + (DAYS[i.size] || 0), 0);
     const over = used > r.capacity;
-    cap = `<span class="cap${over ? " over" : ""}"><span class="cap-bar"><i style="width:${Math.min(100, (used / r.capacity) * 100)}%"></i></span>${used} of ${r.capacity} dev-days${over ? " · over capacity" : ""}</span>`;
+    parts.push(`<span class="cap${over ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i style="width:${Math.min(100, (used / r.capacity) * 100)}%"></i></span>${used} / ${r.capacity} dev-days${over ? ", over capacity" : ""}</span>`);
   }
-  return `<div class="lane-head"><h2>${esc(r.name)}</h2><div class="lane-meta"><span>${esc(when)}</span>${cap}</div></div>`;
+  return parts.map((p) => `<span>${p}</span>`).join("");
 }
 
 function render() {
@@ -99,47 +137,59 @@ function render() {
     const r = repo(slug);
     const items = data.items.filter((i) => i.repo === slug && inView(i));
     const cols = COLS.map(([k, name]) => {
-      const list = items.filter((i) => (i.dropped ? "todo" : STAGE[i.stage] || "todo") === k);
-      return `<section class="col"><h3>${name}<span>${list.length}</span></h3>${list.map(card).join("") || `<div class="empty">Nothing here</div>`}</section>`;
+      const list = items.filter((i) => col(i) === k);
+      return `<section class="col"><div class="col-head">${glyph(k)}${name}<span class="n">${list.length}</span></div><div class="stack">${list.map(card).join("") || `<div class="empty">No items</div>`}</div></section>`;
     }).join("");
-    return `<section class="lane">${laneHead(r, items)}<div class="cols">${cols}</div></section>`;
+    const head = shown.length > 1 ? `<div class="lane-head"><h2>${esc(r.name)}</h2>${sprintText(r, items)}</div>` : "";
+    return `<section class="lane">${head}<div class="cols">${cols}</div></section>`;
   }).join("");
   $("lanes").innerHTML = lanes;
+  const one = shown.length === 1 ? repo(shown[0]) : null;
+  $("h-title").textContent = one ? one.name : `${shown.length} plugins`;
+  $("h-meta").innerHTML = one ? sprintText(one, data.items.filter((i) => i.repo === one.slug && inView(i))) : `<span>${{ current: "Current sprint of each plugin", next: "Next sprint of each plugin", later: "Later", all: "Every sprint" }[view]}</span>`;
   $("tabs").innerHTML = [["current", "Current sprint"], ["next", "Next sprint"], ["later", "Later"], ["all", "All"]]
-    .map(([k, l]) => `<button class="tab" role="tab" aria-selected="${view === k}" data-view="${k}">${l}</button>`).join("");
-  $("repos").innerHTML = shown.map((s) => `<button class="chip on" data-repo-chip="${esc(s)}">${esc(repo(s).name)}${s === data.home ? "" : " ✕"}</button>`).join("")
-    + (data.repos.length > shown.length ? `<button class="chip add" id="addrepo">+ Plugins</button>` : "");
+    .map(([k, l]) => `<button role="tab" aria-selected="${view === k}" data-view="${k}">${l}</button>`).join("");
+  $("plugins").innerHTML = data.repos.map((r) => {
+    const on = shown.includes(r.slug), home = r.slug === data.home;
+    const open = data.items.filter((i) => i.repo === r.slug && i.stage !== "done" && !i.dropped).length;
+    const w = data.items.filter((i) => i.repo === r.slug && i.session === "waiting").length;
+    return `<li><button class="plug${on ? " on" : ""}${home ? " home" : ""}" data-plug="${esc(r.slug)}" aria-pressed="${on}" title="${home ? "This repo" : on ? "Hide" : "Show"}"><span class="box"></span>${esc(r.name)}${w ? `<span class="w">${w}</span>` : ""}<span class="n">${open}</span></button></li>`;
+  }).join("");
   const waiting = data.items.filter((i) => shown.includes(i.repo) && i.session === "waiting");
   $("waiting").hidden = !waiting.length;
-  $("waiting").textContent = `${waiting.length} Claude session${waiting.length === 1 ? "" : "s"} waiting for you`;
+  $("waiting").textContent = waiting.length === 1 ? "1 session needs you" : `${waiting.length} sessions need you`;
   $("savebar").hidden = !pending.length;
-  $("pending").textContent = pending.length ? `${pending.length} roadmap change${pending.length === 1 ? "" : "s"} not saved: ${pending.map((p) => p.label).join(" · ")}` : "";
-  $("note").textContent = LIVE ? `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} · refreshes every 10 s`
-    : "Mockup: real roadmaps from 3 plugins; the sessions and PRs on YayReviews R-19 to R-24 and YayCheckout R-5 are samples. Buttons change this page only.";
+  $("pending").textContent = `${pending.length} unsaved change${pending.length === 1 ? "" : "s"}: ${pending.map((p) => p.label).join(", ")}`;
+  $("note").textContent = LIVE ? `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Refreshes every 10 s.`
+    : "Mockup with real roadmaps. Sessions and PRs on YayReviews R-19 to R-24 and YayCheckout R-5 are samples; actions change this page only.";
 }
 
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 4200); }
 
-function ask(title, body, ok, onOk) {
+function ask(title, body, ok, onOk, danger) {
   $("m-title").textContent = title; $("m-body").innerHTML = body; $("m-ok").textContent = ok;
+  $("m-ok").className = "btn " + (danger ? "danger" : "primary");
   $("modal").hidden = false;
-  const f = $("sheet").querySelector("input,select,textarea"); if (f) f.focus();
+  ($("sheet").querySelector("input,select,textarea") || $("m-ok")).focus();
   $("sheet").onsubmit = (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData($("sheet"))); $("modal").hidden = true; onOk(v); };
 }
 $("m-cancel").onclick = () => ($("modal").hidden = true);
+$("modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("modal").hidden = true; });
 
 function menu(anchor, entries) {
   const m = $("menu");
-  m.innerHTML = entries.map((e, n) => e === "-" ? "<hr>" : `<button data-n="${n}" class="${e.danger ? "danger" : ""}">${esc(e.label)}</button>`).join("");
-  const b = anchor.getBoundingClientRect();
+  m.innerHTML = entries.map((e, n) => e === "-" ? "<hr>" : typeof e === "string" ? `<div class="label">${esc(e)}</div>` : `<button role="menuitem" data-n="${n}" class="${e.danger ? "danger" : ""}">${e.icon || ""}${esc(e.label)}</button>`).join("");
   m.hidden = false;
-  m.style.left = Math.max(8, Math.min(b.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + "px";
+  const b = anchor.getBoundingClientRect();
+  m.style.left = Math.max(8, Math.min(b.left, innerWidth - m.offsetWidth - 8)) + "px";
   m.style.top = (b.bottom + m.offsetHeight + 8 > innerHeight ? b.top - m.offsetHeight - 4 : b.bottom + 4) + "px";
-  m.onclick = (e) => { const n = e.target.dataset.n; if (n === undefined) return; m.hidden = true; entries[n].run(); };
+  anchor.setAttribute("aria-expanded", "true");
+  m.onclick = (e) => { const n = e.target.closest("button")?.dataset.n; if (n === undefined) return; closeMenu(); entries[n].run(); };
   m.querySelector("button")?.focus();
 }
-document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu],#addrepo")) $("menu").hidden = true; });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { $("menu").hidden = true; $("modal").hidden = true; } });
+function closeMenu() { $("menu").hidden = true; document.querySelectorAll("[aria-expanded=true]").forEach((x) => x.setAttribute("aria-expanded", "false")); }
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); $("modal").hidden = true; } });
 
 function edit(it, op, args, label, apply) {
   if (!snapshot) snapshot = JSON.stringify(data.items);
@@ -151,70 +201,71 @@ function edit(it, op, args, label, apply) {
 
 function itemMenu(btn, it) {
   const r = repo(it.repo);
-  const isItem = /^R-/.test(it.id);
   const e = [];
-  if (isItem) {
-    const sprints = r.sprints.filter((s) => s.end >= data.today && s.n !== it.sprint);
-    sprints.forEach((s) => e.push({ label: `Move to Sprint ${s.n} (${fmt(s.start)})`, run: () => edit(it, "move", { sprint: s.n }, `${it.id} → Sprint ${s.n}`, () => (it.sprint = s.n)) }));
-    if (it.sprint !== "later") e.push({ label: "Move to Later", run: () => edit(it, "move", { sprint: "later" }, `${it.id} → Later`, () => (it.sprint = "later")) });
-    e.push({ label: "Change target version…", run: () => ask(`Target version for ${it.id}`, `<label>Version<input name="target" placeholder="2.2.0" pattern="[0-9]+\\.[0-9]+(\\.[0-9]+)?" required></label><p>Which release ships it. The sprint stays the same.</p>`, "Set version", (v) => edit(it, "retarget", { target: v.target }, `${it.id} target ${v.target}`, () => (it.tags = [...(it.tags || []), "→ " + v.target]))) });
-    e.push({ label: "Write a brief with Claude", run: () => sessionDo("brief", it) });
+  if (/^R-/.test(it.id)) {
+    e.push("Move to");
+    r.sprints.filter((s) => s.end >= data.today && s.n !== it.sprint).forEach((s) =>
+      e.push({ icon: ic.move, label: `Sprint ${s.n} · ${fmt(s.start)} – ${fmt(s.end)}`, run: () => edit(it, "move", { sprint: s.n }, `${it.id} to Sprint ${s.n}`, () => (it.sprint = s.n)) }));
+    if (it.sprint !== "later") e.push({ icon: ic.later, label: "Later", run: () => edit(it, "move", { sprint: "later" }, `${it.id} to Later`, () => (it.sprint = "later")) });
     e.push("-");
+    e.push({ icon: ic.tag, label: "Set target version…", run: () => ask(`Target version for ${it.id}`, `<label>Version<input name="target" placeholder="2.2.0" pattern="[0-9]+\\.[0-9]+(\\.[0-9]+)?" required></label><p>The release that ships it. The sprint stays the same.</p>`, "Set version", (v) => edit(it, "retarget", { target: v.target }, `${it.id} targets ${v.target}`, () => (it.tags = [...(it.tags || []).filter((t) => !/^v/.test(t)), "v" + v.target]))) });
+    e.push({ icon: ic.brief, label: "Write a brief with Claude", run: () => sessionDo("brief", it) });
   }
-  if (it.pr && it.pr !== "-") e.push({ label: `Open PR #${it.pr} on GitHub`, run: () => toast(LIVE ? "Opening the PR in your browser" : `Opens PR #${it.pr} on GitHub`) });
-  if (it.session && it.session !== "-") e.push({ label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>This closes the tmux window. The conversation can be resumed later with claude --resume.</p>`, "Stop", () => sessionDo("stop", it)) });
-  if (isItem && !it.dropped) e.push({ label: "Drop item…", danger: true, run: () => ask(`Drop ${it.id}?`, `<p>${esc(it.title)}</p><label>Why<input name="note" required placeholder="No longer needed after …"></label>`, "Drop", (v) => edit(it, "drop", { note: v.note }, `${it.id} dropped`, () => (it.dropped = true))) });
-  if (!e.length) e.push({ label: "Nothing to change on this item", run: () => {} });
-  menu(btn, e);
+  if (it.pr && it.pr !== "-") e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
+  if (it.session && it.session !== "-") e.push({ icon: ic.stop, label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>The tmux window closes. You can pick the conversation up again with <b>claude --resume</b>.</p>`, "Stop session", () => sessionDo("stop", it), true) });
+  if (/^R-/.test(it.id) && !it.dropped) e.push("-", { icon: ic.drop, label: "Drop item…", danger: true, run: () => ask(`Drop ${it.id}?`, `<p>${esc(it.title)}</p><label>Reason<input name="note" required placeholder="Covered by R-12 instead"></label>`, "Drop item", (v) => edit(it, "drop", { note: v.note }, `${it.id} dropped`, () => (it.dropped = true)), true) });
+  menu(btn, e.length ? e : [{ label: "No actions for this item", run: () => {} }]);
+}
+
+async function openPr(it) {
+  try { await api.pr(it.repo, it.pr); toast(LIVE ? `Opening PR #${it.pr} in your browser` : `Opens PR #${it.pr} on GitHub`); } catch (err) { toast(err.message); }
 }
 
 async function sessionDo(op, it) {
   try {
     const r = await api.session(op === "brief" ? "start" : op, it.repo, op === "brief" ? it.id + ":brief" : it.id);
     if (op === "stop") toast(`Stopped Claude on ${it.id}`);
-    else toast(LIVE ? (r.attach ? `Opened. In iTerm2 run: ${r.attach}` : `Claude is on ${it.id} in tmux`) : `Opens tmux window ${repo(it.repo).name}/${it.id} running Claude`);
+    else toast(LIVE ? (r.attach ? `Opened in tmux. In iTerm2: ${r.attach}` : `Claude is on ${it.id}`) : `Opens tmux window ${repo(it.repo).name}/${it.id} with Claude`);
   } catch (err) { toast(err.message); }
   await refresh();
 }
 
 $("lanes").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  const c = b.closest(".card"); const it = find(c.dataset.repo, c.dataset.id); if (!it) return;
+  const c = b.closest(".card"); const it = c && find(c.dataset.repo, c.dataset.id); if (!it) return;
   if (b.dataset.do === "menu") return itemMenu(b, it);
-  const [, , kind] = action(it);
-  if (kind === "pr") toast(LIVE ? "Opening the PR in your browser" : `Opens PR #${it.pr} on GitHub`);
-  else if (kind === "start") sessionDo("start", it);
-  else if (kind === "jump") sessionDo("jump", it);
+  const kind = (action(it) || [])[2];
+  if (kind === "pr") openPr(it); else if (kind) sessionDo(kind, it);
 });
 $("tabs").addEventListener("click", (e) => { const v = e.target.dataset.view; if (v) { view = v; render(); } });
-$("repos").addEventListener("click", (e) => {
-  const s = e.target.dataset.repoChip;
-  if (s && s !== data.home) { shown = shown.filter((x) => x !== s); refresh(); }
-  if (e.target.id === "addrepo") menu(e.target, data.repos.filter((r) => !shown.includes(r.slug)).map((r) => ({ label: r.name, run: () => { shown.push(r.slug); refresh(); } })));
+$("q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
+$("plugins").addEventListener("click", (e) => {
+  const s = e.target.closest("[data-plug]")?.dataset.plug; if (!s || s === data.home) return;
+  shown = shown.includes(s) ? shown.filter((x) => x !== s) : [...shown, s];
+  refresh();
 });
 $("waiting").onclick = () => { const w = document.querySelector(".card.wait .act"); if (w) { w.scrollIntoView({ block: "center", behavior: "smooth" }); w.focus(); } };
 $("discard").onclick = () => { data.items = JSON.parse(snapshot); snapshot = null; pending = []; render(); };
 $("save").onclick = async () => {
-  const repos = [...new Set(pending.map((p) => p.repo))];
   try {
     const out = [];
-    for (const r of repos) { const res = await api.save(r); out.push(`${repo(r).name} #${res.pr}`); }
+    for (const r of [...new Set(pending.map((p) => p.repo))]) { const res = await api.save(r); out.push(`${repo(r).name} #${res.pr}`); }
     data.items.forEach((i) => (i.dirty = false)); pending = []; snapshot = null;
-    toast(`Docs PR opened (${out.join(", ")}). It waits for a dev's review.`);
+    toast(`Roadmap PR opened: ${out.join(", ")}. It waits for a dev's review.`);
     render();
   } catch (err) { toast(err.message); }
 };
 $("add").onclick = () => {
   const r = repo(shown[0]);
-  const opts = r.sprints.filter((s) => s.end >= data.today).map((s) => `<option value="${esc(s.n)}">Sprint ${esc(s.n)} (${fmt(s.start)})</option>`).join("");
-  ask(`Add to ${r.name}`, `<label>Title<input name="title" required placeholder="Gift message on the order email"></label>
+  const opts = r.sprints.filter((s) => s.end >= data.today).map((s) => `<option value="${esc(s.n)}">Sprint ${esc(s.n)} · ${fmt(s.start)}</option>`).join("");
+  ask(`New item in ${r.name}`, `<label>Title<input name="title" required placeholder="Gift message on the order email"></label>
     <div class="row"><label>Sprint<select name="sprint">${opts}<option value="later" selected>Later</option></select></label>
-    <label>Size<select name="size"><option>S</option><option selected>M</option><option>L</option></select></label></div>
-    <label>Why<input name="why" placeholder="Requested by support, 3 tickets this month"></label>
+    <label>Size<select name="size"><option value="S">S · about a day</option><option value="M" selected>M · a day and a half</option><option value="L">L · two to three days</option></select></label></div>
+    <label>Why<input name="why" placeholder="3 support tickets this month"></label>
     <label>Done when<textarea name="acceptance" placeholder="What a merchant can see or do when it's done"></textarea></label>`, "Add item", (v) => {
-    const it = { repo: r.slug, sprint: v.sprint, id: "new", stage: "todo", size: v.size, title: v.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", tags: ["new"] };
+    const it = { repo: r.slug, sprint: v.sprint, id: "New", stage: "todo", size: v.size, title: v.title, next: "-", pr: "-", ci: "-", owner: "-", session: "-", tags: ["new"] };
     data.items.push(it);
-    edit(it, "add", v, `add “${v.title}”`, () => {});
+    edit(it, "add", v, `add "${v.title}"`, () => {});
   });
 };
 
