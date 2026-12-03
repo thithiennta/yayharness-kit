@@ -25,6 +25,7 @@
   - **Rule loaded every session** (`reporting.md`): ✅/❌ only for a command, test or browser step run in this session, with its output line or screenshot; otherwise ⏭️ not run and the command. Predictions are labelled `judgment:`.
   - **The edit hook guards a plan's Verify list:** a hand-written ✅ on a command item is refused (use `yayh verify <plan> --run --mark`), and on a manual item it needs `— proof: <command or screenshot> → <what it showed>`.
   - **`yayh verify --backfill` marks ⏭️ (not run) instead of ✅** on the unmarked items of done plans.
+  - **`/yay:fix` reports name what ran:** its report gives the regression test's command with its result line before and after the fix, and each check it ran with its result.
   - **Skill wording:** `/yay:implement` hand checks need proof; "pre-existing" failures need the failing line on the base (`/yay:implement`, `/yay:fix`); a reasoned fail-first is reported as `fail-first: reasoned, not run` (testing, e2e); the wp.org report templates no longer pre-fill ✔; `/yay:release` ticks a release-brief criterion only from a named run. A `--tag-only` bundle README says its UI check was confirmed in the release PR instead of leaving it unexplained.
 
 ## 0.30.0 (2026-12-02)
