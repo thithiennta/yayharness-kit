@@ -206,7 +206,7 @@ function rail(groups) {
     ${fill ? `<div class="r-fill">${fill}</div>` : ""}
     <div class="r-list">${list.slice(0, 40).map((i) => railRow(i, on)).join("") || `<p class="r-empty">${empty}</p>`}</div>
     ${list.length > 40 ? `<p class="r-empty">and ${list.length - 40} more</p>` : ""}
-    ${data.slots ? `<p class="r-foot">${data.slots.working} of ${data.slots.max} sessions working</p>` : ""}</aside>`;
+    ${data.slots ? `<p class="r-foot" title="Change it with: yayh session max <n>">Up to ${data.slots.max} sessions at once: ${data.slots.max - data.slots.working > 0 ? `${data.slots.max - data.slots.working} free` : "all busy, new ones queue"}</p>` : ""}</aside>`;
 }
 
 // A plugin card: its target version, what it needs now, then its sprints as folding chunks.
