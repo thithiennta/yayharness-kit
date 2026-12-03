@@ -38,7 +38,7 @@ Specs that prove what only a browser can prove, tagged with the artifact they pr
    - Check existing coverage first: the **Flows** table in `docs/knowledge/e2e.md`, `yayh e2e specs` and `yayh e2e specs <ID>`. Extend the flow's existing file instead of adding a near-copy. For a `"<flow>"` that is a `candidate` row, use its slug, locators source and `needs`.
 3. **Write.** Read `fixtures/test.ts`, `bin/setup-env.sh` and one existing spec, then write in their style, following `reference/e2e.md` (Writing specs). Read the plugin's templates and JS for the real labels, roles and `data-*` hooks. A spec written from guessed markup fails for the wrong reason.
 4. **Run** what you wrote or what `--run` named: `yayh e2e run --grep "@<ID>"` (add `--headed` if asked). Then:
-   - **New feature spec:** it must be able to fail. If you're on a feature branch, reason about why it fails on the base, or run it there in a temporary detached worktree when that's cheap.
+   - **New feature spec:** it must be able to fail. If you're on a feature branch, run it there in a temporary detached worktree when that's cheap; otherwise reason about why it fails on the base and report `fail-first: reasoned, not run`.
    - **Regression spec:** run it with the fix stashed: it must fail. Then pop the stash and run again: it must pass.
    - Re-run a passing new spec once more. Two greens in a row, with no retries used, is the bar.
 5. **Triage** each failure (`--triage`, or any failure in step 4). Read the error, the screenshot and trace in `<e2e.dir>/test-results/`, and `yayh e2e cli tail -n 100 wp-content/debug.log`. Then classify it:

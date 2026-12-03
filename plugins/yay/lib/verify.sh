@@ -46,13 +46,14 @@ _yay_verify_mark() {
   cat "$tmp" > "$1"; rm -f "$tmp"
 }
 
-# yay_verify_backfill -> "marked<TAB>path" for each done plan whose unmarked Verify items got ✅
+# yay_verify_backfill -> "marked<TAB>path" for each done plan whose unmarked Verify items got ⏭️
+# (not run: nothing here ran them, so they are not claimed as passed)
 yay_verify_backfill() {
   local root id st ti rel
   root="$(yay_repo_root)"
   yay_artifact_list plan --status=done | while IFS="$YAY_TAB" read -r id st ti rel; do
     rel="${rel:-$ti}"; [ -n "$rel" ] || continue
-    if _yay_verify_mark "$root/$rel" "*${YAY_TAB}✅"; then printf 'marked\t%s\n' "$rel"
+    if _yay_verify_mark "$root/$rel" "*${YAY_TAB}⏭️"; then printf 'marked\t%s\n' "$rel"
     elif [ $? != 1 ]; then yay_die "could not mark $rel"; fi
   done
 }
