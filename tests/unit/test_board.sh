@@ -128,3 +128,33 @@ test_board_sessions_prunes_old_and_ends_silent_ones() {
   assert_no_file "$YAY_HOME/sessions/old.tsv"
   assert_contains "$out" "quiet	/r	R-2	ended"
 }
+
+test_board_data_puts_teammates_open_prs_on_the_item_they_name() {
+  local p out d; p="$(_bpeers)"; export YAY_REPO="$p/alpha" YAY_BOARD_ME=me
+  d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  cat > "$d/prs.json" <<'EOS'
+[
+ {"number":21,"headRefName":"feat/p-3-wrap","author":{"login":"carol"},"state":"OPEN","isDraft":true,"body":"Wrap it.\n\n<!-- yay: R-2 P-3 -->\n"},
+ {"number":20,"headRefName":"feat/p-7-gift","author":{"login":"bob"},"state":"OPEN","isDraft":false,"body":"## What and why\r\n<!-- Link the artifact: R-<n> -->\r\nGift wrap for R-2.\r\n\r\n## Changes\r\n- unlike R-3\r\n"},
+ {"number":22,"headRefName":"chore/x","author":{"login":"dave"},"state":"OPEN","isDraft":false,"body":"## What and why\nR-1 and R-3 both.\n"},
+ {"number":23,"headRefName":"feat/old","author":{"login":"erin"},"state":"MERGED","isDraft":false,"body":"<!-- yay: R-3 P-9 -->"},
+ {"number":24,"headRefName":"feat/p-8-wish","author":{"login":"me"},"state":"OPEN","isDraft":false,"body":"<!-- yay: R-3 P-8 -->"},
+ {"number":12,"headRefName":"feat/p-1-coupons","author":{"login":"alice"},"state":"OPEN","isDraft":false,"body":""}
+]
+EOS
+  cat > "$d/gh" <<EOS
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "auth status") exit 0 ;;
+  "pr list") while [ "\$#" -gt 0 ]; do [ "\$1" = --jq ] && exec jq -r "\$2" "$d/prs.json"; shift; done ;;
+esac
+EOS
+  chmod +x "$d/gh"
+  out="$(PATH="$d:$PATH" "$YAYH" board data --today=2026-11-30)"
+  assert_contains "$out" "R-1	continue	M	Coupons · 0/1 tasks	/yay:implement P-1 --continue	12	-	alice	" "its own branch wins; dave's PR names two items, so neither"
+  assert_contains "$(printf '%s\n' "$out" | grep '	R-1	')" "	alice	-"
+  assert_contains "$(printf '%s\n' "$out" | grep '	R-2	')" "	21	-	carol	-	-	draft	"
+  assert_contains "$(printf '%s\n' "$out" | grep '	R-2	')" "	-	-	carol	1" "carol's hidden line, bob's What and why: newest shown, +1"
+  assert_contains "$(printf '%s\n' "$out" | grep '	R-3	')" "	24	-	me	"
+  assert_contains "$(printf '%s\n' "$out" | grep '	R-3	')" "	-	-	-	-" "your own PR doesn't take it; the merged one doesn't count"
+}

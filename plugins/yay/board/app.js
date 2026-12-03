@@ -114,8 +114,10 @@ function inView(it) {
   return it.sprint === want;
 }
 
-// A teammate claimed it: their board started it, so yours doesn't offer to.
-const taken = (it) => !!it.claim && it.claim !== "-" && (!it.session || it.session === "-");
+// A teammate claimed it from their board, or has a PR open for it: yours doesn't offer to start it.
+const takenBy = (it) => (it.claim && it.claim !== "-" ? it.claim.split(",")[0] : it.prby && it.prby !== "-" ? it.prby : "");
+const taken = (it) => !!takenBy(it) && (!it.session || it.session === "-");
+const takenWhy = (it) => (it.claim && it.claim !== "-" ? `claimed by @${takenBy(it)}` : `PR #${it.pr} by @${takenBy(it)}`);
 
 function action(it) {
   if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
@@ -135,6 +137,7 @@ function action(it) {
 
 const PRS = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" };
 const CIS = { pass: "Checks passing", fail: "Checks failing", pending: "Checks running" };
+const prBits = (it) => it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") + (it.more && it.more !== "-" ? `<span class="more" title="More open pull requests name this item">+${esc(it.more)} PR</span>` : "") : "";
 const prBadge = (n, st) => `<span class="prb ${esc(st)}" title="Pull request ${PRS[st] ? PRS[st].toLowerCase() : ""}">${ic[st] || ic.pr}${n === null ? PRS[st] : "#" + esc(n)}</span>`;
 const ciBadge = (c) => `<span class="cib ${c}" title="${CIS[c]}">${ic[c]}</span>`;
 
@@ -142,14 +145,12 @@ function card(it) {
   const a = action(it);
   const k = col(it);
   const sess = SESS[it.session];
-  const ci = CIS[it.ci] ? it.ci : "";
-  const st = PRS[it.prstate] ? it.prstate : "open";
   const meta = [
     it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
     it.target && it.target !== "-" ? `<span class="ver" title="Target version">${ic.tag}v${esc(it.target)}</span>` : "",
-    it.pr && it.pr !== "-" ? prBadge(it.pr, st) + (ci ? ciBadge(ci) : "") : "",
+    prBits(it),
     sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
-    taken(it) ? `<span class="pill taken" title="Claimed by @${esc(it.claim.split(",").join(", @"))}">Taken by @${esc(it.claim.split(",")[0])}</span>` : "",
+    taken(it) ? `<span class="pill taken" title="${esc(takenWhy(it))}">Taken by @${esc(takenBy(it))}</span>` : "",
     it.owner && it.owner !== "-" ? avatar(it.owner) : "",
   ].join("");
   const b = busy.get(key(it));
@@ -229,7 +230,7 @@ function nowRow(it, why, age, act) {
   const a = act || action(it), b = busy.get(key(it)), k = col(it);
   return `<div class="nrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     ${glyph(k)}<span class="n-main"><span class="n-head"><span class="n-plug">${esc(repo(it.repo).name)}</span><span class="n-id">${esc(it.id)}</span><span class="n-title">${esc(it.title)}</span></span>${why ? `<span class="n-why">${esc(why)}</span>` : ""}</span>
-    ${it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") : ""}
+    ${prBits(it)}
     ${age ? `<span class="n-age">${age}</span>` : ""}
     ${b ? `<span class="c-busy">${spin}${esc(b)}</span>` : a ? `<button class="act ${a[0]}" data-do="${act ? a[2] : "main"}">${a[1]}</button>` : ""}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
@@ -318,11 +319,11 @@ function listRow(it) {
   const a = action(it), b = busy.get(key(it)), k = col(it);
   const note = it.session === "waiting" ? (it.ask && it.ask !== "-" ? it.ask : "Needs your answer")
     : it.session === "stalled" ? `No activity for ${ago(it.active)}` : it.session === "idle" ? "Your turn"
-    : taken(it) ? `Taken by @${it.claim.split(",")[0]}` : "";
+    : taken(it) ? `Taken: ${takenWhy(it)}` : "";
   const live = it.session && it.session !== "-";
   return `<div class="lrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     ${glyph(k)}<span class="l-id">${esc(it.id)}</span><span class="l-title">${esc(it.title)}${note ? `<span class="l-note${URGENT.test(it.session) ? " hot" : ""}">${esc(note)}</span>` : ""}</span>
-    <span class="l-meta">${it.size && it.size !== "-" ? `<span class="size">${esc(it.size)}</span>` : ""}${it.target && it.target !== "-" ? `<span class="ver">${ic.tag}v${esc(it.target)}</span>` : ""}${it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") : ""}${/^(running|open)$/.test(it.session) ? `<span class="claude s-${esc(it.session)}" title="${SESS[it.session]}"><i></i></span>` : ""}${it.owner && it.owner !== "-" ? avatar(it.owner) : ""}</span>
+    <span class="l-meta">${it.size && it.size !== "-" ? `<span class="size">${esc(it.size)}</span>` : ""}${it.target && it.target !== "-" ? `<span class="ver">${ic.tag}v${esc(it.target)}</span>` : ""}${prBits(it)}${/^(running|open)$/.test(it.session) ? `<span class="claude s-${esc(it.session)}" title="${SESS[it.session]}"><i></i></span>` : ""}${it.owner && it.owner !== "-" ? avatar(it.owner) : ""}</span>
     ${b ? `<span class="c-busy">${spin}${esc(b)}</span>` : live && a ? `<button class="act ${a[0]}" data-do="main">${a[1]}</button>` : ""}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
@@ -446,7 +447,7 @@ function itemMenu(btn, it) {
   const inQueue = (data.queue || []).some((q) => q.repo === it.repo && q.id === it.id);
   if (inQueue) e.push({ icon: ic.later, label: "Remove from the queue", run: () => onCard(it, "Removing…", () => api.unqueue(it.repo, it.id)) });
   else if ((!it.session || it.session === "-") && (action(it) || [])[2] === "start") e.push({ icon: ic.later, label: "Add to the queue", run: () => onCard(it, "Queueing…", () => queueItems([it])) });
-  if (taken(it) && it.stage !== "done") e.push({ icon: ic.play, label: `Start anyway (claimed by @${it.claim.split(",")[0]})…`, run: () => ask(`Start ${it.id} anyway?`, `<p>@${esc(it.claim.split(",").join(", @"))} claimed it from their board. Check with them first, or you may do the same work twice.</p>`, "Start anyway", () => sessionDo("start", it, true), true) });
+  if (taken(it) && it.stage !== "done") e.push({ icon: ic.play, label: `Start anyway (${takenWhy(it)})…`, run: () => ask(`Start ${it.id} anyway?`, `<p>${it.claim && it.claim !== "-" ? `@${esc(it.claim.split(",").join(", @"))} claimed it from their board` : `@${esc(it.prby)} has PR #${esc(it.pr)} open for it`}. Check with them first, or you may do the same work twice.</p>`, "Start anyway", () => sessionDo("start", it, true), true) });
   if (it.mine === "yes" && (!it.session || it.session === "-")) e.push({ icon: ic.drop, label: "Release my claim", run: () => onCard(it, "Releasing…", async () => { await api.session("unclaim", it.repo, it.id); toast(`Released ${it.id}: teammates can take it`); }) });
   if (it.session && it.session !== "-") e.push({ icon: ic.stop, label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>The tmux window closes. You can pick the conversation up again with <b>claude --resume</b>.</p>`, "Stop session", () => sessionDo("stop", it), true) });
   menu(btn, e.length ? e : [{ label: "No actions for this item", run: () => {} }]);

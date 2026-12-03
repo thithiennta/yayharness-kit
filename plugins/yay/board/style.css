@@ -241,3 +241,4 @@ svg.g{color:var(--sc)}
 .chip:hover{background:var(--hover)}
 .quiet-line{display:block;width:100%;text-align:left;margin:0 0 16px;padding:10px 14px;border:1px dashed var(--line2);border-radius:12px;color:var(--sub);font-size:13px;break-inside:avoid}
 .quiet-line:hover{background:var(--hover)}
+.more{font-size:12px;font-weight:600;color:var(--sub);white-space:nowrap}

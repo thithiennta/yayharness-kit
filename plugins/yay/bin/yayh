@@ -68,7 +68,8 @@ Where am I (all work in flight, every worktree)
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
                                    size, title, next, pr, ci, owner, session, target, prstate, ask, since, active, claim,
-                                   mine (TSV; PRs, CI and claims cached 120 s)
+                                   mine, prby (a teammate's open PR on it), more (other open PRs naming it) (TSV; PRs,
+                                   CI and claims cached 120 s)
 
   session start|jump|stop <id> [--repo=<slug>] [--yes] [--force]
                                    a tmux window <slug>/<id> in the `yay` tmux session running Claude on the item's

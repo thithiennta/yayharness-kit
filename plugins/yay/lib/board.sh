@@ -56,10 +56,17 @@ _yay_board_items() {
   rm -rf "$t"
 }
 
-# _yay_board_prs <repo> -> branch number ci owner state, one per recent PR, open ones first
-# (ci: pass|fail|pending|-; state: open|draft|merged|closed).
+# _yay_board_prs <repo> -> branch number ci owner state items, one per recent PR, open ones first
+# (ci: pass|fail|pending|-; state: open|draft|merged|closed; items: an open PR's R-ids, from the
+# <!-- yay: … --> line `yayh pr open` writes, else the one R-id its "What and why" names, else -).
 _yay_board_prs() {
-  (cd "$1" && gh pr list --state all --limit 200 --json number,headRefName,author,statusCheckRollup,isDraft,state --jq '
+  (cd "$1" && gh pr list --state all --limit 200 --json number,headRefName,author,statusCheckRollup,isDraft,state,body --jq '
+    def items: (.body // "" | gsub("\r"; "")) as $b
+      | ([$b | scan("<!--\\s*yay:[^>]*-->")] | join(" ")) as $m
+      | if $m != "" then [$m | scan("\\bR-[0-9]+\\b")] | unique
+        else ([$b | gsub("<!--[\\s\\S]*?-->"; "") | (split("## What and why")[1] // "") | (split("\n## ")[0] // "") | scan("\\bR-[0-9]+\\b")] | unique) as $w
+          | if ($w | length) == 1 then $w else [] end end
+      | if length == 0 then "-" else join(",") end;
     sort_by(.state != "OPEN") | .[] | ((.statusCheckRollup // []) | map(.conclusion // .state // "PENDING")) as $c
     | [.headRefName, (.number | tostring),
        (if ($c | length) == 0 then "-"
@@ -67,7 +74,8 @@ _yay_board_prs() {
         elif all($c[]; . == "SUCCESS" or . == "NEUTRAL" or . == "SKIPPED") then "pass"
         else "pending" end),
        .author.login,
-       (if .state == "OPEN" then (if .isDraft then "draft" else "open" end) else (.state | ascii_downcase) end)] | @tsv') 2>/dev/null
+       (if .state == "OPEN" then (if .isDraft then "draft" else "open" end) else (.state | ascii_downcase) end),
+       (if .state == "OPEN" then items else "-" end)] | @tsv') 2>/dev/null
 }
 
 # Claims: starting an item pushes an empty branch yay/claim/<id>/<login> to origin, so every teammate's
@@ -191,7 +199,7 @@ EOT
   while [ "$n" -lt "$i" ]; do
     n=$((n + 1)); repo="$(cat "$t/$n")"; key="$dir/$(_yay_board_key "$repo")"
     prs="$key.gh.tsv"; { [ -f "$prs" ] && [ -z "${YAY_BOARD_NO_GH:-}" ]; } || prs=/dev/null
-    me=""; [ ! -s "$key.claims" ] || me="$(_yay_board_me)"
+    me=""; { [ -s "$key.claims" ] || grep -q '	\(open\|draft\)	' "$prs" 2>/dev/null; } && me="$(_yay_board_me)"
     YAY_BOARD_CLAIMS="$(cat "$key.claims" 2>/dev/null || true)" awk -F '\t' -v OFS='\t' -v slug="$(yay_plugin_slug "$repo")" -v repo="$repo" -v me="$me" '
       BEGIN {
         k = split(ENVIRON["YAY_BOARD_CLAIMS"], L, "\n")
@@ -200,11 +208,19 @@ EOT
         for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == repo && c[4] != "ended" && !(c[3] in ss)) { ss[c[3]] = c[4]; sn[c[3]] = c[7]; sc[c[3]] = c[8]; sa[c[3]] = c[9] } }
         k = split(ENVIRON["YAY_BOARD_WINS"], L, "\n"); for (j = 1; j <= k; j++) win[L[j]] = 1
       }
-      FILENAME == ARGV[1] && ARGV[1] != "/dev/null" { if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5; next }
+      FILENAME == ARGV[1] && ARGV[1] != "/dev/null" {
+        if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5
+        k = split($6 == "-" ? "" : $6, L, ","); for (j = 1; j <= k; j++) byid[L[j]] = byid[L[j]] " " $2
+        next
+      }
       {
         p = $8; if ($7 != "-" && ($7 in prb)) p = prb[$7]
+        # An open PR that names the item (someone else'"'"'s branch) when its own branch has none open.
+        n = split(byid[$2], L, " "); more = 0
+        if (n && !(pst[p] ~ /^(open|draft)$/)) { p = L[1]; more = n - 1 } else for (j = 1; j <= n; j++) if (L[j] != p) more++
+        by = (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] != me) ? own[p] : "-"
         o = (p in own) ? own[p] : ($2 in cl) ? cl[$2] : ($2 in mine) ? me : "-"; sub(/,.*/, "", o)
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : "-")
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : "-"), by, (more ? more : "-")
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"
@@ -218,7 +234,7 @@ _yay_board_lines() {
       pr = $8 == "-" ? "" : "#" $8 ($13 == "-" ? "" : " " $13) ($9 == "-" ? "" : " " $9)
       sp = $2 ~ /^[0-9]+$/ ? "S" $2 : $2
       st = $4 ~ /^(decide|plan)$/ ? "brainstormed" : $4 ~ /^(implement|draft|ready)$/ ? "planned" : $4 ~ /^(continue|in-progress|debug|fix)$/ ? "building" : $4 ~ /^(finished|in-review)$/ ? "review" : $4 == "brainstorm" ? "todo" : $4
-      print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %-8.8s %s  %s%s", $1, sp, $3, st, badge($11), $5 == "-" ? "" : $5, $12 == "-" ? "" : "v" $12, $6, pr, ($17 == "" || $17 == "-" ? "" : "  @" $17))
+      print $1, $3, $8, sprintf("%-14.14s %-6s %-6s %-12.12s %s %-2s %-8.8s %s  %s%s%s", $1, sp, $3, st, badge($11), $5 == "-" ? "" : $5, $12 == "-" ? "" : "v" $12, $6, pr, ($17 == "" || $17 == "-" ? "" : "  @" $17), ($19 == "" || $19 == "-" ? "" : "  PR by @" $19))
     }'
 }
 
@@ -228,6 +244,7 @@ yay_board_preview() {
   YAY_REPO="$repo" yay_board_data 2>/dev/null | awk -F '\t' -v i="$2" '$3 == i {
     printf "%s  %s\nstage: %s · size: %s · sprint: %s · target: %s\nnext:  %s\n", $3, $6, $4, $5, $2, $12, $7
     if ($8 != "-") printf "PR:    #%s  CI: %s  by %s\n", $8, $9, $10
+    if ($19 != "" && $19 != "-") printf "Taken: %s has PR #%s open for it%s\n", $19, $8, ($20 == "-" ? "" : " (+" $20 " more PR)")
     if ($17 != "" && $17 != "-") printf "Taken: %s claimed it (start it anyway: yayh session start %s --force)\n", $17, $3
     if ($11 != "-") printf "Claude: %s%s\n", ($11 == "idle" ? "your turn" : $11), ($14 == "-" ? "" : " · " $14)
     exit }'
