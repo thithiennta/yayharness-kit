@@ -92,6 +92,8 @@ const api = {
   unqueue: (repo, id) => call("POST", "/api/session/unqueue", { repo, id }),
   session: (op, repo, id, opts) => call("POST", "/api/session/" + op, { repo, id, ...(opts || {}) }),
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
+  run: (body) => call("POST", "/api/run", body),
+  runOp: (op, id) => call("POST", "/api/run/" + op, id ? { id } : {}),
 };
 
 async function call(method, url, body) {
@@ -233,7 +235,7 @@ function rail(groups) {
   const fill = on === "ready" && list.length && data.slots ? `<button class="btn fill" data-do="fill" data-n="${Math.min(free || 1, list.length)}" title="Start the top items, one per plugin in turn, or queue them when every slot is busy">${ic.play}${free ? `Start next ${Math.min(free, list.length)}` : "Queue the next one"}</button>` : "";
   const empty = { needs: "Nothing needs you right now.", ready: "Nothing ready in this sprint.", working: "No Claude session working.", waiting: "Nothing waiting on others." }[on];
   return `<aside class="rail"><div class="r-tabs" role="tablist">${groups.map(([k, name, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === on}" class="${k === "needs" && l.length ? "hot" : ""}">${name}<span class="n">${l.length}</span></button>`).join("")}</div>
-    ${fill ? `<div class="r-fill">${fill}</div>` : ""}
+    ${fill ? `<div class="r-fill">${fill}</div>` : ""}${on === "working" && data.run && data.run.live ? `<p class="r-run">Run: ${esc(RUN[data.run.mode] ? RUN[data.run.mode][1] : data.run.mode)} ${esc(repo(data.run.repo).name)} ${esc(data.run.scope.replace(/^sprint=/, "Sprint ").replace(/^target=/, "v"))}</p>` : ""}
     <div class="r-list">${list.slice(0, 40).map((i) => railRow(i, on)).join("") || `<p class="r-empty">${empty}</p>`}</div>
     ${list.length > 40 ? `<p class="r-empty">and ${list.length - 40} more</p>` : ""}
     ${data.slots ? `<p class="r-foot" title="Change it with: yayh session max <n>">Up to ${data.slots.max} sessions at once: ${data.slots.max - data.slots.working > 0 ? `${data.slots.max - data.slots.working} free` : "all busy, new ones queue"}</p>` : ""}</aside>`;
@@ -261,6 +263,57 @@ function itemRow(it) {
   </div>`;
 }
 
+// Run a sprint one item at a time (yayh session run): which runs a sprint's items allow, and its strip.
+const RUN = { brainstorm: ["Brainstorm the sprint", "Brainstorming"], plan: ["Plan the sprint", "Planning"], build: ["Build the sprint", "Building"], items: ["Finish each item", "Finishing each item of"] };
+function runModes(rows) {
+  const n = { brainstorm: 0, plan: 0, build: 0, items: 0 };
+  for (const i of rows) {
+    if (!/^R-/.test(i.id) || isDone(i) || col(i) === "review") continue;
+    n.items++;
+    const m = (i.next || "").match(/^\/yay:(brainstorm|plan|implement)\b/);
+    if (m) n[m[1] === "implement" ? "build" : m[1]]++;
+  }
+  return Object.fromEntries(Object.entries(n).filter(([, c]) => c));
+}
+function runStrip(r) {
+  const x = data.run;
+  if (!x || x.repo !== r.slug) return "";
+  const done = x.items.filter((i) => i.state === "done").length, skipped = x.items.filter((i) => i.state === "skipped").length;
+  const cur = x.items.find((i) => i.state !== "done" && i.state !== "skipped");
+  const what = `${RUN[x.mode] ? RUN[x.mode][1] : x.mode} ${x.scope.replace(/^sprint=/, "Sprint ").replace(/^target=/, "v")}`;
+  if (!x.live) {
+    if (!cur && Date.now() - Date.parse(x.started) > 864e5) return "";
+    return `<div class="p-run end"><span>${esc(what)}: ${cur ? `stopped at ${esc(cur.id)}` : "finished"} · ${done} done${skipped ? `, ${skipped} skipped` : ""}</span></div>`;
+  }
+  const wait = cur && cur.state === "waiting";
+  const it = cur && find(r.slug, cur.id);
+  return `<div class="p-run${wait ? " hot" : ""}"${cur ? ` data-repo="${esc(r.slug)}" data-id="${esc(cur.id)}"` : ""}><span>${wait ? `Waiting for you at ${esc(cur.id)}: ${esc(cur.reason)}` : `${esc(what)} · ${done}/${x.items.length} done${cur ? ` · ${esc(cur.id)} ${cur.state === "running" ? "running" : "next"}` : ""}`}</span>
+    ${wait && it && live(it) ? `<button class="act answer" data-do="jump">${ic.jump}Answer</button>` : ""}${wait ? `<button class="act" data-do="runskip">Skip</button>` : ""}<button class="act" data-do="runstop">${ic.stop}Stop</button></div>`;
+}
+function runMenu(b) {
+  const r = repo(b.dataset.repo), n = b.dataset.sp;
+  const modes = runModes(data.items.filter((i) => i.repo === r.slug && spOf(i) === n));
+  menu(b, [`${r.name} · ${n === "later" ? "Later" : "Sprint " + n}`, ...Object.entries(modes).map(([m, c]) => ({ icon: ic.play, label: `${RUN[m][0]} · ${c}`, run: () => runAsk(r, n, m) }))]);
+}
+async function runAsk(r, n, mode) {
+  const body = { repo: r.slug, mode, sprint: n };
+  let p;
+  try { p = await api.run(body); } catch (err) { return toast(err.message); }
+  const chain = (id) => p.chains.filter((c) => c.id === id).map((c) => ` <i>builds on ${esc(c.dep)}</i>`).join("");
+  ask(`${RUN[mode][0]}: ${r.name}, ${n === "later" ? "Later" : "Sprint " + n}`,
+    `<p>${p.items.length} item${p.items.length === 1 ? "" : "s"}, one at a time, each in its own Claude session. When one asks you something or stops short, the run waits for you.</p>
+    <ol class="run-list">${p.items.map((i) => `<li><b>${esc(i.id)}</b> ${esc(i.title)}${chain(i.id)}</li>`).join("")}</ol>
+    ${p.skips.length ? `<p>Skipped: ${p.skips.map((s) => `${esc(s.id)} (${esc(s.reason)})`).join(", ")}</p>` : ""}`,
+    "Start the run", async () => {
+      try { await api.run({ ...body, yes: true }); toast(`Run started: ${RUN[mode][0].toLowerCase()}`); } catch (err) { toast(err.message); }
+      refresh(true);
+    });
+}
+async function runDo(op, id) {
+  try { await api.runOp(op, id); toast(op === "stop" ? "Run stopped: the sessions stay open" : "Skipped: the run goes on"); } catch (err) { toast(err.message); }
+  refresh(true);
+}
+
 function plugCard(r, items) {
   const open = items.filter((i) => i.stage !== "shipped");
   const hot = open.filter((i) => URGENT.test(i.session)).concat(open.filter((i) => failing(i) && !URGENT.test(i.session)));
@@ -285,8 +338,9 @@ function plugCard(r, items) {
     const name = n === "later" ? "Later" : n === "-" ? "No sprint" : `Sprint ${n}`;
     const sum = n === "later" || n === "-" ? `${all.length} item${all.length === 1 ? "" : "s"}` : done === all.length ? "Done" : `${done}/${all.length} done`;
     const k = n !== "later" && n !== "-" && done === all.length ? "done" : n === r.current ? "work" : ended ? "need" : "todo";
-    return `<div class="chunk${isOpen ? " open" : ""}"><button class="ch-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}"${rows.length ? "" : " disabled"}>
-      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${dot(k)}<b>${name}</b><span>${sum}</span>${sp ? `<span class="ch-dates">${fmt(sp.start)} – ${fmt(sp.end)}${n === r.current ? " · now" : ""}</span>` : ""}</button>
+    const canRun = n !== "-" && !(data.run && data.run.live) && Object.keys(runModes(rows)).length;
+    return `<div class="chunk${isOpen ? " open" : ""}"><div class="ch-bar"><button class="ch-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}"${rows.length ? "" : " disabled"}>
+      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${dot(k)}<b>${name}</b><span>${sum}</span>${sp ? `<span class="ch-dates">${fmt(sp.start)} – ${fmt(sp.end)}${n === r.current ? " · now" : ""}</span>` : ""}</button>${canRun ? `<button class="act ch-run" data-do="runmenu" data-repo="${esc(r.slug)}" data-sp="${esc(n)}" aria-haspopup="menu" title="Run this sprint one item at a time">${ic.play}Run</button>` : ""}</div>
       ${isOpen ? `<div class="ch-list">${rows.map(itemRow).join("")}</div>` : ""}</div>`;
   }).join("");
   const cur = r.sprints.find((x) => x.n === r.current);
@@ -295,6 +349,7 @@ function plugCard(r, items) {
     <header class="p-head"><h2>${esc(r.name)}</h2>${state[1] ? `<span class="p-state">${state[1]}</span>` : ""}</header>
     <p class="p-target">${t ? `Target ${esc(t.v)} <span>${t.done}/${t.total} done</span>` : "No target version"}</p>
     ${cur ? `<p class="p-sprint">Sprint ${esc(cur.n)} · ${fmt(cur.start)} – ${fmt(cur.end)}<span class="cap${used > r.capacity ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used}/${r.capacity} days</span></p>` : ""}
+    ${runStrip(r)}
     ${top ? `<div class="p-now ${hot[0] ? "hot" : working[0] ? "work" : ""}" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}"><span>${line}</span>${busy.get(key(top)) ? spin : (ta ? `<button class="act ${ta[0] || "go"}" data-do="${ta[2]}">${ta[1]}</button>` : "") + peek(top, ta)}</div>` : ""}
     ${body || `<p class="p-empty">No items</p>`}
   </section>`;
@@ -587,6 +642,9 @@ function onClick(e) {
   if (b.dataset.do === "quiet") { showQuiet = !showQuiet; return render(); }
   if (b.dataset.do === "fold") { folds.set(b.dataset.g, b.getAttribute("aria-expanded") !== "true"); return render(); }
   if (/^(fill|start|jump|next|pr|unqueue)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
+  if (b.dataset.do === "runmenu") return runMenu(b);
+  if (b.dataset.do === "runstop") return ask("Stop the run?", "<p>Nothing new starts. The items' Claude sessions stay open.</p>", "Stop the run", () => runDo("stop"), true);
+  if (b.dataset.do === "runskip") return runDo("skip", b.closest("[data-id]")?.dataset.id);
   if (b.dataset.do === "fill") {
     const ready = railGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);
     return onButton(b, "Starting…", () => queueItems(ready));

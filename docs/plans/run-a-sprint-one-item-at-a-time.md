@@ -85,7 +85,7 @@ Done means:
   - `POST /api/run/stop` and `POST /api/run/skip`.
   - Fixed arguments only, the same way as `session()`.
 
-- [ ] T4 **Board page.** Files: `plugins/yay/board/app.js`, `plugins/yay/board/style.css` [size: M]
+- [x] T4 **Board page.** Files: `plugins/yay/board/app.js`, `plugins/yay/board/style.css` [size: M]
   - **Run menu** on each sprint chunk header: the modes that have items ("Brainstorm the sprint · 5", "Plan…", "Build…", "Finish each item · 7"). It calls `/api/run` without `yes`, shows the list, the skipped items and the chains in a confirm, then calls again with `yes`.
   - **Strip** on the plugin card:
     - running: "Planning Sprint 3 · 2/5 · R-7 running";
