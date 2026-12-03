@@ -157,7 +157,8 @@ EOS
   assert_contains "$(printf '%s\n' "$out" | grep '	R-2	')" "	21	-	carol	-	-	draft	"
   assert_contains "$(printf '%s\n' "$out" | grep '	R-2	')" "	-	-	carol	1" "carol's hidden line, bob's What and why: newest shown, +1"
   assert_contains "$(printf '%s\n' "$out" | grep '	R-3	')" "	24	-	me	"
-  assert_contains "$(printf '%s\n' "$out" | grep '	R-3	')" "	-	-	-	-" "your own PR doesn't take it; the merged one doesn't count"
+  assert_eq "- pr - -" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-3" { print $17, $18, $19, $20 }')" "your own PR doesn't take it but marks it yours; the merged one doesn't count"
+  assert_eq "- -" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-2" { print $17, $18 }')" "a teammate's PR isn't yours"
 }
 
 test_board_data_links_each_items_files_on_github_once_pushed() {

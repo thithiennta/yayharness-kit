@@ -121,6 +121,9 @@ const current = (it) => spOf(it) === repo(it.repo).current || it.sprint === "-";
 // A teammate claimed it from their board, or has a PR open for it: yours doesn't offer to start it.
 const takenBy = (it) => (it.claim && it.claim !== "-" ? it.claim.split(",")[0] : it.prby && it.prby !== "-" ? it.prby : "");
 const taken = (it) => !!takenBy(it) && !live(it);
+// Yours: you claimed it, your open PR names it, or a session on this machine works on it.
+const isMine = (it) => it.mine === "yes" || it.mine === "pr" || live(it);
+const YOU = `<span class="you" title="You're on it">You</span>`;
 const takenWhy = (it) => (it.claim && it.claim !== "-" ? `claimed by @${takenBy(it)}` : `PR #${it.pr} by @${takenBy(it)}`);
 
 function action(it) {
@@ -203,7 +206,7 @@ function railRow(it, g) {
   const note = it._q ? `#${it._q} in the queue: starts when a slot frees up` : g === "waiting" && !taken(it) ? `PR #${it.pr} waits for review` : why(it);
   const age = g === "needs" || it._q ? ago(it.session === "stalled" ? it.active : it.since) : "";
   return `<div class="rrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note ? `<span class="r-why">${esc(note)}</span>` : ""}</span>
+    ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${isMine(it) ? YOU : ""}${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note ? `<span class="r-why">${esc(note)}</span>` : ""}</span>
     ${b ? `<span class="c-busy">${spin}</span>` : a ? `<button class="act ${a[0]}" data-do="${a[2]}" title="${esc(a[1].replace(/<svg[\s\S]*?<\/svg>/, ""))}">${a[1]}</button>` : ""}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
@@ -240,7 +243,7 @@ function itemRow(it) {
   const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
   return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
     ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
-    ${STEP[col(it)] ? `<span class="i-stage st-${col(it)}">${STEP[col(it)]}</span>` : ""}${b ? spin : ""}${prLink(it)}${takenBy(it) && !live(it) ? avatar(takenBy(it)) : ""}
+    ${STEP[col(it)] ? `<span class="i-stage st-${col(it)}">${STEP[col(it)]}</span>` : ""}${b ? spin : ""}${prLink(it)}${isMine(it) ? YOU : takenBy(it) ? avatar(takenBy(it)) : ""}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
@@ -321,7 +324,7 @@ function card(it) {
     prBits(it),
     sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
     taken(it) ? `<span class="pill taken" title="${esc(takenWhy(it))}">Taken by @${esc(takenBy(it))}</span>` : "",
-    it.owner && it.owner !== "-" ? avatar(it.owner) : "",
+    isMine(it) ? YOU : it.owner && it.owner !== "-" ? avatar(it.owner) : "",
   ].join("");
   return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
@@ -404,7 +407,7 @@ function render() {
 }
 
 function legend() {
-  $("legend").innerHTML = DOTS.map(([k, l]) => `<li>${dot(k)}${l}</li>`).join("") + `<li class="lg-note">hover an item for its size, version and state</li>`;
+  $("legend").innerHTML = DOTS.map(([k, l]) => `<li>${dot(k)}${l}</li>`).join("") + `<li>${YOU}you're on it</li><li class="lg-note">hover an item for its size, version and state</li>`;
 }
 
 // An item's brief, brainstorm, bug and plans: kind:id:url from the server, url - until it's on GitHub.
@@ -431,7 +434,7 @@ function drawer() {
     return `<li class="step ${st} st-${k}"><i aria-hidden="true"></i><span>${esc(names[k] || name)}</span>${f ? `<span class="s-files">${f}</span>` : ""}</li>`;
   }).join("");
   const a = action(it), w = why(it), b = busy.get(key(it));
-  const meta = [it.size !== "-" && it.size ? `Size ${esc(it.size)}` : "", it.target !== "-" && it.target ? `v${esc(it.target)}` : "", spOf(it) === "later" ? "Later" : spOf(it) && spOf(it) !== "-" ? `Sprint ${esc(spOf(it))}` : "", takenBy(it) ? `Taken: ${esc(takenWhy(it))}` : it.owner && it.owner !== "-" ? `@${esc(it.owner)}` : ""].filter(Boolean).join(" · ");
+  const meta = [it.size !== "-" && it.size ? `Size ${esc(it.size)}` : "", it.target !== "-" && it.target ? `v${esc(it.target)}` : "", spOf(it) === "later" ? "Later" : spOf(it) && spOf(it) !== "-" ? `Sprint ${esc(spOf(it))}` : "", isMine(it) ? "You're on it" : takenBy(it) ? `Taken: ${esc(takenWhy(it))}` : it.owner && it.owner !== "-" ? `@${esc(it.owner)}` : ""].filter(Boolean).join(" · ");
   return `<div class="dr-in" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     <div class="dr-head"><span>${esc(repo(it.repo).name)}</span><b>${esc(it.id)}</b><button class="dr-x" data-do="close" aria-label="Close">×</button></div>
     <h2 class="dr-title">${esc(it.title)}</h2>

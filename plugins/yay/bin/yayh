@@ -68,7 +68,7 @@ Where am I (all work in flight, every worktree)
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
                                    size, title, next, pr, ci, owner, session, target, prstate, ask, since, active, claim,
-                                   mine, prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url) (TSV; PRs,
+                                   mine (yes: you claimed it, pr: your open PR names it), prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url) (TSV; PRs,
                                    CI and claims cached 120 s)
 
   session start|jump|stop <id> [--repo=<slug>] [--yes] [--force]

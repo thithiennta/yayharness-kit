@@ -197,7 +197,8 @@ yay_board_sessions() {
 # yay_board_data [--repos=all|a,b] [--refresh] [--today=] ->
 #   repo sprint id stage size title next pr ci owner session target prstate ask since active claim mine
 #   prby more rank docs (docs: as _yay_board_items prints them)
-# (owner: the PR's author, else who claimed it; claim: teammates who claimed it; mine: yes when you did).
+# (owner: the PR's author, else who claimed it; claim: teammates who claimed it; mine: yes when you
+# claimed it, pr when only your open PR names it).
 yay_board_data() {
   local a repos="" refresh="" today_arg="" dir t i=0 n repo key prs me
   for a in "$@"; do
@@ -230,7 +231,7 @@ yay_board_data() {
       if _yay_board_claiming "$repo" && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.claims")" -ge 120 ]; }; then
         # Your claims on items that left the board (shipped, dropped) are released.
         me="$(_yay_board_me)"; on="$key.tsv"; [ -f "$on" ] || { on=/dev/null; me=""; }
-        _yay_board_claims "$repo" | awk -F '\t' -v OFS='\t' -v me="$me" 'FILENAME == ARGV[1] { if ($3 != "shipped") on[$2] = 1; next } me != "" && $2 == me && !($1 in on) { print $1 > "/dev/stderr"; next } { print }' "$on" - \
+        _yay_board_claims "$repo" | awk -F '\t' -v OFS='\t' -v me="$me" 'FILENAME == ARGV[1] { if ($3 != "shipped") { on[$2] = 1; k++ }; next } me != "" && k && $2 == me && !($1 in on) { print $1 > "/dev/stderr"; next } { print }' "$on" - \
           2> "$key.claims.gone" > "$key.claims.$$"
         while IFS= read -r gone; do _yay_board_claim "$repo" "$gone" --release; done < "$key.claims.gone"
         mv "$key.claims.$$" "$key.claims"; rm -f "$key.claims.gone"
@@ -268,7 +269,7 @@ EOT
         if (n && !(pst[p] ~ /^(open|draft)$/)) { p = L[1]; more = n - 1 } else for (j = 1; j <= n; j++) if (L[j] != p) more++
         by = (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] != me) ? own[p] : "-"
         o = (p in own) ? own[p] : ($2 in cl) ? cl[$2] : ($2 in mine) ? me : "-"; sub(/,.*/, "", o)
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11)
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11)
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"
