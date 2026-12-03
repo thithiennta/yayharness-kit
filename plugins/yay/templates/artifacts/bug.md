@@ -24,6 +24,9 @@ created: {{today}}
 ## Root cause
 <!-- `file:line` evidence, why it happens, and when it started (commit or version). Confidence: high | medium | low. -->
 
+**Why now:** <!-- what changed that made it appear: a commit, a version, a setting, a new integration -->
+**Blast radius:** <!-- other flows that run the same code; /yay:fix checks them again -->
+
 ## Fix options
 1.
 

@@ -83,7 +83,7 @@ test_no_origin_keeps_local_links_only() {
 
 test_checks_warn_on_artifact_paths_in_backticks() {
   export YAY_REPO; YAY_REPO="$(_lrepo)"
-  local p out; p="$("$YAYH" artifact new plan "Express checkout")"
+  local p out; p="$("$YAYH" artifact new plan "Express checkout")"; : > "$YAY_REPO/docs/plans/other.md"
   cat >> "$YAY_REPO/$p" <<'EOF'
 See `docs/brainstorms/2026-11-01-x.md` for the options.
 EOF
