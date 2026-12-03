@@ -158,3 +158,13 @@ test_board_web_retargets_through_yayh() { # P-11
   assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","pr":"12"}' "$B/api/pr/retarget")" "yayh refuses: gh can't read it"
   _web_stop
 }
+
+test_board_web_pulls_through_yayh() {
+  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
+  local p B; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
+  _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"../alpha"}' "$B/api/pull")" "bad repo"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha"}' "$B/api/pull")" "yayh refuses: no origin to pull from"
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board")" '"behind":{}'
+  _web_stop
+}

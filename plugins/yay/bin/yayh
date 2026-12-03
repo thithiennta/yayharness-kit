@@ -71,6 +71,9 @@ Where am I (all work in flight, every worktree)
                                    size, title, next, pr, ci, owner, session, target, prstate, ask, since, active, claim,
                                    mine (yes: you claimed it, pr: your open PR names it), prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url), base (the merged branch its open PR still targets) (TSV; PRs,
                                    CI and claims cached 120 s)
+  board behind                     plugins whose base branch checkout is behind origin: slug, base, commits (TSV;
+                                   fetched by board data every 120 s)
+  board pull <slug>                fast-forward that plugin's base branch checkout from origin (clean checkout only)
   board retarget <slug> <pr>       move an open PR whose base branch merged onto the repo's base branch
 
   session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] [--replace]
@@ -559,6 +562,8 @@ case "$cmd" in
       data) yay_board_data "$@" ;;
       lines) _yay_board_lines "$@" ;;
       repos) yay_board_repos_meta ;;
+      behind) yay_board_behind ;;
+      pull) [ $# -eq 1 ] || yay_die "usage: yayh board pull <slug>"; yay_board_pull "$1" ;;
       preview) [ $# -eq 2 ] || yay_die "usage: yayh board preview <slug> <id>"; yay_board_preview "$1" "$2" ;;
       pr) [ $# -eq 2 ] || yay_die "usage: yayh board pr <slug> <pr>"; yay_board_pr "$1" "$2" ;;
       retarget) case "$#:${2:-}" in 2:*[!0-9]*|2:) yay_die "usage: yayh board retarget <slug> <pr>" ;; 2:*) yay_board_retarget "$1" "$2" ;; *) yay_die "usage: yayh board retarget <slug> <pr>" ;; esac ;;

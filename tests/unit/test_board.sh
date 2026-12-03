@@ -222,3 +222,23 @@ EOT
   assert_contains "$(cat "$T_TMP/gh.edits")" "pr edit 12 --base"
   assert_exit 1 "$YAYH" board retarget alpha "12;x"
 }
+
+test_board_shows_a_checkout_behind_origin_and_pulls_it() {
+  local p a o out; p="$(_bpeers)"; a="$p/alpha"; o="$T_TMP/alpha-origin.git"; PATH="$(_gh_stub 0):$PATH"
+  git -C "$a" add -A && git -C "$a" commit -q -m init --no-verify
+  git init -q --bare "$o"; git -C "$a" remote add origin "$o"; git -C "$a" push -q origin main
+  git clone -q -b main "$o" "$T_TMP/other"; git -C "$T_TMP/other" config user.email t@example.invalid; git -C "$T_TMP/other" config user.name t
+  git -C "$T_TMP/other" commit -q --allow-empty -m "docs(roadmap): retarget" --no-verify; git -C "$T_TMP/other" push -q origin HEAD:main
+  export YAY_REPO="$a"
+  "$YAYH" board data --refresh >/dev/null 2>&1
+  assert_eq "alpha	main	1" "$("$YAYH" board behind)"
+  echo dirty >> "$a/docs/roadmap.md"
+  assert_exit 1 "$YAYH" board pull alpha
+  assert_contains "$("$YAYH" board pull alpha 2>&1)" "uncommitted changes"
+  git -C "$a" checkout -q -- docs/roadmap.md
+  assert_eq "pulled	alpha	main" "$("$YAYH" board pull alpha 2>/dev/null)"
+  assert_eq "" "$("$YAYH" board behind)" "nothing behind after the pull"
+  assert_eq "docs(roadmap): retarget" "$(git -C "$a" log -1 --format=%s)"
+  git -C "$a" switch -q -c feat/x
+  assert_contains "$("$YAYH" board pull alpha 2>&1)" "is not on main"
+}

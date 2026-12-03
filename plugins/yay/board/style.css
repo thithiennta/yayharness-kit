@@ -176,6 +176,8 @@ svg.g{color:var(--sc)}
 .ch-bar{display:flex;align-items:center;gap:6px}
 .ch-bar .ch-head{flex:1;min-width:0}
 .ch-run{flex:none;font-size:12px}
+.p-behind{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--amber);margin:0 0 6px}
+.p-behind span{flex:1;min-width:0}
 .p-run{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub);padding:6px 8px;margin:0 0 6px;border-radius:8px;background:var(--hover)}
 .p-run span{flex:1;min-width:0}
 .p-run.hot{color:var(--red)}
