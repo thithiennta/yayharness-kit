@@ -35,6 +35,12 @@ _yay_run_open_pr() {
   printf '%s\n' "$1" | awk -F '\t' -v OFS='\t' -v i="$2" '($5 == "open" || $5 == "draft") && index("," $6 ",", "," i ",") && $1 ~ /^[A-Za-z0-9._\/-]+$/ { print $1, $2; exit }'
 }
 
+# _yay_run_fresh <repo> <cache ext> <fn> -> what the board read in the last 2 minutes, else <fn> <repo>.
+_yay_run_fresh() {
+  local c; c="$(yay_home)/cache/board/$(_yay_board_key "$1").$2"
+  if [ -f "$c" ] && [ "$(yay_file_age "$c")" -lt 120 ]; then cat "$c"; else "$3" "$1" || true; fi
+}
+
 # _yay_run_select <repo> <mode> <--sprint=n|--target=v> -> "item id stage title", "skip id reason" and
 # "chain id dep" lines, in depends order.
 _yay_run_select() {
@@ -44,8 +50,8 @@ _yay_run_select() {
   [ -n "${ids// /}" ] || return 0
   # shellcheck disable=SC2086
   q="$(YAY_REPO="$repo" yay_roadmap_queue $ids)"
-  prs="$(_yay_board_prs "$repo" || true)"
-  claims="$(_yay_board_claims "$repo" || true)"
+  prs="$(_yay_run_fresh "$repo" gh.tsv _yay_board_prs)"
+  claims="$(_yay_run_fresh "$repo" claims _yay_board_claims)"
   me=""; [ -z "$prs$claims" ] || me="$(_yay_board_me)"
   printf '%s\n' "$q" | awk -F '\t' -v OFS='\t' -v mode="$mode" '
     { id = $1; sub(/\/.*/, "", id) }

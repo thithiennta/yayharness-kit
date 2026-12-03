@@ -304,7 +304,9 @@ function runMenu(b) {
 async function runAsk(r, n, mode) {
   const body = { repo: r.slug, mode, sprint: n };
   let p;
+  toast(`Checking ${r.name}'s ${n === "later" ? "Later items" : "Sprint " + n}…`, null, 60000);
   try { p = await api.run(body); } catch (err) { return toast(err.message); }
+  $("toast").hidden = true;
   const chain = (id) => p.chains.filter((c) => c.id === id).map((c) => ` <i>builds on ${esc(c.dep)}</i>`).join("");
   ask(`${RUN[mode][0]}: ${r.name}, ${n === "later" ? "Later" : "Sprint " + n}`,
     `<p>${p.items.length} item${p.items.length === 1 ? "" : "s"}, one at a time, each in its own Claude session. When one asks you something or stops short, the run waits for you.</p>
@@ -572,7 +574,7 @@ function menu(anchor, entries) {
   if (anchor.matches(":focus-visible")) m.querySelector("button")?.focus();
 }
 function closeMenu() { $("menu").hidden = true; document.querySelectorAll(".more[aria-expanded=true]").forEach((x) => x.setAttribute("aria-expanded", "false")); }
-document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu],[data-do=runmenu]")) closeMenu(); });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("menu").hidden || !$("modal").hidden) { closeMenu(); $("modal").hidden = true; } else closeItem();
