@@ -54,4 +54,4 @@ Not for: pure PHP logic (unit test), REST shape (unit or integration test), copy
   - **Product bug:** the plugin does the wrong thing (debug.log: `yayh e2e cli tail -n 100 wp-content/debug.log`, the screenshot, the trace in `test-results/`). It goes to `/yay:debug` with the evidence. Never weaken the assertion to make it pass.
   - **Spec bug:** a wrong locator, missing arrange step, or leftover state from another spec. Fix the spec.
   - **Environment:** the site is down, a port is taken, the seed failed, Docker is out of memory. `yayh e2e env reset`, then re-run once. Passing on a re-run without a change means it's **flaky**: say so, with the trace, and don't call it green.
-- A spec written for a new feature must fail on the base branch or without the change, at least once, by reasoning or by running it. A spec that can't fail proves nothing.
+- A spec written for a new feature must fail on the base branch or without the change, at least once, by running it, or by reasoning reported as `fail-first: reasoned, not run`. A spec that can't fail proves nothing.

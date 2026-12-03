@@ -273,3 +273,19 @@ test_session_start_reports_the_automatic_cleanup() {
   assert_no_file "$YAY_CLEANUP_HOME/cleanup.last"
   case "$(YAY_CLEANUP_AUTO=1 _bash session-start.sh "$r" '')" in *"automatic cleanup"*) _fail "reported twice" ;; *) _pass ;; esac
 }
+
+_edit_plan() { # repo old new
+  local p; p="$(jq -nc --arg f "$1/docs/plans/p.md" --arg o "$2" --arg n "$3" --arg c "$PWD" '{tool_name:"Edit",cwd:$c,tool_input:{file_path:$f,old_string:$o,new_string:$n}}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/guard-edit.sh"
+}
+
+test_edit_plan_verify_tick_needs_a_run() {
+  local r; r="$(_repo)"
+  assert_exit 2 _edit_plan "$r" "- Open Settings" "- ✅ Open Settings"
+  assert_exit 2 _edit_plan "$r" '- `true` → exit 0' '- ✅ `true` → exit 0'
+  assert_exit 0 _edit_plan "$r" "- Open Settings" "- ✅ Open Settings — proof: \`curl -s x\` → 200"
+  assert_exit 0 _edit_plan "$r" "- Open Settings" "- ⏭️ Open Settings"
+  assert_exit 0 _edit_plan "$r" "- ✅ Open Settings
+- old" "- ✅ Open Settings
+- new"
+}

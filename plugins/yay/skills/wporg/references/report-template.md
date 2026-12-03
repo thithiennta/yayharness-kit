@@ -18,7 +18,7 @@ Rules:
 <!-- pre-review header (not part of the email) -->
 > **Pre-review of <Plugin Name> <version>** · slug `<slug>` · main file `<file>` · Text Domain `<td>`
 > Reviewed: <`yay-bulk-order-1.0.0.zip` (edition free, built with the repo's package command) | `<zip>` (as given with --zip) | repo source, not built: <why> — results may differ from the uploaded zip>
-> Checks run: build check ✔ · precheck ✔ · site <✔ T1 Plugin Check, Q11, Q7, Q10, Q6 | static only (no site: <reason>)> · manual pass ✔
+> Checks run: build check <✔ | ✖ | not run: reason> · precheck <✔ | ✖ | not run: reason> · site <✔ T1 Plugin Check, Q11, Q7, Q10, Q6 | static only (no site: <reason>)> · manual pass <✔ | not run: reason>
 > **Upload blockers:** <N, listed by heading, or "none">. **Review-email issues:** <N groups>.
 > **Verdict:** <Blocked at upload | Will get this email | Likely approvable after minor fixes>
 
