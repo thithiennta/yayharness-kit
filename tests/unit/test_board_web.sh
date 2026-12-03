@@ -61,10 +61,9 @@ test_board_web_runs_a_sprint_through_yayh() { # P-11
   assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":"1;x"}' "$B/api/run")" "bad sprint"
   assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","target":"v1"}' "$B/api/run")" "bad target"
   out="$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":1}' "$B/api/run")"
-  assert_contains "$out" '"started":false'
-  assert_contains "$out" '{"id":"R-2","stage":"brainstorm","title":"Gift wrap"}'
+  assert_contains "$out" '{"id":"R-2","title":"Gift wrap"}'
   assert_not_contains "$(cat "$T_TMP/tmux.log" 2>/dev/null)" "session run --loop" "a preview starts nothing"
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":1,"yes":true}' "$B/api/run")" '"started":true'
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":1,"yes":true}' "$B/api/run")" '"ok":true'
   assert_contains "$(cat "$T_TMP/tmux.log")" "session run --loop"
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board?fresh=1")" '"run":{"repo":"alpha","mode":"brainstorm","scope":"sprint=1"'
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"id":"R-2"}' "$B/api/run/skip")" 'isn'

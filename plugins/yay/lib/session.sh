@@ -96,7 +96,7 @@ _yay_session_launch() {
   [ -n "$cmd" ] || yay_die "nothing left to do for $id"
   if [ "${4:-}" != --force ] && _yay_board_claiming "$repo"; then
     me="$(_yay_board_me)"
-    taken="$(_yay_board_claims "$repo" | awk -F '\t' -v i="$id" -v me="$me" '$1 == i && $2 != me { printf "%s@%s", (n++ ? ", " : ""), $2 }')"
+    taken="$(_yay_board_taken "$(_yay_board_claims "$repo")" "$id" "$me")"
     [ -z "$taken" ] || yay_die "$id is claimed by $taken: start it anyway with yayh session start $id --repo=$slug --force"
   fi
   _yay_board_claim "$repo" "$id"

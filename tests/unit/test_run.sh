@@ -204,11 +204,9 @@ test_run_is_one_per_machine_and_stop_skip_continue_work() { # P-11
 yay-alpha-R-7	alpha/R-7" "$(cat "$T_TMP/tmux.windows")" "the item sessions stay"
   out="$("$YAYH" session run --status)"
   assert_contains "$out" "live	no"
-  assert_contains "$out" "stopped	"
   assert_contains "$("$YAYH" session run --continue)" "started	yay-run"
   out="$("$YAYH" session run --status)"
   assert_contains "$out" "live	yes"
-  assert_not_contains "$out" "stopped	"
   assert_contains "$out" "item	R-7	running"
 }
 

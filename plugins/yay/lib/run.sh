@@ -3,8 +3,7 @@
 # target, one item at a time, in the tmux session yay-run. Each step runs in the item's own board session;
 # when one asks you something or stops short, the run waits for you. State: $YAY_HOME/run.tsv, a line
 # `run slug repo mode scope started`, then `item id state reason from` per item (state todo, running,
-# waiting, done or skipped; from: the item's stage rank when its step started), then `stopped <time>`
-# after --stop.
+# waiting, done or skipped; from: the item's stage rank when its step started).
 
 YAY_RUN_SESSION=yay-run
 
@@ -58,7 +57,7 @@ _yay_run_select() {
     { print id, $2, $4, $5, $6 }' \
   | while IFS="$YAY_TAB" read -r id stage after waits title; do
       local who pr d
-      who="$(printf '%s\n' "$claims" | awk -F '\t' -v i="$id" -v me="$me" '$1 == i && $2 != me { printf "%s@%s", (n++ ? ", " : ""), $2 }')"
+      who="$(_yay_board_taken "$claims" "$id" "$me")"
       pr="$(printf '%s\n' "$prs" | awk -F '\t' -v i="$id" -v me="$me" '($5 == "open" || $5 == "draft") && $4 != me && index("," $6 ",", "," i ",") { print "@" $4 " has PR #" $2 " open on it"; exit }')"
       if [ -n "$who" ]; then printf 'skip\t%s\tclaimed by %s\n' "$id" "$who"
       elif [ -n "$pr" ]; then printf 'skip\t%s\t%s\n' "$id" "$pr"
@@ -180,7 +179,6 @@ yay_run_sprint() {
       [ -f "$f" ] || yay_die "no run to stop"
       _yay_run_lock
       ! _yay_run_live || tmux kill-session -t "=$YAY_RUN_SESSION"
-      grep -q '^stopped	' "$f" || printf 'stopped\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$f"
       printf 'stopped\t%s\n' "$YAY_RUN_SESSION"; return ;;
     --skip|--skip=*)
       _yay_run_lock
@@ -194,7 +192,6 @@ yay_run_sprint() {
       [ -f "$f" ] || yay_die "no run to continue"
       _yay_session_need_tmux
       ! _yay_run_live || yay_die "the run is still going (yayh session run --status)"
-      grep -v '^stopped	' "$f" > "$f.$$" && mv "$f.$$" "$f"
       _yay_run_spawn; return ;;
     brainstorm|plan|build|items) shift ;;
     *) yay_die "$usage" ;;

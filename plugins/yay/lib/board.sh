@@ -311,6 +311,9 @@ yay_board_pr() {
   (cd "$(_yay_session_repo "$1")" && gh pr view "$2" --web >/dev/null 2>&1) || yay_warn "gh could not open PR #$2"
 }
 
+# _yay_board_taken <claims> <id> <me> -> "@login, @login" of the teammates who claimed the item, or nothing.
+_yay_board_taken() { printf '%s\n' "$1" | awk -F '\t' -v i="$2" -v me="$3" '$1 == i && $2 != me { printf "%s@%s", (n++ ? ", " : ""), $2 }'; }
+
 # yay_board_retarget <slug> <pr> -> moves an open PR whose base branch's own PR merged onto the repo's base
 # branch; changes nothing otherwise.
 yay_board_retarget() {

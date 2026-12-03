@@ -92,13 +92,13 @@ async function loadBoard(q) {
   return { remoteControl: process.env.YAY_REMOTE_CONTROL === "1", today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items, queue, slots: slots.length === 2 ? { working: slots[0], max: slots[1] } : null, run: runOf(rOut) };
 }
 
-// `yayh session run --status` -> { repo, mode, scope, started, items: [{ id, state, reason }], stopped, live }, or null.
+// `yayh session run --status` -> { repo, mode, scope, started, items: [{ id, state, reason }], live }, or null.
 function runOf(out) {
   const rows = tsv(out), head = rows.find((l) => l[0] === "run");
   if (!head) return null;
   return { repo: head[1], mode: head[3], scope: head[4], started: head[5],
     items: rows.filter((l) => l[0] === "item").map(([, id, state, reason]) => ({ id, state, reason: reason === "-" ? "" : reason })),
-    stopped: (rows.find((l) => l[0] === "stopped") || [])[1] || "", live: (rows.find((l) => l[0] === "live") || [])[1] === "yes" };
+    live: (rows.find((l) => l[0] === "live") || [])[1] === "yes" };
 }
 
 async function knownRepo(slug) {
@@ -142,7 +142,7 @@ async function run(body) {
   else if (body.target !== undefined && /^[0-9]+\.[0-9]+(\.[0-9]+)?$/.test(String(body.target))) scope = "--target=" + body.target;
   else throw Object.assign(new Error("bad sprint or target"), { code: 400 });
   const out = tsv(await yayh(["session", "run", body.mode, scope, "--repo=" + r.slug, ...(body.yes === true ? ["--yes"] : [])], { timeout: 120000 }));
-  return { ok: true, started: out.some((l) => l[0] === "started"), items: out.filter((l) => l[0] === "item").map(([, id, stage, title]) => ({ id, stage, title })),
+  return { ok: true, items: out.filter((l) => l[0] === "item").map(([, id, , title]) => ({ id, title })),
     skips: out.filter((l) => l[0] === "skip").map(([, id, reason]) => ({ id, reason })), chains: out.filter((l) => l[0] === "chain").map(([, id, dep]) => ({ id, dep })) };
 }
 
