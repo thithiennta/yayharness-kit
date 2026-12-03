@@ -15,15 +15,15 @@ created: 2026-12-03
 
 ## Goal
 A lead picks a sprint or target on the board and runs it, without starting each item by hand. Decided in BS-7 ("One at a time, wait for the person"):
-- **By step:** `yayh run brainstorm|plan|build`: one step for every item standing at that step.
-- **By item:** `yayh run items`: each item goes through every step it has left until its PR is open, then the next item starts.
+- **By step:** `yayh session run brainstorm|plan|build`: one step for every item standing at that step.
+- **By item:** `yayh session run items`: each item goes through every step it has left until its PR is open, then the next item starts.
 - **Strict order.** One item works at a time. A question, or an item that stops without finishing, makes the run **wait** for the user: the board turns the strip red with the reason and **Answer**, **Skip** and **Stop** buttons. Once the item finishes, the run goes on by itself. Nothing is decided for the user, and no skill changes.
 - **Teammates' items are skipped.** An item a teammate claimed or has an open PR on is left out.
 - **Related items stack.** An item whose roadmap `depends:` names an item with an open, unmerged PR builds on that PR's branch, and its PR targets that branch.
 
 Done means:
-- `yayh run <mode> --sprint=<n>|--target=<v>` prints the items it would run, in `depends` order, with the skipped ones and the chains. `--yes` starts the loop in tmux session `yay-run`. One run per machine.
-- The loop launches each item's next step with the board's launcher. It waits on `waiting`, `stalled` and ended-without-finishing sessions, and moves on when the item reaches the step's goal. `yayh run status`, `--stop` and `--skip` work.
+- `yayh session run <mode> --sprint=<n>|--target=<v>` prints the items it would run, in `depends` order, with the skipped ones and the chains. `--yes` starts the loop in tmux session `yay-run`. One run per machine.
+- The loop launches each item's next step with the board's launcher. It waits on `waiting`, `stalled` and ended-without-finishing sessions, and moves on when the item reaches the step's goal. `yayh session run --status`, `--stop` and `--skip` work.
 - The web board has a **Run** menu on each sprint chunk, with a confirm, and a run strip on the plugin card.
 - `yayh pr open` targets the base that `yayh start --base=` used.
 - An open PR whose base branch was already merged shows a warning on the board with **Retarget to <base>**, which moves the PR onto the repo's base branch.
@@ -36,7 +36,7 @@ Done means:
 ## Tasks
 - [x] T1 **Stacked base.** `yay_start` writes `base: <branch>` to the plan when `--base=` is given. `yay_pr_open` uses the plan's `base:` when no `--base=` is passed, else `yay_base_branch` as today. Tests in `tests/unit/test_flow.sh`. Files: `plugins/yay/lib/flow.sh` [size: S]
 
-- [ ] T2 **`yayh run` core**, in `plugins/yay/lib/run.sh` (new), with tests in `tests/unit/test_run.sh` (new), reusing the tmux stub from `tests/unit/test_session.sh` [size: L] [tier: deep] [risk: 3]
+- [x] T2 **`yayh session run` core**, in `plugins/yay/lib/run.sh` (new), with tests in `tests/unit/test_run.sh` (new), reusing the tmux stub from `tests/unit/test_session.sh` [size: L] [tier: deep] [risk: 3]
   - **Selection.**
     - `yay_roadmap_list --sprint=|--target=` gives the ids; `yay_roadmap_queue <ids>` (`lib/roadmap.sh:825`) gives the order, stage, `after` and `waits`.
     - The mode keeps these stages:
@@ -70,14 +70,14 @@ Done means:
     - brainstorm and plan commands get the note ` (builds on R-<m>, PR #<k>: read its diff)`.
     - Without `YAY_SESSION_CMD`, the launcher behaves as today.
   - **Queue.** `yay_session_drain` leaves queued items of a plugin that has a live run in the queue.
-  - **CLI** in `plugins/yay/bin/yayh`, with help lines:
+  - **CLI** under `yayh session run` (`yayh run <name>` already runs configured commands), in `plugins/yay/lib/session.sh` and the help in `plugins/yay/bin/yayh`:
     - `run <brainstorm|plan|build|items> --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]`; without `--yes` it prints the list (`item`, `skip`, `chain` lines);
-    - `run status`, `run --stop` (kills `yay-run`, keeps the item sessions), `run --skip` (skips the waiting item), `run --continue`;
+    - `run --status`, `run --stop` (kills `yay-run`, keeps the item sessions), `run --skip` (skips the waiting item), `run --continue`;
     - `run --loop` is internal: the loop itself.
   - Files: `plugins/yay/lib/run.sh` (new), `plugins/yay/lib/session.sh`, `plugins/yay/bin/yayh`, `tests/unit/test_run.sh` (new)
 
 - [ ] T3 **Board server.** Tests in `tests/unit/test_board_web.sh`. Files: `plugins/yay/board/server.js` [size: S]
-  - `GET /api/board` adds `run` (parsed `yayh run status`).
+  - `GET /api/board` adds `run` (parsed `yayh session run --status`).
   - `POST /api/run` takes `{repo, mode, sprint|target, yes}` and checks:
     - mode is one of brainstorm, plan, build, items;
     - sprint is a number or `later`;
@@ -110,10 +110,10 @@ Done means:
 - Tick: running waits; a waiting session sets the run to waiting with its question; idle without progress and a gone window wait with a reason; reaching the goal marks done and launches the next item only when nothing works (unit)
 - Items mode launches the same item's next step after brainstorm and plan, and moves on after build (unit)
 - An item that depends on one with an open PR gets `--base=<branch>` in its implement command and the note in its plan command (unit)
-- A second `yayh run --yes` while `yay-run` lives is refused; `--stop` keeps the item sessions; `--skip` moves on (unit)
+- A second `yayh session run --yes` while `yay-run` lives is refused; `--stop` keeps the item sessions; `--skip` moves on (unit)
 - The queue doesn't start items of a plugin with a live run (unit)
 - `board data` marks `base merged` only for an open PR whose base branch's PR merged; `board retarget` refuses otherwise (unit)
-- `POST /api/run` rejects a bad mode, sprint or target, and runs `yayh run` with fixed arguments (unit)
+- `POST /api/run` rejects a bad mode, sprint or target, and runs `yayh session run` with fixed arguments (unit)
 - `./tests/run.sh` → exit 0
 - On a test plugin with two sprint items, R-b `depends: R-a`, by item: R-a's brainstorm waits on its pick, the strip turns red with Answer; after picking, R-a goes through plan and build to a PR, then R-b starts, and its PR targets R-a's branch; after R-a's PR merges, R-b shows the Retarget warning and the button moves its PR to the base
 - By step (brainstorm) on three items: they run one after another, each waits on its pick, Skip moves on, Stop leaves the sessions open
@@ -124,5 +124,5 @@ Done means:
 - **"Done" means the stage moved,** not that the work is good: the strip links the items' files and PRs.
 - **Stacked PRs.** Until it is retargeted, merging the second PR would land in the first's old branch, not the base. The board warns about it and Retarget fixes it in one click (T5).
 - **Missing `depends:`**: related items build from the base. The run follows the roadmap only.
-- **The machine sleeps or restarts:** `yay-run` dies; `run.tsv` keeps the state and `yayh run --continue` restarts the loop.
+- **The machine sleeps or restarts:** `yay-run` dies; `run.tsv` keeps the state and `yayh session run --continue` restarts the loop.
 - Rollback: revert the PR. `run.tsv` is a new file nothing else reads, and the `base:` key in plans is ignored by older kits.

@@ -37,6 +37,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/cleanup.sh"
 . "$YAY_LIB_DIR/board.sh"
 . "$YAY_LIB_DIR/session.sh"
+. "$YAY_LIB_DIR/run.sh"
 
 usage() {
   cat <<'EOF'
@@ -87,6 +88,18 @@ Where am I (all work in flight, every worktree)
   session max [<n>]                how many sessions may work at once on this machine (default 3; saved in
                                    ~/.yay; YAY_MAX_SESSIONS overrides it)
   session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note, since, active, slug (TSV)
+  session run brainstorm|plan|build|items --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]
+                                   run the sprint's (or target's) items one at a time, each in its board session:
+                                   one step each (brainstorm, plan, build) or every step left (items), in depends
+                                   order; prints item, skip (a teammate's claim or PR, a session open here) and
+                                   chain lines (TSV); --yes starts the loop in tmux session yay-run (one per machine).
+                                   It waits for you when an item asks or stops short; an item depending on one with
+                                   an open PR builds on that PR's branch
+  session run --status             ~/.yay/run.tsv (run slug repo mode scope started; item id state reason from),
+                                   then live yes|no
+  session run --stop|--skip|--continue
+                                   end the loop (the item sessions stay) / skip the current item / restart the loop
+  session run --loop|--tick        internal: the loop, one pass of it
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
   lessons add "<what>" [kind=hook|review|blocked|env|plan|retry|kit|correction] [from=<id>]
@@ -676,3 +689,4 @@ case "$cmd" in
   help|-h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac
+

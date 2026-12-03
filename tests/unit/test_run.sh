@@ -1,0 +1,238 @@
+# run: a sprint's items one at a time, each in its own board session, waiting for you when one asks
+
+. "$ROOT/tests/unit/test_session.sh"
+
+_rrepo() { # -> a harnessed plugin "alpha" with Sprint 1 items at every stage; sets YAY_REPO, R (its real path)
+  local p a; p="$(mktemp -d "$T_TMP/plugins.XXXXXX")"; a="$p/alpha"
+  mkdir -p "$a/.yay" "$a/docs/plans" "$a/docs/brainstorms"; git -C "$a" init -q -b main
+  git -C "$a" config user.email t@example.invalid; git -C "$a" config user.name t; git -C "$a" config commit.gpgsign false
+  printf '{ "plugin": { "slug": "alpha", "name": "alpha" } }\n' > "$a/.yay/config.json"
+  cat > "$a/docs/roadmap.md" <<'EOT'
+## Sprint 1 (2026-11-24 → 2026-12-07)
+
+### R-1 One
+- status: todo
+- size: S
+
+### R-2 Two
+- status: todo
+- size: S
+- depends: R-3
+
+### R-3 Three
+- status: todo
+- size: S
+
+### R-4 Four
+- status: todo
+- size: S
+
+### R-5 Five
+- status: in-progress
+- size: S
+
+### R-6 Six
+- status: shipped:1.0.0
+- size: S
+
+### R-7 Seven
+- status: todo
+- size: S
+
+### R-8 Eight
+- status: todo
+- size: S
+
+### R-9 Nine
+- status: todo
+- size: S
+
+## Later
+
+### R-10 Ten
+- status: todo
+- size: S
+EOT
+  _rbs 1 R-2 open "$a"; _rbs 2 R-3 decided "$a"; _rplan 1 R-4 ready "$a"; _rplan 2 R-5 in-progress "$a"
+  commit_all "$a"
+  export YAY_REPO="$a"; R="$(cd "$a" && pwd -P)"
+  PATH="$(_tmux_stub):$(_rgh):$PATH"; unset TMUX
+}
+_rbs() { printf -- '---\nid: BS-%s\ntitle: b\nstatus: %s\nfrom: %s\n---\n' "$1" "$3" "$2" > "${4:-$YAY_REPO}/docs/brainstorms/bs-$1.md"; }
+_rplan() { printf -- '---\nid: P-%s\ntitle: p\nstatus: %s\nroadmap: %s\n---\n## Tasks\n- [ ] T1 a\n' "$1" "$3" "$2" > "${4:-$YAY_REPO}/docs/plans/p-$1.md"; }
+_rgh() { # -> dir with a gh whose `pr list` prints $T_TMP/prs (branch number ci author state items)
+  local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  printf '#!/usr/bin/env bash\ncase "$1 $2" in "pr list") cat "%s/prs" 2>/dev/null ;; esac\nexit 0\n' "$T_TMP" > "$d/gh"
+  chmod +x "$d/gh"; printf '%s\n' "$d"
+}
+_rsess() { # <id> <state> [note]: the item's tracked Claude session
+  mkdir -p "$YAY_HOME/sessions"
+  printf 's\t%s\talpha\tmain\t%s\t%s\t%%1\t%s\t%s\t%s\n' "$R" "$R" "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${3:--}" > "$YAY_HOME/sessions/$1.tsv"
+}
+_rrow() { awk -F '\t' -v i="$1" '$1 == "item" && $2 == i { print $3 "\t" $4 }' "$YAY_HOME/run.tsv"; }
+
+test_run_lists_each_modes_items_in_depends_order_with_skips() { # P-11
+  local out o c; _rrepo; export YAY_BOARD_ME=me
+  o="$T_TMP/origin.git"; git init -q --bare "$o"; git -C "$YAY_REPO" remote add origin "$o"
+  c="$(git -C "$YAY_REPO" commit-tree "$(git -C "$YAY_REPO" hash-object -t tree -w /dev/null)" -m claim)"
+  git -C "$YAY_REPO" push -q origin "$c:refs/heads/yay/claim/R-7/bob" "$c:refs/heads/yay/claim/R-1/me"
+  printf 'feat/r-8\t21\t-\tbob\topen\tR-8\nfeat/r-1\t22\t-\tme\tdraft\tR-1\n' > "$T_TMP/prs"
+  printf 'yay-alpha-R-9\talpha/R-9\n' > "$T_TMP/tmux.windows"
+  out="$("$YAYH" session run brainstorm --sprint=1)"; assert_eq 0 "$?"
+  assert_eq "item	R-1	brainstorm	One
+skip	R-7	claimed by @bob
+skip	R-8	@bob has PR #21 open on it
+skip	R-9	its session is open here" "$out" "your own claim and PR don't skip an item"
+  assert_eq "item	R-3	plan	Three
+item	R-2	decide	Two
+chain	R-2	R-3" "$("$YAYH" session run plan --sprint=1)" "depends order"
+  assert_eq "item	R-4	implement	Four
+item	R-5	continue	Five" "$("$YAYH" session run build --sprint=1)"
+  assert_eq "R-1 R-3 R-2 R-4 R-5 R-7 R-8 R-9" "$("$YAYH" session run items --sprint=1 | awk '$1 != "chain" { printf "%s%s", (n++ ? " " : ""), $2 }')" "every item not done"
+  assert_no_file "$YAY_HOME/run.tsv" "without --yes nothing starts"
+  assert_not_contains "$(cat "$T_TMP/tmux.log" 2>/dev/null)" "yay-run"
+  assert_exit 1 "$YAYH" session run build --sprint=later
+  assert_contains "$("$YAYH" session run build --sprint=later 2>&1)" "nothing to build in sprint=later"
+  assert_exit 1 "$YAYH" session run ship --sprint=1
+  assert_exit 1 "$YAYH" session run items
+}
+
+test_run_tick_waits_on_the_session_and_moves_on_when_nothing_works() { # P-11
+  local out; _rrepo
+  out="$("$YAYH" session run brainstorm --sprint=1 --yes)"
+  assert_contains "$out" "started	yay-run"
+  assert_contains "$(sed -n 1p "$YAY_HOME/run.tsv")" "run	alpha	$R	brainstorm	sprint=1	"
+  assert_contains "$(cat "$T_TMP/tmux.log")" "new-session -d -s yay-run -n run -e YAY_HOME=$YAY_HOME"
+  assert_contains "$(cat "$T_TMP/tmux.log")" "/bin/yayh session run --loop"
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-1	$R	/yay:brainstorm --from=R-1"
+  assert_eq "running	-" "$(_rrow R-1)"
+  assert_eq "" "$("$YAYH" session run --tick)" "running: wait"
+  assert_eq "running	-" "$(_rrow R-1)"
+  _rsess R-1 waiting "Which way? A / B"; "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	Which way? A / B" "$(_rrow R-1)" "the session's question"
+  _rbs 3 R-1 decided; _rsess R-1 idle
+  printf 'yay-beta-R-1\tbeta/R-1\n' >> "$T_TMP/tmux.windows"
+  assert_eq "" "$("$YAYH" session run --tick)" "another session works: nothing starts"
+  assert_eq "done	-" "$(_rrow R-1)" "the brainstorm is decided"
+  assert_eq "todo	-" "$(_rrow R-7)"
+  sed -i.bak '/beta/d' "$T_TMP/tmux.windows"
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-7	$R	/yay:brainstorm --from=R-7"
+  _rsess R-7 idle; "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	it needs you: open its session and see" "$(_rrow R-7)"
+  _rsess R-7 running; "$YAYH" session run --tick >/dev/null
+  assert_eq "running	-" "$(_rrow R-7)" "you answered: it works again"
+  sed -i.bak '/R-7/d' "$T_TMP/tmux.windows"; "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	its session window is gone" "$(_rrow R-7)"
+}
+
+test_run_items_takes_each_item_through_every_step() { # P-11
+  local out; _rrepo
+  "$YAYH" session run items --sprint=1 --yes >/dev/null
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-1	$R	/yay:brainstorm --from=R-1"
+  _rbs 3 R-1 open; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	pick a direction in its brainstorm" "$(_rrow R-1)" "an open brainstorm is never planned for you"
+  _rbs 3 R-1 decided
+  out="$("$YAYH" session run --tick)"
+  assert_contains "$out" "stopped	alpha/R-1" "the finished step's window closes"
+  assert_contains "$out" "started	alpha/R-1	$R	/yay:plan --from=BS-3" "the same item's next step"
+  _rplan 3 R-1 ready
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-1	$R	/yay:implement P-3"
+  assert_eq "running	-" "$(_rrow R-1)"
+  _rplan 3 R-1 done
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-3	$R	/yay:plan --from=BS-2" "built: the next item"
+  assert_eq "done	-" "$(_rrow R-1)"
+}
+
+test_run_stacks_an_item_on_its_dependencys_open_pr() { # P-11
+  local out; _rrepo
+  cat > "$YAY_REPO/docs/roadmap.md" <<'EOT'
+## Sprint 1 (2026-11-24 → 2026-12-07)
+
+### R-1 One
+- status: in-progress
+
+### R-2 Two
+- status: todo
+- depends: R-1
+
+### R-3 Three
+- status: todo
+- depends: R-1
+
+### R-4 Four
+- status: todo
+- depends: R-10
+
+## Later
+
+### R-10 Ten
+- status: todo
+EOT
+  rm -f "$YAY_REPO"/docs/plans/* "$YAY_REPO"/docs/brainstorms/*
+  _rplan 1 R-1 done; _rplan 2 R-2 ready; _rbs 1 R-3 decided
+  printf 'feat/p-1-one\t12\tpass\tme\topen\tR-1\n' > "$T_TMP/prs"
+  git init -q --bare "$T_TMP/origin.git"; git -C "$YAY_REPO" remote add origin "$T_TMP/origin.git"
+  git -C "$YAY_REPO" push -q origin HEAD:refs/heads/feat/p-1-one
+  out="$("$YAYH" session run build --sprint=1 --yes)"
+  assert_contains "$out" "item	R-2	implement	Two"
+  assert_contains "$out" "chain	R-2	R-1" "the confirm shows the chain"
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-2	$R	/yay:implement P-2 --base=feat/p-1-one"
+  "$YAYH" session run --stop >/dev/null; : > "$T_TMP/tmux.windows"
+  "$YAYH" session run plan --sprint=1 --yes >/dev/null
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-3	$R	/yay:plan --from=BS-1 (builds on R-1, PR #12: read its diff)"
+  "$YAYH" session run --stop >/dev/null; : > "$T_TMP/tmux.windows"
+  "$YAYH" session run brainstorm --sprint=1 --yes >/dev/null
+  assert_eq "" "$("$YAYH" session run --tick)"
+  assert_eq "waiting	needs R-10 first" "$(_rrow R-4)" "a dependency outside the run with no PR"
+  assert_eq 0 "$(grep -c 'new-session -d -s yay-alpha-R-4' "$T_TMP/tmux.log")"
+}
+
+test_run_is_one_per_machine_and_stop_skip_continue_work() { # P-11
+  local out; _rrepo
+  "$YAYH" session run brainstorm --sprint=1 --yes >/dev/null
+  assert_exit 1 "$YAYH" session run plan --sprint=1 --yes
+  assert_contains "$("$YAYH" session run plan --sprint=1 --yes 2>&1)" "a run is already going"
+  assert_contains "$("$YAYH" session run --status)" "live	yes"
+  "$YAYH" session run --tick >/dev/null; _rsess R-1 waiting "Pick one"; "$YAYH" session run --tick >/dev/null
+  assert_exit 1 "$YAYH" session run --skip=R-7
+  assert_eq "skipped	R-1" "$("$YAYH" session run --skip=R-1)"
+  assert_eq "skipped	skipped by you" "$(_rrow R-1)"
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-7" "the run moves on"
+  assert_contains "$("$YAYH" session run --skip 2>&1)" "R-7 isn't waiting for you" "a running item is never skipped"
+  assert_eq "stopped	yay-run" "$("$YAYH" session run --stop)"
+  assert_eq "yay-alpha-R-1	alpha/R-1
+yay-alpha-R-7	alpha/R-7" "$(cat "$T_TMP/tmux.windows")" "the item sessions stay"
+  out="$("$YAYH" session run --status)"
+  assert_contains "$out" "live	no"
+  assert_contains "$out" "stopped	"
+  assert_contains "$("$YAYH" session run --continue)" "started	yay-run"
+  out="$("$YAYH" session run --status)"
+  assert_contains "$out" "live	yes"
+  assert_not_contains "$out" "stopped	"
+  assert_contains "$out" "item	R-7	running"
+}
+
+test_run_keeps_its_plugins_queued_items_in_the_queue() { # P-11
+  local p root broot; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha"; root="$(cd "$p/alpha" && pwd -P)"; broot="$(cd "$p/beta" && pwd -P)"
+  mkdir -p "$YAY_HOME"
+  printf 'run\talpha\t%s\titems\tsprint=1\t2026-12-03T00:00:00Z\n' "$root" > "$YAY_HOME/run.tsv"
+  printf 'yay-run\trun\n' > "$T_TMP/tmux.windows"
+  printf 'alpha\t%s\tR-2\tx\nbeta\t%s\tR-1\tx\n' "$root" "$broot" > "$YAY_HOME/queue.tsv"
+  local out; out="$("$YAYH" session drain)"
+  assert_contains "$out" "started	beta/R-1"
+  assert_not_contains "$out" "alpha/R-2" "the run's plugin waits for the run"
+  assert_eq "alpha	$root	R-2	x" "$(cat "$YAY_HOME/queue.tsv")"
+  : > "$T_TMP/tmux.windows"
+  assert_contains "$("$YAYH" session drain)" "started	alpha/R-2" "no live run: it starts"
+}
+
+test_run_follows_a_session_it_did_not_start() { # P-11
+  _rrepo
+  "$YAYH" session run brainstorm --sprint=1 --yes >/dev/null
+  printf 'yay-alpha-R-1\talpha/R-1\n' >> "$T_TMP/tmux.windows"; _rsess R-1 waiting "Pick one"
+  assert_eq "" "$("$YAYH" session run --tick)" "its window stays"
+  assert_eq 0 "$(grep -c 'new-session -d -s yay-alpha-R-1' "$T_TMP/tmux.log")"
+  "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	Pick one" "$(_rrow R-1)"
+}
