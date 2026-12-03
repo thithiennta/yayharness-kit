@@ -229,6 +229,9 @@ yay_board_data() {
       if [ -z "${YAY_BOARD_NO_GH:-}" ] && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.gh.tsv")" -ge 120 ]; }; then
         _yay_board_prs "$repo" > "$key.gh.tsv.$$" && mv "$key.gh.tsv.$$" "$key.gh.tsv"
       fi
+      if git -C "$repo" remote get-url origin >/dev/null 2>&1 && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.behind")" -ge 120 ]; }; then
+        _yay_board_behind "$repo" > "$key.behind.$$" && mv "$key.behind.$$" "$key.behind"
+      fi
       if _yay_board_claiming "$repo" && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.claims")" -ge 120 ]; }; then
         # Your claims on items that left the board (shipped, dropped) are released.
         me="$(_yay_board_me)"; on="$key.tsv"; [ -f "$on" ] || { on=/dev/null; me=""; }
@@ -326,6 +329,39 @@ yay_board_retarget() {
     && [ -z "$(cd "$repo" && gh pr list --head "$from" --state open --json number --jq '.[0].number' 2>/dev/null)" ] || yay_die "$from is not merged yet: PR #$2 stays on it"
   (cd "$repo" && gh pr edit "$2" --base "$base" >/dev/null) || yay_die "gh could not change the base of PR #$2"
   printf 'retargeted\t%s\t%s\n' "$2" "$base"
+}
+
+# _yay_board_behind <repo> -> "base n": how many commits its checkout of the base branch lacks from origin
+# (fetched now); nothing when it's on another branch.
+_yay_board_behind() {
+  local base; base="$(YAY_REPO="$1" yay_base_branch 2>/dev/null)" || return 0
+  [ "$(git -C "$1" branch --show-current)" = "$base" ] || return 0
+  git -C "$1" fetch -q origin "$base" 2>/dev/null || return 0
+  printf '%s\t%s\n' "$base" "$(git -C "$1" rev-list --count "HEAD..origin/$base" 2>/dev/null || echo 0)"
+}
+
+# yay_board_behind -> "slug base n" for each plugin whose base branch checkout is behind origin (as of the
+# board's last fetch).
+yay_board_behind() {
+  local repo
+  while IFS= read -r repo; do
+    [ -n "$repo" ] || continue
+    awk -F '\t' -v OFS='\t' -v s="$(yay_plugin_slug "$repo")" '$2 > 0 { print s, $1, $2 }' "$(yay_home)/cache/board/$(_yay_board_key "$repo").behind" 2>/dev/null || true
+  done <<EOT
+$(_yay_board_repos all)
+EOT
+}
+
+# yay_board_pull <slug> -> fast-forwards the plugin's checkout of its base branch from origin; refuses on
+# another branch or with uncommitted changes.
+yay_board_pull() {
+  local repo base
+  repo="$(_yay_session_repo "$1")"; base="$(YAY_REPO="$repo" yay_base_branch)"
+  [ "$(git -C "$repo" branch --show-current)" = "$base" ] || yay_die "$(basename "$repo") is not on $base: pull it yourself"
+  [ -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ] || yay_die "$(basename "$repo") has uncommitted changes: pull it yourself"
+  git -C "$repo" pull -q --ff-only origin "$base" >&2 || yay_die "$(basename "$repo") can't fast-forward to origin/$base: pull it yourself"
+  rm -f "$(yay_home)/cache/board/$(_yay_board_key "$repo").behind"
+  printf 'pulled\t%s\t%s\n' "$1" "$base"
 }
 
 # yay_board_repos_meta -> this repo, then every harnessed peer:

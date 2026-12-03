@@ -94,6 +94,7 @@ const api = {
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
   run: (body) => call("POST", "/api/run", body),
   retarget: (repo, pr) => call("POST", "/api/pr/retarget", { repo, pr }),
+  pull: (repo) => call("POST", "/api/pull", { repo }),
   runOp: (op, id) => call("POST", "/api/run/" + op, id ? { id } : {}),
 };
 
@@ -296,6 +297,11 @@ function runStrip(r) {
   return `<div class="p-run${wait ? " hot" : ""}"${cur ? ` data-repo="${esc(r.slug)}" data-id="${esc(cur.id)}"` : ""}><span>${wait ? `Waiting for you at ${esc(cur.id)}: ${esc(cur.reason)}` : `${esc(what)} · ${done}/${x.items.length} done${cur ? ` · ${esc(cur.id)} ${cur.state === "running" ? "running" : "next"}` : ""}`}</span>
     ${wait && it && live(it) ? `<button class="act answer" data-do="jump">${ic.jump}Answer</button>` : ""}${wait ? `<button class="act" data-do="runskip">Skip</button>` : ""}<button class="act" data-do="runstop">${ic.stop}Stop</button></div>`;
 }
+// The checkout's base branch lacks commits that are on GitHub (a merged roadmap PR, say): the board reads it.
+function behindLine(r) {
+  const x = (data.behind || {})[r.slug];
+  return x ? `<p class="p-behind"><span>${esc(x.base)} is ${x.n} commit${x.n === 1 ? "" : "s"} behind GitHub: the board shows the old files</span><button class="act" data-do="pull" data-repo="${esc(r.slug)}">Pull</button></p>` : "";
+}
 function runMenu(b) {
   const r = repo(b.dataset.repo), n = b.dataset.sp;
   const modes = runModes(data.items.filter((i) => i.repo === r.slug && spOf(i) === n));
@@ -357,7 +363,7 @@ function plugCard(r, items) {
     <header class="p-head"><h2>${esc(r.name)}</h2>${state[1] ? `<span class="p-state">${state[1]}</span>` : ""}</header>
     <p class="p-target">${t ? `Target ${esc(t.v)} <span>${t.done}/${t.total} done</span>` : "No target version"}</p>
     ${cur ? `<p class="p-sprint">Sprint ${esc(cur.n)} · ${fmt(cur.start)} – ${fmt(cur.end)}<span class="cap${used > r.capacity ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used}/${r.capacity} days</span></p>` : ""}
-    ${runStrip(r)}
+    ${behindLine(r)}${runStrip(r)}
     ${top ? `<div class="p-now ${hot[0] ? "hot" : working[0] ? "work" : ""}" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}"><span>${line}</span>${busy.get(key(top)) ? spin : (ta ? `<button class="act ${ta[0] || "go"}" data-do="${ta[2]}">${ta[1]}</button>` : "") + peek(top, ta)}</div>` : ""}
     ${body || `<p class="p-empty">No items</p>`}
   </section>`;
@@ -655,6 +661,7 @@ function onClick(e) {
   if (b.dataset.do === "fold") { folds.set(b.dataset.g, b.getAttribute("aria-expanded") !== "true"); return render(); }
   if (/^(fill|start|jump|next|pr|unqueue|retarget)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
   if (b.dataset.do === "runmenu") return runMenu(b);
+  if (b.dataset.do === "pull") return onButton(b, "Pulling…", async () => { try { await api.pull(b.dataset.repo); toast(`Pulled ${repo(b.dataset.repo).name}`); } catch (err) { toast(err.message, null, 9000); } await refresh(true); });
   if (b.dataset.do === "runstop") return ask("Stop the run?", "<p>Nothing new starts. The items' Claude sessions stay open.</p>", "Stop the run", () => runDo("stop"), true);
   if (b.dataset.do === "runcontinue") return runDo("continue");
   if (b.dataset.do === "runskip") return runDo("skip", b.closest("[data-id]")?.dataset.id);
