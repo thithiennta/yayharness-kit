@@ -57,7 +57,7 @@ Turn a change that has a UI into a small, buildable design: a `UX-<n>` file that
    Then `yayh design check <UX-n>`: fix every `error`, and the `warn`s unless there's a reason.
 6. **Hard questions only** (`reference/asking.md`). For design these are: where it lives when that changes navigation, what customers see at checkout, what Free shows. Put the mockup or wireframe in each option's `preview`. A call not worth asking becomes a decision note (`from=UX-<n>`), listed under **Decisions**. No `design check` errors and nothing hard open: `yayh fm set <design> status ready`.
 7. **Link it.** A plan for this work (the source is `P-<n>`, or `yayh artifact list plan` finds one from the same source) that is `draft` or `ready` and untracked: `yayh fm set <plan> design UX-<n>`, and say its UI tasks and Verify should follow the design (`/yay:plan P-<n>`). A tracked plan is updated on its branch by `/yay:implement`.
-8. **Report.** The file, the screens (one line each), the key decisions, the mockup path or canvas link, the notes parked, and the **Next** line (`reference/reporting.md`): usually `/yay:plan --from=UX-<n>`, or `/yay:plan P-<n>` to revise one.
+8. **Report.** The file and the `yayh design check` result (name the command), the screens (one line each), the key decisions, the mockup path or canvas link, the notes parked, and the **Next** line (`reference/reporting.md`): usually `/yay:plan --from=UX-<n>`, or `/yay:plan P-<n>` to revise one.
 
 ## Don'ts
 - Don't write code, CSS or components, and don't change other docs: only the design file and its mockup.
