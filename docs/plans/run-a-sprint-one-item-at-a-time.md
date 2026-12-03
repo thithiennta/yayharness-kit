@@ -76,7 +76,7 @@ Done means:
     - `run --loop` is internal: the loop itself.
   - Files: `plugins/yay/lib/run.sh` (new), `plugins/yay/lib/session.sh`, `plugins/yay/bin/yayh`, `tests/unit/test_run.sh` (new)
 
-- [ ] T3 **Board server.** Tests in `tests/unit/test_board_web.sh`. Files: `plugins/yay/board/server.js` [size: S]
+- [x] T3 **Board server.** Tests in `tests/unit/test_board_web.sh`. Files: `plugins/yay/board/server.js` [size: S]
   - `GET /api/board` adds `run` (parsed `yayh session run --status`).
   - `POST /api/run` takes `{repo, mode, sprint|target, yes}` and checks:
     - mode is one of brainstorm, plan, build, items;
