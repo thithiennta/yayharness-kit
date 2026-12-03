@@ -55,12 +55,28 @@ async function readMeta() {
   return { repos, bySlug };
 }
 
-// One load per plugin list at a time: calls that arrive while it runs share its result.
+// One load per plugin list at a time: calls that arrive while it runs share its result. The last
+// board answers at once (kept on disk, so a restart opens at once too) while a new one loads behind
+// it; ?fresh=1 waits for the new one.
 const loading = new Map();
+const CACHE = path.join(process.env.YAY_HOME || path.join(require("os").homedir(), ".yay"), "cache", "board", `web-${PORT}.json`);
+let last = {};
+try { last = JSON.parse(fs.readFileSync(CACHE, "utf8")) || {}; } catch (e) {}
+function keepLast() {
+  try { fs.mkdirSync(path.dirname(CACHE), { recursive: true }); fs.writeFileSync(CACHE + ".tmp", JSON.stringify(last), { mode: 0o600 }); fs.renameSync(CACHE + ".tmp", CACHE); } catch (e) {}
+}
 function board(q) {
   const k = q.get("repos") || "";
-  if (!loading.has(k)) loading.set(k, loadBoard(q).finally(() => loading.delete(k)));
-  return loading.get(k);
+  const load = () => {
+    if (!loading.has(k)) loading.set(k, loadBoard(q).then((v) => { last[k] = { ...v, updated: Date.now() }; keepLast(); return last[k]; }).finally(() => loading.delete(k)));
+    return loading.get(k);
+  };
+  const have = last[k];
+  // After an action, a load that started before it can't show it: wait for it, then read again.
+  if (q.get("fresh") === "1") return (loading.get(k) || Promise.resolve()).catch(() => {}).then(load);
+  if (!have) return load();
+  if (Date.now() - have.updated > 10000) load().catch(() => {});
+  return { ...have, stale: loading.has(k) };
 }
 
 async function loadBoard(q) {

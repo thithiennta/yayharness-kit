@@ -5,35 +5,21 @@
 <link rel="stylesheet" href="style.css">
 
 <div class="app">
-  <aside class="nav">
-    <div class="brand"><span class="logo" aria-hidden="true"></span>Yay board</div>
-    <p class="nav-label">Plugins</p>
-    <ul class="plugins" id="plugins"></ul>
-    <details class="legend" id="legend" open></details>
-    <p class="nav-foot" id="note"></p>
-  </aside>
-
-  <div class="main">
-    <header class="head">
-      <div class="bar" id="bar" role="progressbar" aria-label="Loading" hidden></div>
-      <div class="head-row">
-        <div class="head-title">
-          <h1 id="h-title">Board</h1>
-          <p class="head-meta" id="h-meta"></p>
-        </div>
-        <div class="head-actions">
-          <button class="waiting" id="waiting" hidden></button>
-          <button class="btn" id="notify" hidden title="Get a browser notification when a session needs you">Notify me</button>
-        </div>
-      </div>
-      <div class="head-row sub">
-        <div class="tabs-row"><div class="seg" id="tabs" role="tablist" aria-label="View"></div><div class="opts" id="opts"></div></div>
+  <header class="head">
+    <div class="bar" id="bar" role="progressbar" aria-label="Loading" hidden></div>
+    <div class="head-row">
+      <div class="brand"><span class="logo" aria-hidden="true"></span>Yay board</div>
+      <p class="head-meta" id="h-meta"></p>
+      <div class="head-actions">
         <label class="search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q" type="search" placeholder="Filter by id or title" autocomplete="off"></label>
+        <div class="opts" id="opts"></div>
+        <button class="btn" id="notify" hidden title="Get a browser notification when a session needs you">Notify me</button>
       </div>
-    </header>
-
-    <main class="lanes" id="lanes"></main>
-  </div>
+    </div>
+    <ul class="legend" id="legend" aria-label="Legend"></ul>
+  </header>
+  <div class="needs" id="needs" hidden></div>
+  <main class="lanes" id="lanes"></main>
 </div>
 
 <div class="toast" id="toast" role="status" hidden></div>

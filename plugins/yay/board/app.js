@@ -2,7 +2,7 @@
 const COLS = [["todo", "To do"], ["bs", "Brainstorm"], ["plan", "Plan"], ["build", "Build"], ["review", "Review"], ["done", "Done"]];
 // yayh's stage is the next step; the column is what's already there: a brainstorm (decide, plan),
 // a plan not started (implement), work in progress, a PR.
-const STAGE = { todo: "todo", brainstorm: "todo", decide: "bs", plan: "bs", implement: "plan", draft: "plan", ready: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done" };
+const STAGE = { todo: "todo", brainstorm: "todo", decide: "bs", plan: "bs", implement: "plan", draft: "plan", ready: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done", shipped: "done" };
 const FILL = { todo: 0, bs: 0.25, plan: 0.5, build: 0.75, review: 0.9, done: 1 };
 const DAYS = { S: 1, M: 1.5, L: 2.5 };
 const $ = (id) => document.getElementById(id);
@@ -35,27 +35,25 @@ const glyph = (k) => {
 const avatar = (name) => `<span class="av" title="@${esc(name)}">${esc(name.slice(0, 2).toUpperCase())}</span>`;
 
 let data = { today: "", home: "", repos: [], items: [] };
-let shown = [];
-let view = "now";
 const pref = (k, d, ok) => { try { const v = localStorage.getItem(k); return ok.includes(v) ? v : d; } catch (e) { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
-let layout = pref("yay-layout", "list", ["list", "columns"]);
+let layout = pref("yay-layout", "board", ["board", "columns"]);
 let scope = pref("yay-scope", "current", ["current", "next", "later", "all"]);
+let tab = "";
 const folds = new Map();
-// Phones always get the list: six kanban columns don't fit.
-const mode = () => (view === "now" ? "now" : innerWidth <= 600 ? "list" : layout);
-const focusOne = () => mode() !== "columns";
-let nowPlug = "";
-let ended = [];
+// Phones always get the board: six kanban columns don't fit.
+const mode = () => (innerWidth <= 600 ? "board" : layout);
+let plug = "";
+let showQuiet = false;
 const alerted = new Set();
 let firstLoad = true;
 let loadError = "";
 let query = "";
 const busy = new Map();
-const loadingRepos = new Set();
 let loads = 0;
 const key = (it) => it.repo + "/" + it.id;
 const spin = '<span class="spin" aria-hidden="true"></span>';
+const hit = (it) => !query || (it.id + " " + it.title).toLowerCase().includes(query);
 
 function track(p) {
   loads++; $("bar").hidden = false;
@@ -75,11 +73,10 @@ async function onButton(b, label, fn) {
   b.disabled = false; b.innerHTML = was;
 }
 
-const skeleton = () => `<section class="lane"><div class="cols">${COLS.map(([k, name], n) => `<section class="col"><div class="col-head">${glyph(k)}${name}</div><div class="stack">${n < 4 ? '<div class="sk"></div>'.repeat(n % 2 + 1) : ""}</div></section>`).join("")}</div></section>`;
+const skeleton = () => `<div class="desk"><div class="plist">${'<div class="sk"></div>'.repeat(4)}</div><aside class="rail"><div class="sk"></div></aside></div>`;
 
 const api = {
-  load: (repos) => call("GET", "/api/board?repos=" + encodeURIComponent(repos.join(","))),
-  sessions: () => call("GET", "/api/sessions"),
+  load: (fresh) => call("GET", "/api/board?repos=all" + (fresh ? "&fresh=1" : "")),
   queue: (repo, ids) => call("POST", "/api/session/queue", { repo, ids }),
   unqueue: (repo, id) => call("POST", "/api/session/unqueue", { repo, id }),
   session: (op, repo, id, force) => call("POST", "/api/session/" + op, force ? { repo, id, force: true } : { repo, id }),
@@ -98,32 +95,25 @@ async function call(method, url, body) {
 const repo = (slug) => data.repos.find((r) => r.slug === slug) || { slug, name: slug, sprints: [], current: "", capacity: 8 };
 const find = (slug, id) => data.items.find((i) => i.repo === slug && i.id === id);
 const col = (it) => STAGE[it.stage] || "todo";
-
-function sprintFor(r) {
-  if (scope === "current") return r.current;
-  if (scope === "next") return String(Number(r.current) + 1);
-  if (scope === "later") return "later";
-  return null;
-}
-
-function inView(it) {
-  if (query && !(it.id + " " + it.title).toLowerCase().includes(query)) return false;
-  const want = sprintFor(repo(it.repo));
-  if (want === null) return true;
-  if (it.sprint === "-") return scope === "current";
-  return it.sprint === want;
-}
+const isDone = (it) => col(it) === "done";
+const live = (it) => it.session && it.session !== "-";
+const URGENT = /^(waiting|stalled|idle)$/;
+const failing = (it) => it.ci === "fail" && /^(open|draft)$/.test(it.prstate) && !isDone(it);
+const queued = (it) => (data.queue || []).some((q) => q.repo === it.repo && q.id === it.id);
+// Items with no sprint belong to the current one.
+const spOf = (it) => { const r = repo(it.repo); return it.sprint === "-" && r.current && r.current !== "-" ? r.current : it.sprint; };
+const current = (it) => spOf(it) === repo(it.repo).current || it.sprint === "-";
 
 // A teammate claimed it from their board, or has a PR open for it: yours doesn't offer to start it.
 const takenBy = (it) => (it.claim && it.claim !== "-" ? it.claim.split(",")[0] : it.prby && it.prby !== "-" ? it.prby : "");
-const taken = (it) => !!takenBy(it) && (!it.session || it.session === "-");
+const taken = (it) => !!takenBy(it) && !live(it);
 const takenWhy = (it) => (it.claim && it.claim !== "-" ? `claimed by @${takenBy(it)}` : `PR #${it.pr} by @${takenBy(it)}`);
 
 function action(it) {
   if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
   if (it.session === "running" || it.session === "idle" || it.session === "open" || it.session === "stalled") return ["", ic.jump + "Open session", "jump"];
   if (/^gh pr view/.test(it.next)) return ["", ic.pr + "Review PR", "pr"];
-  if (it.stage === "done" || taken(it)) return null;
+  if (isDone(it) || taken(it)) return null;
   const n = it.next === "-" ? "/yay:brainstorm" : it.next;
   const label = /^\/yay:brainstorm/.test(n) ? "Brainstorm"
     : /^\/yay:plan/.test(n) ? (it.stage === "decide" ? "Pick a direction" : "Write the plan")
@@ -134,52 +124,14 @@ function action(it) {
     : /^git push/.test(n) ? "Open the PR" : "";
   return label ? ["", ic.play + label, "start"] : null;
 }
+const startable = (it) => (action(it) || [])[2] === "start" && !live(it);
 
 const PRS = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" };
 const CIS = { pass: "Checks passing", fail: "Checks failing", pending: "Checks running" };
-const prBits = (it) => it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") + (it.more && it.more !== "-" ? `<span class="more" title="More open pull requests name this item">+${esc(it.more)} PR</span>` : "") : "";
+const prBits = (it) => it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") + (it.more && it.more !== "-" ? `<span class="prmore" title="More open pull requests name this item">+${esc(it.more)} PR</span>` : "") : "";
 const prBadge = (n, st) => `<span class="prb ${esc(st)}" title="Pull request ${PRS[st] ? PRS[st].toLowerCase() : ""}">${ic[st] || ic.pr}${n === null ? PRS[st] : "#" + esc(n)}</span>`;
 const ciBadge = (c) => `<span class="cib ${c}" title="${CIS[c]}">${ic[c]}</span>`;
-
-function card(it) {
-  const a = action(it);
-  const k = col(it);
-  const sess = SESS[it.session];
-  const meta = [
-    it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
-    it.target && it.target !== "-" ? `<span class="ver" title="Target version">${ic.tag}v${esc(it.target)}</span>` : "",
-    prBits(it),
-    sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
-    taken(it) ? `<span class="pill taken" title="${esc(takenWhy(it))}">Taken by @${esc(takenBy(it))}</span>` : "",
-    it.owner && it.owner !== "-" ? avatar(it.owner) : "",
-  ].join("");
-  const b = busy.get(key(it));
-  return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
-    <div class="c-title">${esc(it.title)}</div>
-    ${it.session === "waiting" && it.ask && it.ask !== "-" ? `<div class="c-ask" title="${esc(it.ask)}">${esc(it.ask)}</div>` : ""}
-    ${meta ? `<div class="c-row">${meta}</div>` : ""}
-    ${b ? `<div class="c-busy">${spin}${esc(b)}</div>` : a ? `<div class="c-act"><button class="act ${a[0]}" data-do="main">${a[1]}</button></div>` : ""}
-  </article>`;
-}
-
-function sprintText(r, items) {
-  const want = sprintFor(r);
-  const sp = r.sprints.find((s) => s.n === want);
-  const parts = [];
-  if (want === "later") parts.push("Later: not scheduled yet");
-  else if (want === null) parts.push("Every sprint");
-  else if (!sp) parts.push(`Sprint ${want} isn't planned yet`);
-  else {
-    let t = `Sprint ${sp.n} · ${fmt(sp.start)} – ${fmt(sp.end)}`;
-    if (scope === "current") { const left = Math.round((new Date(sp.end) - new Date(data.today)) / 864e5) + 1; t += left > 0 ? ` · ${left} day${left === 1 ? "" : "s"} left` : " · ended"; }
-    parts.push(esc(t));
-    const used = items.filter((i) => /^R-/.test(i.id)).reduce((s, i) => s + (DAYS[i.size] || 0), 0);
-    const over = used > r.capacity;
-    parts.push(`<span class="cap${over ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used} / ${r.capacity} dev-days${over ? ", over capacity" : ""}</span>`);
-  }
-  return parts.map((p) => `<span>${p}</span>`).join("");
-}
+const prLink = (it) => it.pr && it.pr !== "-" ? `<span class="pr-n${failing(it) ? " fail" : ""}" title="Pull request ${esc(it.prstate)}${CIS[it.ci] ? ", " + CIS[it.ci].toLowerCase() : ""}">#${esc(it.pr)}</span>` + (it.more && it.more !== "-" ? `<span class="prmore" title="More open pull requests name this item">+${esc(it.more)}</span>` : "") : "";
 
 const SESS = { running: "Claude working", waiting: "Needs your answer", idle: "Your turn", open: "Session open", stalled: "No activity" };
 const ago = (iso) => {
@@ -187,6 +139,27 @@ const ago = (iso) => {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 6e4));
   return m < 60 ? `${m}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
 };
+
+// One dot per item, Desk's colors: red needs you, amber waits for review, blue works, ring ready, dashed to do, green done.
+const DOTS = [["need", "needs you"], ["review", "review ready"], ["work", "working"], ["ready", "ready"], ["todo", "to do"], ["done", "done"]];
+function dotOf(it) {
+  if (isDone(it)) return "done";
+  if (URGENT.test(it.session) || failing(it)) return "need";
+  if (/^(running|open)$/.test(it.session) || taken(it) || col(it) === "build") return "work";
+  if (col(it) === "review" || /^(open|draft)$/.test(it.prstate)) return "review";
+  return current(it) && startable(it) ? "ready" : "todo";
+}
+const dot = (k) => `<i class="dot d-${k}" aria-hidden="true"></i>`;
+
+// Why an item is where it is, in a few words.
+function why(it) {
+  if (it.session === "waiting") return it.ask && it.ask !== "-" ? it.ask : "Asked for a permission or a choice";
+  if (it.session === "stalled") return `No activity for ${ago(it.active)}`;
+  if (it.session === "idle") return "Your turn: Claude finished";
+  if (failing(it)) return `Checks failing on PR #${it.pr}`;
+  if (taken(it)) return `Taken: ${takenWhy(it)}`;
+  return SESS[it.session] || "";
+}
 
 // One item from each plugin in turn, so "Start next N" moves every plugin, not the first one.
 function fair(list) {
@@ -197,67 +170,177 @@ function fair(list) {
   return out;
 }
 
-// One chip per plugin on Now: red when it needs you, blue while it works, grey when quiet.
-function chips() {
-  return `<div class="chips">${data.repos.map((r) => {
-    const its = data.items.filter((i) => i.repo === r.slug);
-    const hot = its.filter((i) => /^(waiting|stalled|idle)$/.test(i.session)).length + its.filter((i) => i.ci === "fail" && /^(open|draft)$/.test(i.prstate) && i.stage !== "done").length;
-    const work = its.filter((i) => /^(running|open)$/.test(i.session)).length;
-    const ready = its.filter((i) => (i.sprint === r.current || i.sprint === "-") && (!i.session || i.session === "-") && (action(i) || [])[2] === "start").length;
-    const cls = hot ? "hot" : work ? "work" : "";
-    const bits = [hot ? `${hot} need${hot === 1 ? "s" : ""} you` : "", work ? `${work} working` : "", ready ? `${ready} ready` : ""].filter(Boolean).join(" · ") || "nothing now";
-    return `<button class="chip ${cls}${nowPlug === r.slug ? " on" : ""}" data-plug="${esc(r.slug)}" title="${nowPlug === r.slug ? "Show every plugin" : "Only this plugin"}"><i></i><b>${esc(r.name)}</b><span>${bits}</span></button>`;
-  }).join("")}</div>`;
-}
-
-// The Now view: what needs a person, across every plugin, most urgent first.
-function nowGroups() {
-  const items = data.items.filter((i) => (!nowPlug || i.repo === nowPlug) && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
-  const by = (s) => items.filter((i) => i.session === s).sort((a, b) => (a.since || "").localeCompare(b.since || ""));
-  const cur = (i) => i.sprint === "-" || i.sprint === repo(i.repo).current;
-  const queued = (i) => (data.queue || []).some((q) => q.repo === i.repo && q.id === i.id);
+// The rail: what needs a person, across every plugin (or the one picked), most urgent first.
+function railGroups() {
+  const items = data.items.filter((i) => (!plug || i.repo === plug) && hit(i) && i.stage !== "shipped");
+  const since = (a, b) => (a.since || "").localeCompare(b.since || "");
+  const q = (data.queue || []).filter((x) => !plug || x.repo === plug).map((x, n) => ({ ...(find(x.repo, x.id) || { repo: x.repo, id: x.id, title: "", stage: "todo" }), _q: n + 1, since: x.added }));
   return [
-    ["needs", "Needs your answer", by("waiting"), (i) => i.ask && i.ask !== "-" ? i.ask : "Asked for a permission or a choice", true],
-    ["stalled", "No activity", by("stalled"), () => "Running, but no tool use for a while: stuck, or a long command", true],
-    ["turn", "Your turn", by("idle"), () => "Finished its turn: read it, then reply or move on", true],
-    ["pr", "Pull requests that need you", items.filter((i) => i.ci === "fail" && /^(open|draft)$/.test(i.prstate) && i.stage !== "done"), () => "Checks failing", true],
-    ["working", "Working", items.filter((i) => /^(running|open)$/.test(i.session)), () => "", false],
-    ["ready", "Ready to start in this sprint", fair(items.filter((i) => cur(i) && (!i.session || i.session === "-") && (action(i) || [])[2] === "start" && i.ci !== "fail" && !queued(i))), () => "", false],
+    ["needs", "Needs you", [...items.filter((i) => URGENT.test(i.session)).sort(since), ...items.filter((i) => failing(i) && !URGENT.test(i.session))]],
+    ["ready", "Ready", fair(items.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))],
+    ["working", "Working", [...items.filter((i) => /^(running|open)$/.test(i.session)), ...q]],
+    ["waiting", "Waiting", items.filter((i) => !live(i) && !failing(i) && (taken(i) || (col(i) === "review" && /^(open|draft)$/.test(i.prstate))))],
   ];
 }
 
-function nowRow(it, why, age, act) {
-  const a = act || action(it), b = busy.get(key(it)), k = col(it);
-  return `<div class="nrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    ${glyph(k)}<span class="n-main"><span class="n-head"><span class="n-plug">${esc(repo(it.repo).name)}</span><span class="n-id">${esc(it.id)}</span><span class="n-title">${esc(it.title)}</span></span>${why ? `<span class="n-why">${esc(why)}</span>` : ""}</span>
-    ${prBits(it)}
-    ${age ? `<span class="n-age">${age}</span>` : ""}
-    ${b ? `<span class="c-busy">${spin}${esc(b)}</span>` : a ? `<button class="act ${a[0]}" data-do="${act ? a[2] : "main"}">${a[1]}</button>` : ""}
+function railRow(it, g) {
+  const b = busy.get(key(it));
+  const a = it._q ? ["", "Remove", "unqueue"] : g === "ready" || g === "needs" || g === "working" ? action(it) : null;
+  const note = it._q ? `#${it._q} in the queue: starts when a slot frees up` : g === "waiting" && !taken(it) ? `PR #${it.pr} waits for review` : why(it);
+  const age = g === "needs" || it._q ? ago(it.session === "stalled" ? it.active : it.since) : "";
+  return `<div class="rrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+    ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note ? `<span class="r-why">${esc(note)}</span>` : ""}</span>
+    ${b ? `<span class="c-busy">${spin}</span>` : a ? `<button class="act ${a[0]}" data-do="${a[2]}" title="${esc(a[1].replace(/<svg[\s\S]*?<\/svg>/, ""))}">${a[1]}</button>` : ""}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
 
-function nowView() {
-  const groups = nowGroups();
-  const urgent = groups.filter((g) => g[4]).reduce((n, g) => n + g[2].length, 0);
-  let html = chips() + (urgent ? "" : `<div class="calm">${ic.pass}<b>Nothing needs you right now.</b> ${groups[4][2].length ? `${groups[4][2].length} session${groups[4][2].length === 1 ? "" : "s"} working.` : ""}</div>`);
-  const q = (data.queue || []).filter((x) => !nowPlug || x.repo === nowPlug);
-  if (q.length) html += `<section class="ngroup g-queue"><h3>Queued<span class="n">${q.length}</span><span class="h-note">starts when a slot frees up</span></h3><div class="nlist">${q.map((x, n) => nowRow(find(x.repo, x.id) || { repo: x.repo, id: x.id, title: "", stage: "todo" }, `#${n + 1} in line`, ago(x.added), ["", "Remove", "unqueue"])).join("")}</div></section>`;
+function rail(groups) {
+  if (!groups.some((g) => g[0] === tab)) tab = "";
+  const on = tab || (groups.find((g) => g[2].length) || groups[0])[0];
+  const [, , list] = groups.find((g) => g[0] === on);
   const free = data.slots ? Math.max(0, data.slots.max - data.slots.working) : 0;
-  for (const [id, title, list, why, loud] of groups) {
-    if (!list.length) continue;
-    const max = id === "ready" ? 8 : 50;
-    const fill = id === "ready" && data.slots ? `<button class="btn fill" data-do="fill" data-n="${Math.min(free || 1, list.length)}" title="Start the top items, or queue them when every slot is busy">${ic.play}${free ? `Start next ${Math.min(free, list.length)}` : "Queue the next one"}</button>` : "";
-    html += `<section class="ngroup g-${id}"><h3>${title}<span class="n">${list.length}</span>${fill}</h3><div class="nlist">${list.slice(0, max).map((i) => nowRow(i, why(i), loud ? ago(id === "stalled" ? i.active : i.since) : "")).join("")}</div>${list.length > max ? `<p class="more-n">and ${list.length - max} more in Roadmap</p>` : ""}</section>`;
-  }
-  const done = ended.filter((s) => (!nowPlug || s.slug === nowPlug) && Date.now() - new Date(s.updated) < 864e5
-    && (!query || (s.item + " " + ((find(s.slug, s.item) || {}).title || "")).toLowerCase().includes(query)));
-  if (done.length) html += `<section class="ngroup g-done"><h3>Finished in the last day<span class="n">${done.length}</span></h3><div class="nlist">${done.slice(0, 10).map((s) => { const it = find(s.slug, s.item); return `<div class="nrow quiet">${glyph(it ? col(it) : "done")}<span class="n-main"><span class="n-head"><span class="n-plug">${esc(repo(s.slug).name)}</span><span class="n-id">${esc(s.item)}</span><span class="n-title">${esc(it ? it.title : "")}</span></span><span class="n-why">Session ended</span></span><span class="n-age">${ago(s.updated)}</span></div>`; }).join("")}</div></section>`;
-  return { html, urgent, groups };
+  const fill = on === "ready" && list.length && data.slots ? `<button class="btn fill" data-do="fill" data-n="${Math.min(free || 1, list.length)}" title="Start the top items, one per plugin in turn, or queue them when every slot is busy">${ic.play}${free ? `Start next ${Math.min(free, list.length)}` : "Queue the next one"}</button>` : "";
+  const empty = { needs: "Nothing needs you right now.", ready: "Nothing ready in this sprint.", working: "No Claude session working.", waiting: "Nothing waiting on others." }[on];
+  return `<aside class="rail"><div class="r-tabs" role="tablist">${groups.map(([k, name, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === on}" class="${k === "needs" && l.length ? "hot" : ""}">${name}<span class="n">${l.length}</span></button>`).join("")}</div>
+    ${fill ? `<div class="r-fill">${fill}</div>` : ""}
+    <div class="r-list">${list.slice(0, 40).map((i) => railRow(i, on)).join("") || `<p class="r-empty">${empty}</p>`}</div>
+    ${list.length > 40 ? `<p class="r-empty">and ${list.length - 40} more</p>` : ""}
+    ${data.slots ? `<p class="r-foot">${data.slots.working} of ${data.slots.max} sessions working</p>` : ""}</aside>`;
+}
+
+// A plugin card: its target version, what it needs now, then its sprints as folding chunks.
+const vnum = (v) => v.split(/[.-]/).map((x) => Number(x) || 0);
+const vcmp = (a, b) => { const x = vnum(a), y = vnum(b); for (let n = 0; n < Math.max(x.length, y.length); n++) if ((x[n] || 0) !== (y[n] || 0)) return (x[n] || 0) - (y[n] || 0); return 0; };
+function target(items) {
+  const open = items.filter((i) => !isDone(i) && i.target && i.target !== "-");
+  const pick = (l) => l.map((i) => i.target).sort(vcmp)[0];
+  const t = pick(open.filter(current)) || pick(open);
+  if (!t) return null;
+  const all = items.filter((i) => i.target === t);
+  return { v: t, done: all.filter(isDone).length, total: all.length };
+}
+
+function itemRow(it) {
+  const b = busy.get(key(it)), urgent = URGENT.test(it.session) || failing(it), w = why(it);
+  const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
+  return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
+    ${dot(dotOf(it))}<span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
+    ${b ? spin : ""}${prLink(it)}${takenBy(it) && !live(it) ? avatar(takenBy(it)) : ""}
+    <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
+  </div>`;
+}
+
+function plugCard(r, items) {
+  const open = items.filter((i) => i.stage !== "shipped");
+  const hot = open.filter((i) => URGENT.test(i.session)).concat(open.filter((i) => failing(i) && !URGENT.test(i.session)));
+  const working = open.filter((i) => /^(running|open)$/.test(i.session));
+  const next = fair(open.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))[0];
+  const left = open.filter((i) => !isDone(i));
+  const state = hot.length ? ["needs", "Needs you"] : working.length ? ["working", "Working"] : left.length ? ["", ""] : ["done", "Done"];
+  const t = target(items);
+  const top = hot[0] || working[0] || next;
+  const ta = top && (failing(top) && !live(top) ? ["", ic.pr + "Open PR", "pr"] : action(top));
+  const plus = (l) => (l.length > 1 ? ` <i>+${l.length - 1} more</i>` : "");
+  const line = !top ? "" : hot[0] ? esc(`${top.id}: ${why(top)}`) + plus(hot) : working[0] ? esc(`${top.id} ${top.title}: Claude working`) + plus(working) : esc(`Next: ${top.id} ${top.title}`);
+  const groups = [...new Set(items.map(spOf))].sort((a, b) => (a === "-") - (b === "-") || (a === "later") - (b === "later") || Number(a) - Number(b));
+  const body = groups.map((n) => {
+    const all = items.filter((i) => spOf(i) === n);
+    const rows = all.filter((i) => i.stage !== "shipped").sort((a, b) => ((URGENT.test(b.session) || failing(b)) - (URGENT.test(a.session) || failing(a))) || (isDone(a) - isDone(b)) || a.id.localeCompare(b.id, "en", { numeric: true }));
+    const done = all.filter(isDone).length;
+    const sp = r.sprints.find((x) => x.n === n);
+    const ended = sp && data.today && sp.end < data.today;
+    const g = r.slug + "|" + n;
+    const isOpen = rows.length > 0 && (query ? true : folds.has(g) ? folds.get(g) : n === r.current || rows.some((i) => live(i) || failing(i)));
+    const name = n === "later" ? "Later" : n === "-" ? "No sprint" : `Sprint ${n}`;
+    const sum = n === "later" || n === "-" ? `${all.length} item${all.length === 1 ? "" : "s"}` : done === all.length ? "Done" : `${done}/${all.length} done`;
+    const k = n !== "later" && n !== "-" && done === all.length ? "done" : n === r.current ? "work" : ended ? "need" : "todo";
+    return `<div class="chunk${isOpen ? " open" : ""}"><button class="ch-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}"${rows.length ? "" : " disabled"}>
+      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${dot(k)}<b>${name}</b><span>${sum}</span>${sp ? `<span class="ch-dates">${fmt(sp.start)} – ${fmt(sp.end)}${n === r.current ? " · now" : ""}</span>` : ""}</button>
+      ${isOpen ? `<div class="ch-list">${rows.map(itemRow).join("")}</div>` : ""}</div>`;
+  }).join("");
+  const cur = r.sprints.find((x) => x.n === r.current);
+  const used = items.filter((i) => i.sprint === r.current && /^R-/.test(i.id)).reduce((s, i) => s + (DAYS[i.size] || 0), 0);
+  return `<section class="pcard${state[0] ? " " + state[0] : ""}">
+    <header class="p-head"><h2>${esc(r.name)}</h2>${state[1] ? `<span class="p-state">${state[1]}</span>` : ""}</header>
+    <p class="p-target">${t ? `Target ${esc(t.v)} <span>${t.done}/${t.total} done</span>` : "No target version"}</p>
+    ${cur ? `<p class="p-sprint">Sprint ${esc(cur.n)} · ${fmt(cur.start)} – ${fmt(cur.end)}<span class="cap${used > r.capacity ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used}/${r.capacity} days</span></p>` : ""}
+    ${top ? `<div class="p-now ${hot[0] ? "hot" : working[0] ? "work" : ""}" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}"><span>${line}</span>${busy.get(key(top)) ? spin : ta ? `<button class="act ${ta[0] || "go"}" data-do="${ta[2]}">${ta[1]}</button>` : ""}</div>` : ""}
+    ${body || `<p class="p-empty">No items</p>`}
+  </section>`;
+}
+
+function renderBoard(groups) {
+  const rank = (s) => (s.includes("pcard needs") ? 0 : s.includes("pcard working") ? 1 : s.includes("pcard done") ? 3 : 2);
+  const quiet = [];
+  const cards = data.repos.filter((r) => !plug || r.slug === plug).map((r) => {
+    const items = data.items.filter((i) => i.repo === r.slug && hit(i));
+    if (query && !items.length) return "";
+    // Nothing open in its current sprint and no session: one line at the end, not a card.
+    const busyNow = items.some((i) => live(i) || (current(i) && !isDone(i)));
+    if (!busyNow && !query && !plug && !showQuiet) { quiet.push(r); return ""; }
+    return plugCard(r, items);
+  }).filter(Boolean).sort((a, b) => rank(a) - rank(b));
+  if (quiet.length || showQuiet) cards.push(`<button class="quiet-line" data-do="quiet">${showQuiet ? "Hide the plugins with nothing in this sprint" : `${quiet.length} plugin${quiet.length === 1 ? "" : "s"} with nothing in this sprint: ${quiet.map((r) => esc(r.name)).join(", ")}`}</button>`);
+  return `<div class="desk"><div class="plist">${cards.join("") || `<div class="calm">Nothing matches.</div>`}</div>${rail(groups)}</div>`;
+}
+
+// Columns: a kanban per plugin for one sprint scope.
+function sprintFor(r) {
+  if (scope === "current") return r.current;
+  if (scope === "next") return String(Number(r.current) + 1);
+  if (scope === "later") return "later";
+  return null;
+}
+function inScope(it) {
+  if (!hit(it) || it.stage === "shipped") return false;
+  const want = sprintFor(repo(it.repo));
+  if (want === null) return true;
+  if (it.sprint === "-") return scope === "current";
+  return it.sprint === want;
+}
+function card(it) {
+  const a = action(it), k = col(it), sess = SESS[it.session], b = busy.get(key(it));
+  const meta = [
+    it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
+    it.target && it.target !== "-" ? `<span class="ver" title="Target version">${ic.tag}v${esc(it.target)}</span>` : "",
+    prBits(it),
+    sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
+    taken(it) ? `<span class="pill taken" title="${esc(takenWhy(it))}">Taken by @${esc(takenBy(it))}</span>` : "",
+    it.owner && it.owner !== "-" ? avatar(it.owner) : "",
+  ].join("");
+  return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+    <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
+    <div class="c-title">${esc(it.title)}</div>
+    ${it.session === "waiting" && it.ask && it.ask !== "-" ? `<div class="c-ask" title="${esc(it.ask)}">${esc(it.ask)}</div>` : ""}
+    ${meta ? `<div class="c-row">${meta}</div>` : ""}
+    ${b ? `<div class="c-busy">${spin}${esc(b)}</div>` : a ? `<div class="c-act"><button class="act ${a[0]}" data-do="${a[2]}">${a[1]}</button></div>` : ""}
+  </article>`;
+}
+function renderColumns() {
+  const lanes = data.repos.filter((r) => !plug || r.slug === plug).map((r) => {
+    const items = data.items.filter((i) => i.repo === r.slug && inScope(i));
+    if (!items.length && !plug) return "";
+    const want = sprintFor(r), sp = r.sprints.find((s) => s.n === want);
+    const head = want === "later" ? "Later" : want === null ? "Every sprint" : sp ? `Sprint ${sp.n} · ${fmt(sp.start)} – ${fmt(sp.end)}` : `Sprint ${want} isn't planned yet`;
+    const cols = COLS.map(([k, name]) => {
+      const list = items.filter((i) => col(i) === k);
+      return `<section class="col st-${k}"><div class="col-head">${glyph(k)}${name}<span class="n">${list.length}</span></div><div class="stack">${list.map(card).join("") || `<div class="empty">No items</div>`}</div></section>`;
+    }).join("");
+    return `<section class="lane"><div class="lane-head"><h2>${esc(r.name)}</h2><span>${esc(head)}</span></div><div class="cols">${cols}</div></section>`;
+  }).join("");
+  return lanes || `<div class="calm">Nothing in this sprint scope.</div>`;
+}
+
+function needsStrip(groups) {
+  const hot = data.repos.map((r) => [r, groups[0][2].filter((i) => i.repo === r.slug).length]).filter(([, n]) => n);
+  if (plug) return `<span class="nd-label">Showing</span><button class="chip on" data-plug="${esc(plug)}" title="Show every plugin"><b>${esc(repo(plug).name)}</b><span>×</span></button>`;
+  if (!hot.length) return "";
+  return `<span class="nd-label">Needs you</span>${hot.map(([r, n]) => `<button class="chip hot" data-plug="${esc(r.slug)}" title="Only this plugin"><b>${esc(r.name)}</b><span class="n">${n}</span></button>`).join("")}`;
 }
 
 function notify(groups) {
-  const now = groups.filter((g) => g[0] === "needs" || g[0] === "stalled").flatMap((g) => g[2].map((i) => [g[0] + ":" + key(i) + ":" + i.since, g[1], i]));
+  const now = groups[0][2].filter((i) => i.session === "waiting" || i.session === "stalled").map((i) => [i.session + ":" + key(i) + ":" + i.since, SESS[i.session], i]);
   for (const [k, what, i] of now) {
     if (alerted.has(k)) continue;
     alerted.add(k);
@@ -268,144 +351,28 @@ function notify(groups) {
 }
 
 function render() {
-  const all = nowGroups();
-  const attention = all.filter((g) => g[4]).reduce((n, g) => n + g[2].length, 0);
+  const groups = railGroups();
+  const attention = groups[0][2].length;
   document.title = attention ? `(${attention}) Yay board` : "Yay board";
-  notify(all);
+  notify(groups);
   $("notify").hidden = typeof Notification === "undefined" || Notification.permission !== "default";
-  if (view === "now") return renderNow();
-  if (mode() === "list") return renderList();
-  const lanes = shown.map((slug) => {
-    const r = repo(slug);
-    if (loadingRepos.has(slug)) return `<div class="lane-head"><h2>${esc(r.name)}</h2><span>${spin}Loading…</span></div>` + skeleton();
-    const items = data.items.filter((i) => i.repo === slug && inView(i));
-    const cols = COLS.map(([k, name]) => {
-      const list = items.filter((i) => col(i) === k);
-      return `<section class="col st-${k}"><div class="col-head">${glyph(k)}${name}<span class="n">${list.length}</span></div><div class="stack">${list.map(card).join("") || `<div class="empty">No items</div>`}</div></section>`;
-    }).join("");
-    const head = shown.length > 1 ? `<div class="lane-head"><h2>${esc(r.name)}</h2>${sprintText(r, items)}</div>` : "";
-    return `<section class="lane">${head}<div class="cols">${cols}</div></section>`;
-  }).join("");
-  if (lanes !== render.lanes) { $("lanes").innerHTML = lanes; render.lanes = lanes; }
-  const one = shown.length === 1 ? repo(shown[0]) : null;
-  $("h-title").textContent = one ? one.name : `${shown.length} plugins`;
-  $("h-meta").innerHTML = one ? sprintText(one, data.items.filter((i) => i.repo === one.slug && inView(i))) : `<span>${{ current: "Current sprint of each plugin", next: "Next sprint of each plugin", later: "Later", all: "Every sprint" }[scope]}</span>`;
-  tabs();
-  plugins();
-  const waiting = data.items.filter((i) => shown.includes(i.repo) && i.session === "waiting");
-  $("waiting").hidden = !waiting.length;
-  $("waiting").textContent = waiting.length === 1 ? "1 session needs you" : `${waiting.length} sessions need you`;
-  footer();
-}
-
-function tabs() {
-  const seg = (list, on, attr) => list.map(([k, l]) => `<button role="tab" aria-selected="${on === k}" data-${attr}="${k}">${l}</button>`).join("");
-  const t = seg([["now", "Now"], ["roadmap", "Roadmap"]], view, "view");
-  if (t !== tabs.t) { $("tabs").innerHTML = t; tabs.t = t; }
-  const o = view === "now" ? "" : `<div class="seg" role="tablist" aria-label="Layout">${seg([["list", "List"], ["columns", "Columns"]], mode(), "layout")}</div>`
-    + (mode() === "columns" ? `<div class="seg" role="tablist" aria-label="Sprint">${seg([["current", "Current sprint"], ["next", "Next sprint"], ["later", "Later"], ["all", "All"]], scope, "scope")}</div>` : "");
-  if (o !== tabs.o) { $("opts").innerHTML = o; tabs.o = o; }
-}
-
-// The list: one box per plugin, its sprints as groups (the current one open), one line per item.
-const URGENT = /^(waiting|stalled|idle)$/;
-function sprintName(r, n) {
-  if (n === "later") return ["Later", "Not scheduled yet"];
-  if (n === "-") return ["No sprint", ""];
-  const sp = r.sprints.find((x) => x.n === n);
-  return [`Sprint ${n}`, sp ? `${fmt(sp.start)} – ${fmt(sp.end)}` : ""];
-}
-function listRow(it) {
-  const a = action(it), b = busy.get(key(it)), k = col(it);
-  const note = it.session === "waiting" ? (it.ask && it.ask !== "-" ? it.ask : "Needs your answer")
-    : it.session === "stalled" ? `No activity for ${ago(it.active)}` : it.session === "idle" ? "Your turn"
-    : taken(it) ? `Taken: ${takenWhy(it)}` : "";
-  const live = it.session && it.session !== "-";
-  return `<div class="lrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    ${glyph(k)}<span class="l-id">${esc(it.id)}</span><span class="l-title">${esc(it.title)}${note ? `<span class="l-note${URGENT.test(it.session) ? " hot" : ""}">${esc(note)}</span>` : ""}</span>
-    <span class="l-meta">${it.size && it.size !== "-" ? `<span class="size">${esc(it.size)}</span>` : ""}${it.target && it.target !== "-" ? `<span class="ver">${ic.tag}v${esc(it.target)}</span>` : ""}${prBits(it)}${/^(running|open)$/.test(it.session) ? `<span class="claude s-${esc(it.session)}" title="${SESS[it.session]}"><i></i></span>` : ""}${it.owner && it.owner !== "-" ? avatar(it.owner) : ""}</span>
-    ${b ? `<span class="c-busy">${spin}${esc(b)}</span>` : live && a ? `<button class="act ${a[0]}" data-do="main">${a[1]}</button>` : ""}
-    <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
-  </div>`;
-}
-function plugBox(r, items) {
-  const open = items.filter((i) => col(i) !== "done");
-  const hot = items.filter((i) => URGENT.test(i.session));
-  const working = items.filter((i) => /^(running|open)$/.test(i.session));
-  const state = hot.length ? ["needs", "Needs you"] : working.length ? ["working", `${working.length} working`] : open.length ? ["", ""] : ["done", "Done"];
-  const groups = [...new Set(items.map((i) => (i.sprint === "-" && r.current && r.current !== "-" ? r.current : i.sprint)))]
-    .sort((a, b) => (a === "-") - (b === "-") || (a === "later") - (b === "later") || Number(a) - Number(b));
-  const body = groups.map((n) => {
-    const list = items.filter((i) => (i.sprint === "-" && r.current && r.current !== "-" ? r.current : i.sprint) === n)
-      .sort((a, b) => (URGENT.test(b.session) - URGENT.test(a.session)) || (COLS.findIndex((c) => c[0] === col(b)) - COLS.findIndex((c) => c[0] === col(a))) || a.id.localeCompare(b.id, "en", { numeric: true }));
-    const done = list.filter((i) => col(i) === "done").length;
-    const g = r.slug + "|" + n;
-    const isOpen = query ? true : folds.has(g) ? folds.get(g) : n === r.current || list.some((i) => i.session && i.session !== "-");
-    const [name, dates] = sprintName(r, n);
-    const past = n !== "later" && Number(n) < Number(r.current);
-    const sum = n === "later" ? `${list.length} item${list.length === 1 ? "" : "s"}` : done === list.length ? "Done" : `${done}/${list.length} done`;
-    return `<div class="sgroup${isOpen ? " open" : ""}${n === r.current ? " cur" : ""}"><button class="s-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}">
-      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${glyph(done === list.length && n !== "later" ? "done" : n === r.current ? "build" : "todo")}<b>${name}</b><span>${sum}</span>${dates ? `<span class="s-dates">${dates}${n === r.current ? " · now" : past ? " · ended" : ""}</span>` : ""}</button>
-      ${isOpen ? `<div class="s-list">${list.map(listRow).join("")}</div>` : ""}</div>`;
-  }).join("");
-  const top = hot[0];
-  const cur = r.sprints.find((x) => x.n === r.current);
-  const used = items.filter((i) => i.sprint === r.current && /^R-/.test(i.id)).reduce((t, i) => t + (DAYS[i.size] || 0), 0);
-  return `<section class="pbox${state[0] ? " " + state[0] : ""}">
-    <header class="p-head"><h2>${esc(r.name)}</h2>${state[1] ? `<span class="p-state">${state[1]}</span>` : ""}</header>
-    ${cur ? `<p class="p-sprint">Sprint ${esc(cur.n)} · ${fmt(cur.start)} – ${fmt(cur.end)}<span class="cap${used > r.capacity ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used}/${r.capacity}</span></p>` : ""}
-    ${top ? `<div class="p-need" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}"><span>${esc(top.id)}: ${esc(top.session === "waiting" && top.ask && top.ask !== "-" ? top.ask : SESS[top.session])}${hot.length > 1 ? ` <i>and ${hot.length - 1} more</i>` : ""}</span><button class="act answer" data-do="main">${action(top)[1]}</button></div>` : ""}
-    ${body || `<p class="p-empty">No items</p>`}
-  </section>`;
-}
-let showQuiet = false;
-function renderList() {
-  const rank = (b) => (b.includes("pbox needs") ? 0 : b.includes("pbox working") ? 1 : b.includes("pbox done") ? 3 : 2);
-  const quiet = [];
-  const boxes = data.repos.filter((r) => !nowPlug || r.slug === nowPlug).map((r) => {
-    const items = data.items.filter((i) => i.repo === r.slug && (!query || (i.id + " " + i.title).toLowerCase().includes(query)));
-    if (query && !items.length) return "";
-    // Nothing left in its current sprint and no session: one line at the end, not a box.
-    const busy = items.some((i) => (i.session && i.session !== "-") || ((i.sprint === r.current || i.sprint === "-") && col(i) !== "done"));
-    if (!busy && !query && !nowPlug && !showQuiet) { quiet.push(r); return ""; }
-    return plugBox(r, items);
-  }).filter(Boolean).sort((a, b) => rank(a) - rank(b));
-  if (quiet.length || showQuiet) boxes.push(`<button class="quiet-line" data-do="quiet">${showQuiet ? "Hide the plugins with nothing in this sprint" : `${quiet.length} plugin${quiet.length === 1 ? "" : "s"} with nothing in this sprint: ${quiet.map((r) => esc(r.name)).join(", ")}`}</button>`);
-  const out = !data.repos.length ? (loadError ? `<div class="now"><div class="calm err"><b>Couldn't load the board.</b> ${esc(loadError)}</div></div>` : skeleton())
-    : `<div class="plist">${boxes.join("") || `<div class="calm">Nothing matches.</div>`}</div>`;
-  if (out !== render.lanes) { $("lanes").innerHTML = out; render.lanes = out; }
-  $("h-title").textContent = nowPlug ? repo(nowPlug).name : "Roadmap";
-  $("h-meta").innerHTML = `<span>${nowPlug ? "One plugin" : `${data.repos.length} plugin${data.repos.length === 1 ? "" : "s"}`} · every sprint, the current one open</span>`;
-  tabs(); plugins(); $("waiting").hidden = true;
-  footer();
-}
-
-function renderNow() {
-  const { html, urgent, groups } = nowView();
   // Never say "nothing needs you" about a board that didn't load.
-  const out = !data.repos.length ? (loadError ? `<div class="now"><div class="calm err"><b>Couldn't load the board.</b> ${esc(loadError)}</div></div>` : skeleton()) : `<div class="now">${html}</div>`;
-  if (out !== render.lanes) { $("lanes").innerHTML = out; render.lanes = out; }
-  $("h-title").textContent = nowPlug ? `Now · ${repo(nowPlug).name}` : "Now";
-  const working = data.slots ? `${data.slots.working} of ${data.slots.max} sessions working` : `${groups[4][2].length} working`;
-  $("h-meta").innerHTML = !data.repos.length ? `<span>${loadError ? "Not loaded" : "Loading…"}</span>` : `<span>${urgent ? `${urgent} need${urgent === 1 ? "s" : ""} you` : "Nothing needs you"} · ${working} · ${nowPlug ? "one plugin" : `${data.repos.length} plugin${data.repos.length === 1 ? "" : "s"}`}</span>`;
-  tabs(); plugins(); $("waiting").hidden = true;
-  footer();
-}
-
-function footer() {
+  const out = !data.repos.length ? (loadError ? `<div class="calm err"><b>Couldn't load the board.</b> ${esc(loadError)}</div>` : skeleton())
+    : mode() === "columns" ? renderColumns() : renderBoard(groups);
+  if (out !== render.out) { $("lanes").innerHTML = out; render.out = out; }
+  const nd = needsStrip(groups);
+  if (nd !== render.nd) { $("needs").innerHTML = nd; $("needs").hidden = !nd; render.nd = nd; }
+  const seg = (list, on, attr) => list.map(([k, l]) => `<button role="tab" aria-selected="${on === k}" data-${attr}="${k}">${l}</button>`).join("");
+  const o = (innerWidth > 600 ? `<div class="seg" role="tablist" aria-label="Layout">${seg([["board", "Board"], ["columns", "Columns"]], mode(), "layout")}</div>` : "")
+    + (mode() === "columns" ? `<div class="seg" role="tablist" aria-label="Sprint">${seg([["current", "Current"], ["next", "Next"], ["later", "Later"], ["all", "All"]], scope, "scope")}</div>` : "");
+  if (o !== render.o) { $("opts").innerHTML = o; render.o = o; }
+  const n = data.repos.length;
+  $("h-meta").innerHTML = !n ? (loadError ? "Not loaded" : "Loading…") : `${n} plugin${n === 1 ? "" : "s"} · ${attention ? `<b class="hot">${attention} need${attention === 1 ? "s" : ""} you</b>` : "nothing needs you"}${data.updated ? ` · updated ${(ago(new Date(data.updated).toISOString()) || "0m") === "0m" ? "just now" : ago(new Date(data.updated).toISOString()) + " ago"}` : ""}`;
   document.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; });
-  $("note").textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Refreshes every 10 s.`;
 }
 
-function plugins() {
-  const now = focusOne();
-  const plugs = data.repos.map((r) => {
-    const on = now ? !nowPlug || nowPlug === r.slug : shown.includes(r.slug), home = r.slug === data.home;
-    const open = on ? data.items.filter((i) => i.repo === r.slug && i.stage !== "done").length : "";
-    const w = data.items.filter((i) => i.repo === r.slug && /^(waiting|stalled|idle)$/.test(i.session)).length;
-    return `<li><button class="plug${on ? " on" : ""}${home ? " home" : ""}" data-plug="${esc(r.slug)}" aria-pressed="${on}" title="${now ? (nowPlug === r.slug ? "Show every plugin" : "Only this plugin") : home ? "This repo" : on ? "Hide" : "Show"}">${loadingRepos.has(r.slug) ? spin : '<span class="box"></span>'}${esc(r.name)}${w ? `<span class="w">${w}</span>` : ""}<span class="n">${open}</span></button></li>`;
-  }).join("");
-  if (plugs !== render.plugs) { $("plugins").innerHTML = plugs; render.plugs = plugs; }
+function legend() {
+  $("legend").innerHTML = DOTS.map(([k, l]) => `<li>${dot(k)}${l}</li>`).join("") + `<li class="lg-note">hover an item for its size, version and state</li>`;
 }
 
 function toast(msg, link, ms) {
@@ -435,7 +402,7 @@ function menu(anchor, entries) {
   m.onclick = (e) => { const n = e.target.closest("button")?.dataset.n; if (n === undefined) return; closeMenu(); entries[n].run(); };
   m.querySelector("button")?.focus();
 }
-function closeMenu() { $("menu").hidden = true; document.querySelectorAll("[aria-expanded=true]").forEach((x) => x.setAttribute("aria-expanded", "false")); }
+function closeMenu() { $("menu").hidden = true; document.querySelectorAll(".more[aria-expanded=true]").forEach((x) => x.setAttribute("aria-expanded", "false")); }
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); $("modal").hidden = true; } });
 
@@ -444,13 +411,13 @@ function itemMenu(btn, it) {
   const a = action(it);
   if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : sessionDo(a[2], it)) }, "-");
   if (it.pr && it.pr !== "-") e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
-  const inQueue = (data.queue || []).some((q) => q.repo === it.repo && q.id === it.id);
-  if (inQueue) e.push({ icon: ic.later, label: "Remove from the queue", run: () => onCard(it, "Removing…", () => api.unqueue(it.repo, it.id)) });
-  else if ((!it.session || it.session === "-") && (action(it) || [])[2] === "start") e.push({ icon: ic.later, label: "Add to the queue", run: () => onCard(it, "Queueing…", () => queueItems([it])) });
-  if (taken(it) && it.stage !== "done") e.push({ icon: ic.play, label: `Start anyway (${takenWhy(it)})…`, run: () => ask(`Start ${it.id} anyway?`, `<p>${it.claim && it.claim !== "-" ? `@${esc(it.claim.split(",").join(", @"))} claimed it from their board` : `@${esc(it.prby)} has PR #${esc(it.pr)} open for it`}. Check with them first, or you may do the same work twice.</p>`, "Start anyway", () => sessionDo("start", it, true), true) });
-  if (it.mine === "yes" && (!it.session || it.session === "-")) e.push({ icon: ic.drop, label: "Release my claim", run: () => onCard(it, "Releasing…", async () => { await api.session("unclaim", it.repo, it.id); toast(`Released ${it.id}: teammates can take it`); }) });
-  if (it.session && it.session !== "-") e.push({ icon: ic.stop, label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>The tmux window closes. You can pick the conversation up again with <b>claude --resume</b>.</p>`, "Stop session", () => sessionDo("stop", it), true) });
-  menu(btn, e.length ? e : [{ label: "No actions for this item", run: () => {} }]);
+  if (queued(it)) e.push({ icon: ic.later, label: "Remove from the queue", run: () => onCard(it, "Removing…", () => api.unqueue(it.repo, it.id)) });
+  else if (startable(it)) e.push({ icon: ic.later, label: "Add to the queue", run: () => onCard(it, "Queueing…", () => queueItems([it])) });
+  if (taken(it) && !isDone(it)) e.push({ icon: ic.play, label: `Start anyway (${takenWhy(it)})…`, run: () => ask(`Start ${it.id} anyway?`, `<p>${it.claim && it.claim !== "-" ? `@${esc(it.claim.split(",").join(", @"))} claimed it from their board` : `@${esc(it.prby)} has PR #${esc(it.pr)} open for it`}. Check with them first, or you may do the same work twice.</p>`, "Start anyway", () => sessionDo("start", it, true), true) });
+  if (it.mine === "yes" && !live(it)) e.push({ icon: ic.drop, label: "Release my claim", run: () => onCard(it, "Releasing…", async () => { await api.session("unclaim", it.repo, it.id); toast(`Released ${it.id}: teammates can take it`); }) });
+  if (live(it)) e.push({ icon: ic.stop, label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>The tmux window closes. You can pick the conversation up again with <b>claude --resume</b>.</p>`, "Stop session", () => sessionDo("stop", it), true) });
+  e.unshift(`${it.id} · ${it.title}`.slice(0, 60));
+  menu(btn, e.length > 1 ? e : [...e, { label: "No actions for this item", run: () => {} }]);
 }
 
 // Queues items per plugin; the board starts them while slots are free.
@@ -487,65 +454,43 @@ function sessionDo(op, it, force) {
   });
 }
 
-$("lanes").addEventListener("click", (e) => {
+function onClick(e) {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.dataset.plug) { nowPlug = nowPlug === b.dataset.plug ? "" : b.dataset.plug; return render(); }
+  if (b.dataset.plug) { plug = plug === b.dataset.plug ? "" : b.dataset.plug; return render(); }
+  if (b.dataset.tab) { tab = b.dataset.tab; return render(); }
   if (b.dataset.do === "quiet") { showQuiet = !showQuiet; return render(); }
-  if (b.dataset.do === "fold") { const g = b.dataset.g; folds.set(g, b.getAttribute("aria-expanded") !== "true"); return render(); }
+  if (b.dataset.do === "fold") { folds.set(b.dataset.g, b.getAttribute("aria-expanded") !== "true"); return render(); }
   if (b.dataset.do === "fill") {
-    const ready = nowGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);
+    const ready = railGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);
     return onButton(b, "Starting…", () => queueItems(ready));
   }
   const c = b.closest("[data-id]"); const it = c && find(c.dataset.repo, c.dataset.id); if (!it || busy.has(key(it))) return;
-  if (b.dataset.do === "menu") return itemMenu(b, it);
-  if (b.dataset.do === "unqueue") return onCard(it, "Removing…", () => api.unqueue(it.repo, it.id));
-  const kind = (action(it) || [])[2];
-  if (kind === "pr") openPr(it); else if (kind) sessionDo(kind, it);
-});
-$("tabs").addEventListener("click", (e) => {
-  const v = e.target.dataset.view; if (!v || v === view) return;
-  const all = focusOne(); view = v; render();
-  if (all !== focusOne() || v === "now") refresh(true);
-});
+  const d = b.dataset.do;
+  if (d === "menu") return itemMenu(b, it);
+  if (d === "unqueue") return onCard(it, "Removing…", () => api.unqueue(it.repo, it.id));
+  if (d === "pr") return openPr(it);
+  if (d === "start" || d === "jump") return sessionDo(d, it);
+}
+$("lanes").addEventListener("click", onClick);
+$("needs").addEventListener("click", onClick);
 $("opts").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  const all = focusOne();
   if (b.dataset.layout) { layout = b.dataset.layout; keep("yay-layout", layout); }
   else if (b.dataset.scope) { scope = b.dataset.scope; keep("yay-scope", scope); }
-  else return;
   render();
-  if (all !== focusOne()) refresh(true);
 });
-addEventListener("resize", () => { const all = focusOne(); clearTimeout(render.r); render.r = setTimeout(() => { render(); if (all !== focusOne()) refresh(true); }, 150); });
+addEventListener("resize", () => { clearTimeout(render.r); render.r = setTimeout(render, 150); });
 $("q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
-$("plugins").addEventListener("click", (e) => {
-  const s = e.target.closest("[data-plug]")?.dataset.plug; if (!s) return;
-  if (focusOne()) { nowPlug = nowPlug === s ? "" : s; return render(); }
-  if (s === data.home) return;
-  if (shown.includes(s)) { shown = shown.filter((x) => x !== s); render(); return refresh(); }
-  shown = [...shown, s]; loadingRepos.add(s); render();
-  refresh(true).finally(() => { loadingRepos.delete(s); render(); });
-});
 $("notify").onclick = () => { try { Notification.requestPermission().then(render); } catch (e) {} };
-$("waiting").onclick = () => { const w = document.querySelector(".wait .act"); if (w) { w.scrollIntoView({ block: "center", behavior: "smooth" }); w.focus(); } };
-function legend() {
-  const row = (sym, label) => `<li>${sym}<span>${label}</span></li>`;
-  const meaning = { todo: "Not started", bs: "Brainstormed, no plan yet", plan: "Planned, not built", build: "Being built", review: "PR waiting for review", done: "Merged" };
-  if (innerWidth <= 900) $("legend").open = false;
-  $("legend").innerHTML = `<summary>Legend</summary>
-    <p>Stage</p><ul>${COLS.map(([k, n]) => row(glyph(k), `<b>${n}</b> ${meaning[k]}`)).join("")}</ul>
-    <p>Pull request</p><ul>${Object.keys(PRS).map((s) => row(prBadge(null, s), "")).join("")}${Object.keys(CIS).map((c) => row(ciBadge(c), CIS[c])).join("")}</ul>
-    <p>Claude session</p><ul>${row('<span class="claude s-running"><i></i></span>', "Working")}${row('<span class="claude s-waiting"><i></i></span>', "Needs your answer: a question or a permission")}${row('<span class="claude s-idle"><i></i></span>', "Your turn: finished, waiting for you")}${row('<span class="claude s-stalled"><i></i></span>', "No activity: running, but no tool use for 20 min")}${row('<span class="claude s-open"><i></i></span>', "Session open: its window is there, its state isn't tracked")}</ul>
-    <p>Card</p><ul>${row('<span class="size">S</span><span class="size">M</span><span class="size">L</span>', "Size: 1, 1.5, 2.5 days")}${row(`<span class="ver">${ic.tag}v1.2.0</span>`, "Target version")}</ul>`;
-}
 
-async function refresh(visible) {
-  if (refresh.busy && !visible) return;
+// The server answers at once with the last board it has; `fresh` waits for a new read (after an action).
+async function refresh(fresh) {
+  if (refresh.busy && !fresh) return;
   refresh.busy = true;
-  const p = Promise.all([api.load(focusOne() ? ["all"] : shown), view === "now" ? api.sessions().catch(() => []) : Promise.resolve(ended)]);
-  try { const [d, s] = await (visible ? track(p) : p); data = d; ended = (s || []).filter((x) => x.state === "ended"); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
+  try { const p = api.load(fresh); data = await (fresh ? track(p) : p); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
   refresh.busy = false;
   render();
+  if (data.stale && !refresh.again) refresh.again = setTimeout(() => { refresh.again = 0; refresh(); }, 1500);
 }
 
 function readToken() {
@@ -556,11 +501,9 @@ addEventListener("hashchange", () => { if (readToken()) refresh(true); });
 
 (async () => {
   readToken();
-  $("lanes").innerHTML = skeleton();
-  try { data = await track(api.load([])); } catch (err) { loadError = err.message; toast(err.message); }
-  shown = [data.home || (data.repos[0] || {}).slug].filter(Boolean);
   legend();
-  await refresh(true);
+  $("lanes").innerHTML = skeleton();
+  await track(refresh());
   setInterval(() => { if ($("modal").hidden && $("menu").hidden) refresh(); }, 10000);
 })();
 }

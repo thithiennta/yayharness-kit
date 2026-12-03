@@ -143,6 +143,8 @@ Done means:
 
 **Decided (2026-12-03):** roadmap editing from the board (move, retarget, drop, add, Save → PR) was built, then removed at the user's request: the board only reads the roadmap, and `/yay:roadmap` stays the one way to change it. Its tasks and Verify items below are kept as history.
 
+**Decided (2026-12-03):** the Now and Roadmap tabs became one Desk-like page at the user's request: a card per plugin headed by its target version with its sprints as chunks, and a rail (Needs you, Ready, Working, Waiting). `board data` now returns shipped items (stage `shipped`) for the counts, and the server answers from the last board it read.
+
 ## Verify
 - ✅ `./tests/run.sh board session hooks doctor` → exit 0
 - ✅ `bash -n plugins/yay/lib/board.sh plugins/yay/lib/session.sh plugins/yay/hooks/session-track.sh` → exit 0

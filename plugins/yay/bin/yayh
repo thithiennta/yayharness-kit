@@ -54,8 +54,8 @@ Where am I (all work in flight, every worktree)
 
   board [--repos=all|a,b]          the board in the terminal: fzf list with a preview (Enter starts or jumps to the
                                    item's Claude session, ctrl-o opens its PR), or a numbered menu without fzf
-  board --web [--port=4387]        the board in the browser on 127.0.0.1 (prints the link with its token): Now and
-                                   Roadmap; anyone on it can start, open and stop sessions
+  board --web [--port=4387]        the board in the browser on 127.0.0.1 (prints the link with its token): a card per
+                                   plugin and a needs-you rail; anyone on it can start, open and stop sessions
   board --web --install|--uninstall
                                    always on: a launchd agent starts it at login with a kept token (one link);
                                    --uninstall removes the agent and the token

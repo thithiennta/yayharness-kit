@@ -21,7 +21,8 @@ EOT
 }
 
 # _yay_board_items [--today=] -> sprint id stage size title next branch pr target, for $YAY_REPO:
-# every row of `yayh status`, then the roadmap items it doesn't list (shipped ones left out).
+# every row of `yayh status`, then the roadmap items it doesn't list (shipped ones with stage shipped,
+# for the web board's counts).
 _yay_board_items() {
   local t
   t="$(yay_mktemp -d)"
@@ -48,7 +49,7 @@ _yay_board_items() {
     END {
       for (i = 1; i <= n; i++) {
         id = order[i]; if (id in seen) continue
-        st = rst[id]; sub(/:.*/, "", st); if (st ~ /^shipped/) continue
+        st = rst[id]; sub(/:.*/, "", st)
         a = plan[id]
         print sec[id], id, st, size[id], title[id], "-", nz(br[a]), nz(pr[a]), nz(tgt[id])
       }
@@ -182,7 +183,7 @@ yay_board_data() {
       if _yay_board_claiming "$repo" && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.claims")" -ge 120 ]; }; then
         # Your claims on items that left the board (shipped, dropped) are released.
         me="$(_yay_board_me)"; on="$key.tsv"; [ -f "$on" ] || { on=/dev/null; me=""; }
-        _yay_board_claims "$repo" | awk -F '\t' -v OFS='\t' -v me="$me" 'FILENAME == ARGV[1] { on[$2] = 1; next } me != "" && $2 == me && !($1 in on) { print $1 > "/dev/stderr"; next } { print }' "$on" - \
+        _yay_board_claims "$repo" | awk -F '\t' -v OFS='\t' -v me="$me" 'FILENAME == ARGV[1] { if ($3 != "shipped") on[$2] = 1; next } me != "" && $2 == me && !($1 in on) { print $1 > "/dev/stderr"; next } { print }' "$on" - \
           2> "$key.claims.gone" > "$key.claims.$$"
         while IFS= read -r gone; do _yay_board_claim "$repo" "$gone" --release; done < "$key.claims.gone"
         mv "$key.claims.$$" "$key.claims"; rm -f "$key.claims.gone"
@@ -229,6 +230,7 @@ EOT
 # _yay_board_lines [data args] -> slug id pr display, one per item (display for people).
 _yay_board_lines() {
   yay_board_data "$@" | awk -F '\t' -v OFS='\t' '
+    $4 == "shipped" { next }
     function badge(s) { return s == "running" ? "● run " : s == "waiting" ? "◐ WAIT" : s == "idle" ? "○ turn" : s == "open" ? "□ open" : s == "stalled" ? "◌ STUCK" : "      " }
     {
       pr = $8 == "-" ? "" : "#" $8 ($13 == "-" ? "" : " " $13) ($9 == "-" ? "" : " " $9)

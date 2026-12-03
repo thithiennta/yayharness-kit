@@ -3,8 +3,8 @@
 . "$ROOT/tests/unit/test_board.sh"
 . "$ROOT/tests/unit/test_session.sh"
 
-_web() { # <repo> -> starts the server, sets PORT and TOK; stop with _web_stop
-  PORT=$(( 30000 + RANDOM % 20000 )); TOK="t$RANDOM$RANDOM$RANDOM"
+_web() { # <repo> [port] -> starts the server, sets PORT and TOK; stop with _web_stop
+  PORT=${2:-$(( 30000 + RANDOM % 20000 ))}; TOK="t$RANDOM$RANDOM$RANDOM"
   YAY_BOARD_TOKEN="$TOK" YAY_BOARD_YAYH="$YAYH" YAY_REPO="$1" node "$KIT/board/server.js" --port="$PORT" > "$T_TMP/srv.log" 2>&1 &
   SRV=$!
   local i; for i in $(seq 1 50); do curl -s -o /dev/null "127.0.0.1:$PORT/" && return 0; sleep 0.1; done
@@ -112,4 +112,20 @@ test_board_install_keeps_one_link_and_uninstall_removes_it() {
   assert_no_file "$T_TMP/agents/com.yay.board.plist"
   assert_no_file "$YAY_HOME/board-token"
   assert_contains "$(cat "$T_TMP/launchctl.log")" "bootout gui/"
+}
+
+test_board_web_answers_from_the_last_board_and_keeps_it_across_restarts() {
+  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
+  local p B root out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; root="$(cd "$p/alpha" && pwd -P)"
+  _web "$root"; B="http://127.0.0.1:$PORT"
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board?repos=all")" '"updated":'
+  _web_stop
+  printf '\n### R-9 Gift card\n- status: todo\n- size: S\n' >> "$p/alpha/docs/roadmap.md"
+  _web "$root" "$PORT"
+  out="$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board?repos=all")"
+  assert_contains "$out" '"id":"R-1"' "a restart answers with the board it kept"
+  assert_not_contains "$out" "Gift card" "before it reads again"
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board?repos=all&fresh=1")" "Gift card" "fresh=1 waits for a new read"
+  _web_stop
+  assert_eq 600 "$(stat -f %Lp "$YAY_HOME/cache/board/web-$PORT.json" 2>/dev/null || stat -c %a "$YAY_HOME/cache/board/web-$PORT.json")"
 }
