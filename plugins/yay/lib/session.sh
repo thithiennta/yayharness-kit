@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# `yayh session`: one tmux window per item in the `yay` tmux session, running Claude
-# on the item's next command in the item's checkout. iTerm2 shows each window as a
-# tab with `tmux -CC attach -t yay`.
+# `yayh session`: one tmux session per item, yay-<slug>-<id> with one window <slug>/<id>, running
+# Claude on the item's next command in the item's checkout. `tmux -CC attach -t yay-<slug>-<id>`
+# shows just that item in iTerm2. Windows left in the old shared `yay` session still count.
 
 YAY_TMUX_SESSION=yay
 # A started tmux server keeps the starter's env for every window: a session must find
@@ -39,31 +39,43 @@ _yay_session_dir() {
   printf '%s\n' "$repo"
 }
 
-_yay_session_window() { yay_in_list "$1" "$(tmux list-windows -t "$YAY_TMUX_SESSION" -F '#{window_name}' 2>/dev/null || true)"; }
+# _yay_session_name <slug/id> -> the item's own tmux session (tmux names can't hold . or :).
+_yay_session_name() { printf '%s-%s\n' "$YAY_TMUX_SESSION" "$1" | tr '/.:' '-__'; }
 
-_yay_session_select() {
-  if [ -n "${TMUX:-}" ]; then tmux switch-client -t "$YAY_TMUX_SESSION:=$1" 2>/dev/null || tmux select-window -t "$YAY_TMUX_SESSION:=$1"
-  else tmux select-window -t "$YAY_TMUX_SESSION:=$1"; _yay_session_show; fi
+# yay_session_windows -> session window, one per item window in yay-* sessions and the old `yay` one.
+yay_session_windows() {
+  tmux list-windows -a -F '#{session_name}	#{window_name}' 2>/dev/null \
+    | awk -F '\t' -v s="$YAY_TMUX_SESSION" '($1 == s || index($1, s "-") == 1) && $2 ~ /\// { print }' || true
 }
 
-# _yay_session_show: outside tmux (the web board), bring the `yay` tmux session up in iTerm2: its window
-# when one is attached, else a new one running tmux -CC attach. Prints "shown iterm2", or "attach <cmd>"
-# when it can't (no iTerm2, or YAY_OPEN_TERMINAL=0).
+# _yay_session_of <slug/id> -> the tmux session holding the item's window; fails when there's none.
+_yay_session_of() { yay_session_windows | awk -F '\t' -v n="$1" '$2 == n { print $1; f = 1; exit } END { exit !f }'; }
+_yay_session_window() { _yay_session_of "$1" >/dev/null; }
+
+_yay_session_select() {
+  local s; s="$(_yay_session_of "$1")" || return 1
+  if [ -n "${TMUX:-}" ]; then tmux switch-client -t "$s:=$1" 2>/dev/null || tmux select-window -t "$s:=$1"
+  else tmux select-window -t "$s:=$1"; _yay_session_show "$s"; fi
+}
+
+# _yay_session_show <tmux session>: outside tmux (the web board), bring the item's tmux session up in
+# iTerm2: its window when one is attached, else a new one running tmux -CC attach. Prints "shown iterm2",
+# or "attach <cmd>" when it can't (no iTerm2, or YAY_OPEN_TERMINAL=0).
 _yay_session_show() {
-  local attach="tmux -CC attach -t $YAY_TMUX_SESSION"
+  local attach="tmux -CC attach -t $1"
   if [ "${YAY_OPEN_TERMINAL:-1}" != 0 ] && command -v osascript >/dev/null 2>&1 && [ -d /Applications/iTerm.app ]; then
-    if [ -n "$(tmux list-clients -t "$YAY_TMUX_SESSION" 2>/dev/null)" ]; then
+    if [ -n "$(tmux list-clients -t "$1" 2>/dev/null)" ]; then
       osascript -e 'tell application "iTerm2" to activate' >/dev/null 2>&1 && { printf 'shown\titerm2\n'; return; }
     else
       # iTerm2 runs the command without a shell or PATH: give tmux by its full path.
-      osascript -e 'tell application "iTerm2"' -e "create window with default profile command \"$(command -v tmux) -CC attach -t $YAY_TMUX_SESSION\"" -e 'activate' -e 'end tell' >/dev/null 2>&1 \
+      osascript -e 'tell application "iTerm2"' -e "create window with default profile command \"$(command -v tmux) -CC attach -t $1\"" -e 'activate' -e 'end tell' >/dev/null 2>&1 \
         && { printf 'shown\titerm2\n'; return; }
     fi
   fi
   printf 'attach\t%s\n' "$attach"
 }
 
-# _yay_session_launch <repo> <slug> <id> [--force] -> "started name dir cmd": a new window running Claude
+# _yay_session_launch <repo> <slug> <id> [--force] -> "started name dir cmd": a new tmux session running Claude
 # on the item's next command, in the background (nothing selected or shown). It claims the item on
 # origin first, and refuses one a teammate claimed unless --force.
 _yay_session_launch() {
@@ -76,8 +88,7 @@ _yay_session_launch() {
   fi
   _yay_board_claim "$repo" "$id"
   dir="$(_yay_session_dir "$repo" "$id")"
-  tmux has-session -t "$YAY_TMUX_SESSION" 2>/dev/null || $YAY_SESSION_ENV tmux new-session -d -s "$YAY_TMUX_SESSION" -n board -c "$repo"
-  $YAY_SESSION_ENV tmux new-window -d -t "$YAY_TMUX_SESSION:" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
+  $YAY_SESSION_ENV tmux new-session -d -s "$(_yay_session_name "$name")" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
     "$YAY_SESSION_ENV claude $([ "${YAY_REMOTE_CONTROL:-}" != 1 ] || printf -- '--remote-control %q ' "$name")$(printf '%q' "$cmd")"
   printf 'started\t%s\t%s\t%s\n' "$name" "$dir" "$cmd"
 }
@@ -85,11 +96,11 @@ _yay_session_launch() {
 # _yay_session_working -> how many board windows hold a session that is working: running, stalled or
 # not tracked. One waiting for you or done with its turn doesn't count.
 _yay_session_working() {
-  local wins; wins="$(tmux list-windows -t "$YAY_TMUX_SESSION" -F '#{window_name}' 2>/dev/null || true)"
+  local wins; wins="$(yay_session_windows | cut -f2)"
   [ -n "$wins" ] || { echo 0; return; }
   yay_board_sessions | YAY_WINS="$wins" awk -F '\t' '
     { if ($4 == "waiting" || $4 == "idle") rest[$10 "/" $3] = 1 }
-    END { n = split(ENVIRON["YAY_WINS"], W, "\n"); c = 0; for (i = 1; i <= n; i++) if (W[i] ~ /\// && !(W[i] in rest)) c++; print c }'
+    END { n = split(ENVIRON["YAY_WINS"], W, "\n"); c = 0; for (i = 1; i <= n; i++) if (W[i] != "" && !(W[i] in rest)) c++; print c }'
 }
 
 _yay_session_queue_file() { printf '%s/queue.tsv\n' "$(yay_home)"; }
@@ -174,8 +185,7 @@ yay_session() {
     start)
       if _yay_session_window "$name"; then _yay_session_select "$name"; printf 'jumped\t%s\n' "$name"; return; fi
       _yay_session_launch "$repo" "$slug" "$id" $force
-      tmux select-window -t "$YAY_TMUX_SESSION:=$name" 2>/dev/null || true
-      [ -n "${TMUX:-}" ] || _yay_session_show ;;
+      [ -n "${TMUX:-}" ] || _yay_session_show "$(_yay_session_name "$name")" ;;
     unclaim)
       _yay_board_claim "$repo" "$id" --release; printf 'unclaimed\t%s\n' "$name" ;;
     jump)
@@ -184,6 +194,6 @@ yay_session() {
     stop)
       _yay_session_window "$name" || yay_die "no session for $id"
       [ -n "$yes" ] || yay_die "stop closes Claude in $name: run it again with --yes"
-      tmux kill-window -t "$YAY_TMUX_SESSION:=$name"; printf 'stopped\t%s\n' "$name" ;;
+      tmux kill-window -t "$(_yay_session_of "$name"):=$name"; printf 'stopped\t%s\n' "$name" ;;
   esac
 }

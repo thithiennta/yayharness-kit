@@ -1,18 +1,16 @@
-# session: one tmux window per item, started on its next command in its checkout
+# session: one tmux session per item, started on its next command in its checkout
 
 . "$ROOT/tests/unit/test_board.sh"
 
-_tmux_stub() { # -> dir with a tmux that keeps its windows in $T_TMP/tmux.windows and logs calls
+_tmux_stub() { # -> dir with a tmux that keeps "session<TAB>window" lines in $T_TMP/tmux.windows and logs calls
   local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
   cat > "$d/tmux" <<EOT
 #!/usr/bin/env bash
 W="$T_TMP/tmux.windows"; echo "\$* [repo=\${YAY_REPO:-}]" >> "$T_TMP/tmux.log"
 case "\$1" in
-  has-session) [ -f "\$W" ] ;;
-  new-session) printf 'board\n' >> "\$W" ;;
-  new-window) while [ \$# -gt 0 ]; do [ "\$1" = -n ] && { printf '%s\n' "\$2" >> "\$W"; break; }; shift; done ;;
+  new-session) s=""; n=""; while [ \$# -gt 0 ]; do case "\$1" in -s) s="\$2" ;; -n) n="\$2" ;; esac; shift; done; printf '%s\t%s\n' "\$s" "\$n" >> "\$W" ;;
   list-windows) [ -f "\$W" ] && cat "\$W" ;;
-  kill-window) n="\${3#*:=}"; grep -Fxv -- "\$n" "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
+  kill-window) n="\${3#*:=}"; awk -F '\t' -v n="\$n" '\$2 != n' "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
   list-panes) printf '%%1\n' ;;
 esac
 exit 0
@@ -25,15 +23,28 @@ test_session_start_opens_one_window_and_jumps_after() {
   export YAY_REPO="$p/alpha"
   out="$("$YAYH" session start R-2)"
   assert_contains "$out" "started	alpha/R-2	$(cd "$YAY_REPO" && pwd -P)	/yay:brainstorm --from=R-2"
-  assert_contains "$out" "attach	tmux -CC attach -t yay"
+  assert_contains "$out" "attach	tmux -CC attach -t yay-alpha-R-2" "iTerm2 shows only this item"
   assert_contains "$(cat "$T_TMP/tmux.log")" "-e YAY_ITEM=R-2 -e YAY_REPO_SLUG=alpha env -u YAY_REPO -u YAY_BOARD_TOKEN -u YAY_BOARD_YAYH claude /yay:brainstorm\\ --from=R-2 [repo=]"
   assert_not_contains "$(grep '^new-' "$T_TMP/tmux.log")" "repo=/" "the board's YAY_REPO never reaches tmux"
   assert_contains "$("$YAYH" session start R-2)" "jumped	alpha/R-2"
-  assert_eq 1 "$(grep -c '^new-window' "$T_TMP/tmux.log")" "one window per item"
+  assert_eq 1 "$(grep -c '^new-session' "$T_TMP/tmux.log")" "one session per item"
+  "$YAYH" session start R-3 >/dev/null
+  assert_eq "yay-alpha-R-2	alpha/R-2
+yay-alpha-R-3	alpha/R-3" "$(cat "$T_TMP/tmux.windows")" "each item in its own tmux session"
   assert_contains "$("$YAYH" session jump R-2)" "jumped	alpha/R-2"
   assert_exit 1 "$YAYH" session stop R-2
   assert_contains "$("$YAYH" session stop R-2 --yes)" "stopped	alpha/R-2"
   assert_exit 1 "$YAYH" session jump R-2
+}
+
+test_session_still_finds_windows_in_the_old_shared_session() {
+  local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha"
+  printf 'yay\tboard\nyay\talpha/R-2\n' > "$T_TMP/tmux.windows"
+  assert_contains "$("$YAYH" session start R-2)" "jumped	alpha/R-2" "a window started before the update isn't started twice"
+  assert_contains "$("$YAYH" session slots)" "slots	1	" "and counts as working"
+  assert_contains "$("$YAYH" session stop R-2 --yes)" "stopped	alpha/R-2"
+  assert_contains "$(cat "$T_TMP/tmux.log")" "kill-window -t yay:=alpha/R-2"
 }
 
 test_session_queue_starts_up_to_the_limit_then_drains() {
@@ -125,7 +136,7 @@ test_board_menu_without_fzf_starts_the_picked_item() {
 test_board_shows_an_open_window_without_a_tracked_session() {
   local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
   export YAY_REPO="$p/alpha"
-  assert_contains "$("$YAYH" session start R-2)" "attach	tmux -CC attach -t yay" "no iTerm2 here (YAY_OPEN_TERMINAL=0): the command to see it"
+  assert_contains "$("$YAYH" session start R-2)" "attach	tmux -CC attach -t yay-alpha-R-2" "no iTerm2 here (YAY_OPEN_TERMINAL=0): the command to see it"
   assert_contains "$("$YAYH" board data --refresh 2>/dev/null)" "Gift wrap	/yay:brainstorm --from=R-2	-	-	-	open"
   assert_contains "$("$YAYH" board lines 2>/dev/null)" "□ open"
 }

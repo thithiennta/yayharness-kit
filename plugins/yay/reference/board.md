@@ -9,7 +9,7 @@ brew install tmux fzf      # yayh doctor checks both
 gh auth login              # PR and CI columns; without it they stay empty
 ```
 
-Then use iTerm2's tmux integration: `tmux -CC attach -t yay` shows every Claude session as a native tab. The `yay` tmux session is created the first time a session starts.
+Each item's Claude runs in its own tmux session, `yay-<plugin>-<id>`, so iTerm2's tmux integration shows just that item: `tmux -CC attach -t yay-yaycheckout-R-5`. The board opens it for you.
 
 ## Where to run it
 
@@ -49,7 +49,7 @@ The rail on the right has four tabs: **Needs you** (sessions that ask you someth
 
 **Columns** (in the header, not on a phone) is the kanban instead: one column per stage (To do, Brainstorm, Plan, Build, Review, Done) for each plugin, the current sprint by default with Next, Later and All one click away. The board remembers the pick. Leads and POs run it on their own machine the same way.
 
-- **Sessions:** Start, Open session, Answer Claude, Stop. Start and Open session bring the session up in iTerm2: the window attached to the `yay` tmux session, or a new one running `tmux -CC attach -t yay` (macOS asks once to let the terminal control iTerm2; `YAY_OPEN_TERMINAL=0` turns this off and the board shows the command instead). A board window counts as an open session even before its Claude session is tracked. A session that asks you something (a question or a permission) turns its card red, shows the question on the card and counts in "N sessions need you"; you answer in its tmux tab. One that finished its turn shows "Your turn".
+- **Sessions:** Start, Open session, Answer Claude, Stop. Start and Open session bring that item's session up in iTerm2, and only that one: the window already attached to it, or a new one running `tmux -CC attach -t yay-<plugin>-<id>` (macOS asks once to let the terminal control iTerm2; `YAY_OPEN_TERMINAL=0` turns this off and the board shows the command instead). A board window counts as an open session even before its Claude session is tracked. A session that asks you something (a question or a permission) turns its card red, shows the question on the card and counts in "N sessions need you"; you answer in its tmux tab. One that finished its turn shows "Your turn".
 
 **Security.** The server listens on 127.0.0.1 only and makes a new token each start. Every API call needs that token, a local `Host` and, when sent, a local `Origin`, so another site in the browser can't drive it. It runs `yayh` with fixed arguments it has checked, never a shell. Stop it with ctrl-c. Without `--phone` it isn't reachable from a phone or another machine.
 
@@ -79,7 +79,7 @@ Set `export YAY_REMOTE_CONTROL=1` (in `~/.zshrc`, then restart the board) and ev
 |---|---|
 | `yayh board data [--repos=all\|a,b] [--refresh]` | One TSV row per item: repo, sprint, id, stage, size, title, next, pr, ci, owner, session, target version, PR state (open, draft, merged, closed), what a waiting session asks, since, last activity, teammates who claimed it, yes when you did, a teammate's open PR, more open PRs, roadmap order, its files (`kind:id:url`, url `-` until it's on GitHub) |
 | `yayh board repos` | This repo and its harnessed peers, with capacity, current sprint and sprint dates |
-| `yayh session start\|jump\|stop <id> [--repo=<slug>] [--force]` | The tmux window `<slug>/<id>` running `claude "<yayh next id>"` in the item's checkout (its branch's worktree, else the repo). `start` claims the item, and refuses one a teammate claimed unless `--force`. `stop` needs `--yes` |
+| `yayh session start\|jump\|stop <id> [--repo=<slug>] [--force]` | The tmux session `yay-<slug>-<id>` (window `<slug>/<id>`) running `claude "<yayh next id>"` in the item's checkout (its branch's worktree, else the repo). `start` claims the item, and refuses one a teammate claimed unless `--force`. `stop` needs `--yes` |
 | `yayh session unclaim <id> [--repo=<slug>]` | Release your claim on the item |
 | `yayh session list` | Tracked Claude sessions and their state |
 | `yayh session queue [<id>…] [--repo=<slug>]` / `unqueue <id>` / `drain` / `slots` / `max [<n>]` | Queue items and start them while fewer than the limit work / take one out / start what fits now / working and allowed / show or set the limit |

@@ -145,6 +145,8 @@ Done means:
 
 **Decided (2026-12-03):** the Now and Roadmap tabs became one Desk-like page at the user's request: a card per plugin headed by its target version with its sprints as chunks, and a rail (Needs you, Ready, Working, Waiting). `board data` now returns shipped items (stage `shipped`) for the counts, and the server answers from the last board it read.
 
+**Decided (2026-12-03):** each item runs in its own tmux session `yay-<slug>-<id>` instead of a window in the shared `yay` session, at the user's request: iTerm2's `tmux -CC attach` shows every window of a session, so opening one item opened them all. Windows left in the `yay` session still count.
+
 ## Verify
 - ✅ `./tests/run.sh board session hooks doctor` → exit 0
 - ✅ `bash -n plugins/yay/lib/board.sh plugins/yay/lib/session.sh plugins/yay/hooks/session-track.sh` → exit 0

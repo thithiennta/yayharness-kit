@@ -242,7 +242,7 @@ EOT
   wait
   YAY_BOARD_SESS="$(yay_board_sessions)"; export YAY_BOARD_SESS
   # A board window with no tracked session (hooks not installed yet) still counts as open.
-  YAY_BOARD_WINS="$(tmux list-windows -t "${YAY_TMUX_SESSION:-yay}" -F '#{window_name}' 2>/dev/null || true)"; export YAY_BOARD_WINS
+  YAY_BOARD_WINS="$(yay_session_windows | cut -f2)"; export YAY_BOARD_WINS
   n=0
   while [ "$n" -lt "$i" ]; do
     n=$((n + 1)); repo="$(cat "$t/$n")"; key="$dir/$(_yay_board_key "$repo")"
@@ -490,7 +490,7 @@ _yay_board_fzf() {
   port=$(( 20000 + RANDOM % 20000 ))
   # fzf's --listen server runs any action it is sent: only a caller with this key may.
   FZF_API_KEY="$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')"; export FZF_API_KEY
-  [ -n "${TMUX:-}" ] || printf 'Claude sessions open in tmux: in iTerm2 run  tmux -CC attach -t yay\n'
+  [ -n "${TMUX:-}" ] || printf 'Each item runs Claude in its own tmux session (yay-<plugin>-<id>): Enter opens it in iTerm2\n'
   ( while sleep 5; do
       "$YAY_KIT_ROOT/bin/yayh" session drain >/dev/null 2>&1 || true
       curl -s -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$port" -d "reload($y board lines $repos 2>/dev/null)" >/dev/null 2>&1 || true

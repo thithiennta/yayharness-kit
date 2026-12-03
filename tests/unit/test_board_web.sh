@@ -40,7 +40,7 @@ test_board_web_starts_a_session_through_yayh() {
   command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
   local p B; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
   _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/start")" '"result":"started","attach":"tmux -CC attach -t yay"'
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/start")" '"result":"started","attach":"tmux -CC attach -t yay-alpha-R-2"'
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/jump")" '"result":"jumped"'
   assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2:brief"}' "$B/api/session/start")"
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/stop")" '"result":"stopped"'

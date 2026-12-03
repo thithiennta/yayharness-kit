@@ -72,7 +72,7 @@ Where am I (all work in flight, every worktree)
                                    CI and claims cached 120 s)
 
   session start|jump|stop <id> [--repo=<slug>] [--yes] [--force]
-                                   a tmux window <slug>/<id> in the `yay` tmux session running Claude on the item's
+                                   a tmux session yay-<slug>-<id> (window <slug>/<id>) running Claude on the item's
                                    next command in its checkout; start jumps when it's already open; stop needs --yes
                                    start claims the item on origin (yay/claim/<id>/<login>) and refuses one a
                                    teammate claimed unless --force; YAY_BOARD_CLAIM=0 turns claims off
