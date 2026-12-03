@@ -240,3 +240,29 @@ svg.g{color:var(--sc)}
 .pk-row span{margin-left:auto;font-size:12px;color:var(--faint);text-align:right}
 .pk-row em{color:var(--red);font-style:normal;font-weight:600}
 .pk-row:hover{background:color-mix(in srgb,var(--hover) 60%,transparent)}
+.i-stage{flex:none;font-size:11.5px;font-weight:500;color:var(--sc)}
+.irow,.rrow,.card{cursor:pointer}
+.drawer{position:fixed;z-index:20;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--card);border-left:1px solid var(--line2);box-shadow:-12px 0 32px rgba(0,0,0,.12);overflow-y:auto;padding:16px 20px 32px;padding-right:max(20px,env(safe-area-inset-right,0px))}
+.dr-head{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.dr-head b{color:var(--ink);font-weight:600}
+.dr-x{margin-left:auto;width:32px;height:32px;border-radius:7px;font-size:20px;line-height:1;color:var(--sub)}
+.dr-x:hover{background:var(--hover);color:var(--ink)}
+.dr-title{margin:6px 0 4px;font-size:18px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.dr-meta{margin:0;font-size:12.5px;color:var(--sub)}
+.dr-why{display:flex;align-items:center;gap:8px;margin:12px 0 0;font-size:13px;color:var(--sub)}
+.dr-why.hot{color:var(--red)}
+.dr-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:14px 0 4px;font-size:13px;color:var(--sub)}
+.dr-acts .btn svg{width:14px;height:14px}
+.steps{list-style:none;margin:16px 0 0;padding:0;border-top:1px solid var(--line)}
+.step{position:relative;display:flex;align-items:center;gap:10px;padding:10px 0 10px 2px;font-size:13.5px;color:var(--faint)}
+.step+.step::before{content:"";position:absolute;left:7px;top:-9px;height:18px;border-left:1.5px solid var(--line2)}
+.step>i{width:12px;height:12px;border-radius:50%;flex:none;border:1.5px dashed var(--faint);box-sizing:border-box;background:var(--card);position:relative}
+.step.past{color:var(--sub)}
+.step.past>i{border:0;background:var(--s-done)}
+.step.now{color:var(--ink);font-weight:600}
+.step.now>i{border:0;background:var(--sc);box-shadow:0 0 0 3px color-mix(in srgb,var(--sc) 25%,transparent)}
+.s-files{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;font-weight:500;font-size:12.5px}
+.s-files a{color:var(--s-plan);text-decoration:none}
+.s-files a:hover{text-decoration:underline}
+.nogh{color:var(--faint);border-bottom:1px dotted var(--faint);cursor:help}
+@media(max-width:600px){.drawer{width:100%;border-left:0;padding-left:16px;padding-right:16px}}

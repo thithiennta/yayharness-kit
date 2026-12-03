@@ -20,8 +20,35 @@ $(yay_roadmap_peers)
 EOT
 }
 
-# _yay_board_items [--today=] -> sprint id stage size title next branch pr target rank, for $YAY_REPO
-# (rank: the item's place in the roadmap files, - when it isn't on the roadmap):
+# _yay_board_doc_url <file> <repo url> <default ref> -> its GitHub page on the branch of the worktree it's
+# in, else on origin's default branch; - when it isn't on GitHub yet (as of the last fetch or push).
+_yay_board_doc_url() {
+  local top br rel
+  [ -n "$2" ] && top="$(git -C "$(dirname "$1")" rev-parse --show-toplevel 2>/dev/null)" || { echo -; return 0; }
+  br="$(git -C "$top" rev-parse --abbrev-ref HEAD 2>/dev/null)"; rel="${1#"$top"/}"
+  if [ "$br" != HEAD ] && git -C "$top" cat-file -e "origin/$br:$rel" 2>/dev/null; then printf '%s/blob/%s/%s\n' "$2" "$br" "$rel"
+  elif git -C "$top" cat-file -e "$3:$rel" 2>/dev/null; then printf '%s/blob/%s/%s\n' "$2" "${3#origin/}" "$rel"
+  else echo -; fi
+}
+
+# _yay_board_docs <arts> -> id url, one per artifact in <arts> (_yay_st_arts) and per brief (brief:R-n url).
+_yay_board_docs() {
+  local base def id f top
+  base="$(_links_repo_url)"
+  def="$(git -C "$(yay_repo_root)" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null || echo origin/main)"
+  cut -f2,12 "$1" | while IFS="$YAY_TAB" read -r id f; do printf '%s\t%s\n' "$id" "$(_yay_board_doc_url "$f" "$base" "$def")"; done
+  yay_worktree_roots | while IFS= read -r top; do
+    for f in "$top"/docs/briefs/*.md; do
+      [ -f "$f" ] || continue
+      id="$(yay_fm_get "$f" item 2>/dev/null || true)"; [ -n "$id" ] || continue
+      printf 'brief:%s\t%s\n' "$id" "$(_yay_board_doc_url "$f" "$base" "$def")"
+    done
+  done
+}
+
+# _yay_board_items [--today=] -> sprint id stage size title next branch pr target rank docs, for $YAY_REPO
+# (rank: the item's place in the roadmap files, - when it isn't on the roadmap; docs: kind:id:url
+# for its brief, brainstorm, bug and plans, url - when it isn't on GitHub, then web:-:<repo url>):
 # every row of `yayh status`, then the roadmap items it doesn't list (shipped ones with stage shipped,
 # for the web board's counts).
 _yay_board_items() {
@@ -30,14 +57,32 @@ _yay_board_items() {
   { yay_roadmap_parse 2>/dev/null || true; } > "$t/parse"
   { _yay_st_arts 2>/dev/null || true; } > "$t/arts"
   { yay_status "$@" 2>/dev/null || true; } > "$t/status"
-  awk -F '\t' -v OFS='\t' '
+  _yay_board_docs "$t/arts" > "$t/docs" 2>/dev/null || true
+  awk -F '\t' -v OFS='\t' -v web="$(_links_repo_url)" '
     function nz(v) { return v == "" ? "-" : v }
+    # The item an artifact belongs to: up its roadmap/from links to an R-id, else the first one.
+    function root(a,  j, p) {
+      for (j = 0; j < 6; j++) {
+        if (rm[a] ~ /^R-/) return rm[a]
+        p = fr[a]; if (p ~ /^R-/) return p
+        if (!(p in kind)) return a
+        a = p
+      }
+      return a
+    }
+    function docs(id,  k, s, j, a, K) {
+      k = id ~ /^R-/ ? id : root(id); split("brief bs bug plan", K, " "); s = ""
+      if (("brief:" k) in url) s = "brief:" k ":" url["brief:" k]
+      for (j = 2; j <= 4; j++) for (a = 1; a <= na; a++) if (kind[arts[a]] == K[j] && kind[arts[a]] != "" && root(arts[a]) == k && ast[arts[a]] != "dropped") s = s (s == "" ? "" : " ") K[j] ":" arts[a] ":" nz(url[arts[a]])
+      return s (s == "" ? "" : " ") "web:-:" nz(web)
+    }
     FILENAME == ARGV[1] { if ($1 == "I") { sec[$2] = $5; size[$2] = $4; title[$2] = $7; rst[$2] = $3; order[++n] = $2; rank[$2] = n } else if ($1 == "T") tgt[$2] = $3; next }
     FILENAME == ARGV[2] {
-      rm[$2] = $4; fr[$2] = $5; br[$2] = $6; pr[$2] = $7
+      rm[$2] = $4; fr[$2] = $5; br[$2] = $6; pr[$2] = $7; kind[$2] = $1; ast[$2] = $3; arts[++na] = $2
       if ($1 == "plan" && $3 != "dropped" && $4 != "-") plan[$4] = $2
       next
     }
+    FILENAME == ARGV[3] { if (!($1 in url) || url[$1] == "-") url[$1] = $2; next }
     {
       art = $2; sub(/\/.*/, "", art); id = art
       r = rm[art]; if (r == "" || r == "-") r = fr[art]
@@ -45,16 +90,16 @@ _yay_board_items() {
       if (id in seen) next
       seen[id] = 1
       a = (art in br) ? art : plan[id]
-      print nz(sec[id]), id, $3, nz(size[id]), (id == art ? $5 : title[id]), nz($4), nz(br[a]), nz(pr[a]), nz(tgt[id]), nz(rank[id])
+      print nz(sec[id]), id, $3, nz(size[id]), (id == art ? $5 : title[id]), nz($4), nz(br[a]), nz(pr[a]), nz(tgt[id]), nz(rank[id]), docs(id)
     }
     END {
       for (i = 1; i <= n; i++) {
         id = order[i]; if (id in seen) continue
         st = rst[id]; sub(/:.*/, "", st)
         a = plan[id]
-        print sec[id], id, st, size[id], title[id], "-", nz(br[a]), nz(pr[a]), nz(tgt[id]), i
+        print sec[id], id, st, size[id], title[id], "-", nz(br[a]), nz(pr[a]), nz(tgt[id]), i, docs(id)
       }
-    }' "$t/parse" "$t/arts" "$t/status"
+    }' "$t/parse" "$t/arts" "$t/docs" "$t/status"
   rm -rf "$t"
 }
 
@@ -151,6 +196,7 @@ yay_board_sessions() {
 
 # yay_board_data [--repos=all|a,b] [--refresh] [--today=] ->
 #   repo sprint id stage size title next pr ci owner session target prstate ask since active claim mine
+#   prby more rank docs (docs: as _yay_board_items prints them)
 # (owner: the PR's author, else who claimed it; claim: teammates who claimed it; mine: yes when you did).
 yay_board_data() {
   local a repos="" refresh="" today_arg="" dir t i=0 n repo key prs me
@@ -173,7 +219,7 @@ yay_board_data() {
     printf '%s\n' "$repo" > "$t/$i"
     (
       # Items change with commits (any worktree) or edits under docs/: recompute then, or after 5 min.
-      fp="$( { git -C "$repo" worktree list --porcelain 2>/dev/null; git -C "$repo" status --porcelain -- docs 2>/dev/null; printf '%s rank\n' "$today_arg"; } | cksum)"
+      fp="$( { git -C "$repo" worktree list --porcelain 2>/dev/null; git -C "$repo" status --porcelain -- docs 2>/dev/null; printf '%s rank docs\n' "$today_arg"; } | cksum)"
       if [ -n "$refresh" ] || [ ! -f "$key.tsv" ] || [ "$(yay_file_age "$key.tsv")" -ge 300 ] || [ "$fp" != "$(cat "$key.fp" 2>/dev/null)" ] \
         || [ -n "$(find "$repo/docs" -newer "$key.tsv" -print 2>/dev/null | sed -n 1p)" ]; then
         YAY_REPO="$repo" _yay_board_items $today_arg > "$key.tsv.$$" && mv "$key.tsv.$$" "$key.tsv" && printf '%s\n' "$fp" > "$key.fp"
@@ -222,7 +268,7 @@ EOT
         if (n && !(pst[p] ~ /^(open|draft)$/)) { p = L[1]; more = n - 1 } else for (j = 1; j <= n; j++) if (L[j] != p) more++
         by = (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] != me) ? own[p] : "-"
         o = (p in own) ? own[p] : ($2 in cl) ? cl[$2] : ($2 in mine) ? me : "-"; sub(/,.*/, "", o)
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10)
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11)
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"

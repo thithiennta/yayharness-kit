@@ -3,6 +3,8 @@ const COLS = [["todo", "To do"], ["bs", "Brainstorm"], ["plan", "Plan"], ["build
 // yayh's stage is the next step; the column is what's already there: a brainstorm (decide, plan),
 // a plan not started (implement), work in progress, a PR.
 const STAGE = { todo: "todo", brainstorm: "todo", decide: "bs", plan: "bs", implement: "plan", draft: "plan", ready: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done", shipped: "done" };
+// What's already there, on an item's line: only while it's under way.
+const STEP = { bs: "Brainstormed", plan: "Planned", build: "Building", review: "In review" };
 const FILL = { todo: 0, bs: 0.25, plan: 0.5, build: 0.75, review: 0.9, done: 1 };
 const DAYS = { S: 1, M: 1.5, L: 2.5 };
 const $ = (id) => document.getElementById(id);
@@ -238,7 +240,7 @@ function itemRow(it) {
   const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
   return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
     ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
-    ${b ? spin : ""}${prLink(it)}${takenBy(it) && !live(it) ? avatar(takenBy(it)) : ""}
+    ${STEP[col(it)] ? `<span class="i-stage st-${col(it)}">${STEP[col(it)]}</span>` : ""}${b ? spin : ""}${prLink(it)}${takenBy(it) && !live(it) ? avatar(takenBy(it)) : ""}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
@@ -398,11 +400,66 @@ function render() {
   const n = data.repos.length;
   $("h-meta").innerHTML = !n ? (loadError ? "Not loaded" : "Loading…") : `${n} plugin${n === 1 ? "" : "s"} · ${attention ? `<b class="hot">${attention} need${attention === 1 ? "s" : ""} you</b>` : "nothing needs you"}${data.updated ? ` · updated ${(ago(new Date(data.updated).toISOString()) || "0m") === "0m" ? "just now" : ago(new Date(data.updated).toISOString()) + " ago"}` : ""}`;
   document.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; });
+  drawerRender();
 }
 
 function legend() {
   $("legend").innerHTML = DOTS.map(([k, l]) => `<li>${dot(k)}${l}</li>`).join("") + `<li class="lg-note">hover an item for its size, version and state</li>`;
 }
+
+// An item's brief, brainstorm, bug and plans: kind:id:url from the server, url - until it's on GitHub.
+const docsOf = (it) => (it.docs && it.docs !== "-" ? it.docs.split(" ") : []).map((t) => {
+  const m = t.match(/^(\w+):([^:]*):(.*)$/);
+  return m && { kind: m[1], id: m[2], url: /^https:\/\//.test(m[3]) ? m[3] : "" };
+}).filter(Boolean);
+const docLink = (d, label) => d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener" title="Open on GitHub">${esc(label)} ↗</a>` : `<span class="nogh" title="Not on GitHub yet: it shows once its branch is pushed">${esc(label)}</span>`;
+
+// The item drawer: its stages (each one done links to its file on GitHub) and its actions.
+let shown = "";
+function drawer() {
+  const it = shown && data.items.find((i) => key(i) === shown);
+  if (!it) return "";
+  const d = docsOf(it), of = (k) => d.filter((x) => x.kind === k);
+  const web = (d.find((x) => x.kind === "web") || {}).url;
+  const pr = it.pr && it.pr !== "-" ? [{ id: "#" + it.pr, url: web ? `${web}/pull/${encodeURIComponent(it.pr)}` : "" }] : [];
+  const files = { todo: of("brief").map((x) => ({ ...x, id: "Brief" })), bs: [...of("bs"), ...of("bug")], plan: of("plan"), build: [], review: pr, done: [] };
+  const names = { bs: of("bug").length && !of("bs").length ? "Bug" : "Brainstorm" };
+  const at = COLS.findIndex(([k]) => k === col(it));
+  const steps = COLS.map(([k, name], n) => {
+    const st = isDone(it) || n < at ? "past" : n === at ? "now" : "next";
+    const f = files[k].map((x) => docLink(x, x.id)).join(" ");
+    return `<li class="step ${st} st-${k}"><i aria-hidden="true"></i><span>${esc(names[k] || name)}</span>${f ? `<span class="s-files">${f}</span>` : ""}</li>`;
+  }).join("");
+  const a = action(it), w = why(it), b = busy.get(key(it));
+  const meta = [it.size !== "-" && it.size ? `Size ${esc(it.size)}` : "", it.target !== "-" && it.target ? `v${esc(it.target)}` : "", spOf(it) === "later" ? "Later" : spOf(it) && spOf(it) !== "-" ? `Sprint ${esc(spOf(it))}` : "", takenBy(it) ? `Taken: ${esc(takenWhy(it))}` : it.owner && it.owner !== "-" ? `@${esc(it.owner)}` : ""].filter(Boolean).join(" · ");
+  return `<div class="dr-in" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+    <div class="dr-head"><span>${esc(repo(it.repo).name)}</span><b>${esc(it.id)}</b><button class="dr-x" data-do="close" aria-label="Close">×</button></div>
+    <h2 class="dr-title">${esc(it.title)}</h2>
+    ${meta ? `<p class="dr-meta">${meta}</p>` : ""}
+    ${w ? `<p class="dr-why${URGENT.test(it.session) || failing(it) ? " hot" : ""}">${dot(dotOf(it))}${esc(w)}</p>` : ""}
+    <div class="dr-acts">${b ? spin + esc(b) : a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : ""}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
+    <ol class="steps">${steps}</ol>
+  </div>`;
+}
+function drawerRender() {
+  const h = drawer();
+  if (shown && !h && data.items.length) shown = "";
+  if (h !== drawerRender.h) { $("drawer").innerHTML = h; drawerRender.h = h; }
+  $("drawer").hidden = !h;
+}
+function openItem(it) {
+  const was = shown; shown = key(it);
+  try { history[was ? "replaceState" : "pushState"]({ item: shown }, "", "#item=" + encodeURIComponent(shown)); } catch (e) {}
+  drawerRender(); $("drawer").querySelector(".dr-x")?.focus();
+}
+function closeItem() {
+  if (!shown) return;
+  shown = "";
+  try { if (history.state?.item) history.back(); else history.replaceState(null, "", location.pathname); } catch (e) {}
+  drawerRender();
+}
+const hashItem = () => { const m = location.hash.match(/^#item=(.+)$/); return m ? decodeURIComponent(m[1]) : ""; };
+addEventListener("popstate", () => { shown = hashItem(); drawerRender(); });
 
 function toast(msg, link, ms) {
   const t = $("toast"); t.textContent = msg;
@@ -433,7 +490,10 @@ function menu(anchor, entries) {
 }
 function closeMenu() { $("menu").hidden = true; document.querySelectorAll(".more[aria-expanded=true]").forEach((x) => x.setAttribute("aria-expanded", "false")); }
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); $("modal").hidden = true; } });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("menu").hidden || !$("modal").hidden) { closeMenu(); $("modal").hidden = true; } else closeItem();
+});
 
 function itemMenu(btn, it) {
   const e = [];
@@ -445,6 +505,7 @@ function itemMenu(btn, it) {
   if (taken(it) && !isDone(it)) e.push({ icon: ic.play, label: `Start anyway (${takenWhy(it)})…`, run: () => ask(`Start ${it.id} anyway?`, `<p>${it.claim && it.claim !== "-" ? `@${esc(it.claim.split(",").join(", @"))} claimed it from their board` : `@${esc(it.prby)} has PR #${esc(it.pr)} open for it`}. Check with them first, or you may do the same work twice.</p>`, "Start anyway", () => sessionDo("start", it, true), true) });
   if (it.mine === "yes" && !live(it)) e.push({ icon: ic.drop, label: "Release my claim", run: () => onCard(it, "Releasing…", async () => { await api.session("unclaim", it.repo, it.id); toast(`Released ${it.id}: teammates can take it`); }) });
   if (live(it)) e.push({ icon: ic.stop, label: "Stop Claude session", run: () => ask(`Stop Claude on ${it.id}?`, `<p>The tmux window closes. You can pick the conversation up again with <b>claude --resume</b>.</p>`, "Stop session", () => sessionDo("stop", it), true) });
+  if (shown !== key(it)) e.push("-", { icon: ic.jump, label: "Details and files", run: () => openItem(it) });
   e.unshift(`${it.id} · ${it.title}`.slice(0, 60));
   menu(btn, e.length > 1 ? e : [...e, { label: "No actions for this item", run: () => {} }]);
 }
@@ -484,7 +545,14 @@ function sessionDo(op, it, force) {
 }
 
 function onClick(e) {
-  const b = e.target.closest("button"); if (!b) return;
+  const b = e.target.closest("button");
+  if (!b) {
+    // A click on an item (not on its buttons or links) opens its drawer.
+    const row = !e.target.closest("a") && e.target.closest(".irow,.rrow,.card");
+    const it = row && find(row.dataset.repo, row.dataset.id);
+    return it && openItem(it);
+  }
+  if (b.dataset.do === "close") return closeItem();
   if (b.dataset.plug) { plug = plug === b.dataset.plug ? "" : b.dataset.plug; return render(); }
   if (b.dataset.tab) { tab = b.dataset.tab; return render(); }
   if (b.dataset.do === "quiet") { showQuiet = !showQuiet; return render(); }
@@ -502,6 +570,7 @@ function onClick(e) {
 }
 $("lanes").addEventListener("click", onClick);
 $("needs").addEventListener("click", onClick);
+$("drawer").addEventListener("click", onClick);
 $("opts").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.layout) { layout = b.dataset.layout; keep("yay-layout", layout); }
@@ -543,6 +612,7 @@ addEventListener("hashchange", () => { if (readToken()) refresh(true); });
 
 (async () => {
   readToken();
+  shown = hashItem();
   legend();
   $("lanes").innerHTML = skeleton();
   await track(refresh());

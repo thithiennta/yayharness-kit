@@ -160,6 +160,19 @@ EOS
   assert_contains "$(printf '%s\n' "$out" | grep '	R-3	')" "	-	-	-	-" "your own PR doesn't take it; the merged one doesn't count"
 }
 
+test_board_data_links_each_items_files_on_github_once_pushed() {
+  local p a out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
+  mkdir -p "$a/docs/briefs" "$a/docs/brainstorms"
+  printf -- '---\nitem: R-2\n---\n# Gift wrap\n' > "$a/docs/briefs/R-2-gift-wrap.md"
+  commit_all "$a"
+  git -C "$a" remote add origin git@github.com:o/alpha.git
+  git -C "$a" update-ref refs/remotes/origin/main HEAD
+  printf -- '---\nid: BS-1\ntitle: Gift wrap\nstatus: decided\nfrom: R-2\n---\n' > "$a/docs/brainstorms/gift-wrap.md"
+  out="$(YAY_BOARD_CLAIM=0 "$YAYH" board data --today=2026-11-30 2>/dev/null)"
+  assert_eq "brief:R-2:https://github.com/o/alpha/blob/main/docs/briefs/R-2-gift-wrap.md bs:BS-1:- web:-:https://github.com/o/alpha" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-2" { print $22 }')" "a pushed brief links to GitHub; a brainstorm not pushed yet has no link"
+  assert_eq "plan:P-1:https://github.com/o/alpha/blob/main/docs/plans/coupons.md web:-:https://github.com/o/alpha" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-1" { print $22 }')" "the plan goes on the item it builds"
+}
+
 test_board_data_keeps_each_items_place_in_the_roadmap() {
   local p out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; export YAY_REPO="$p/alpha"
   printf '## Sprint 1 (2026-11-24 → 2026-12-07)\n\n### R-9 Urgent first\n- status: todo\n- size: S\n\n### R-1 Coupons\n- status: in-progress\n- size: M\n\n### R-2 Gift wrap\n- status: todo\n- size: S\n' > "$YAY_REPO/docs/roadmap.md"
