@@ -14,7 +14,7 @@ Rules:
 <!-- pre-review header -->
 > **Pre-review of <Theme Name> <version>** · slug `<slug>` · <block | classic | child of <parent>> theme · Text Domain `<td>`
 > Reviewed: <`brandy-1.4.0.zip` (built with the repo's package command) | `<zip>` (as given) | repo source, not built: <why>>
-> Checks run: build check ✔ · precheck ✔ · site <✔ TC Theme Check, F5, C1 | static only (<reason>)> · themes page <✔ screenshots | not run> · manual pass ✔
+> Checks run: build check <✔ | ✖ | not run: reason> · precheck <✔ | ✖ | not run: reason> · site <✔ TC Theme Check, F5, C1 | static only (<reason>)> · themes page <✔ screenshots | not run> · manual pass <✔ | not run: reason>
 > **Theme Check REQUIRED:** <N or "none">. **Distinct required issues:** <N> (<what it means for the ticket>).
 > **Verdict:** <Fix before upload | One round of fixes | Likely approvable>
 

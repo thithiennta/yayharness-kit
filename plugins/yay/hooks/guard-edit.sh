@@ -48,4 +48,25 @@ if [ "$rel" = CLAUDE.md ]; then
     [ "$cur" = "$new" ] || hook_block "writing CLAUDE.md would change its kit-managed block. Keep that block exactly as it is, or use Edit on the project block."
   fi
 fi
+# A plan's Verify results come from a run: a ✅ added by hand on a command
+# item, or on a manual item without "proof:", is a claim nothing checked.
+case "$rel" in
+  docs/plans/*.md)
+    new="$(hook_get tool_input.new_string)"; old="$(hook_get tool_input.old_string)"
+    if [ -z "$new" ]; then
+      new="$(hook_get tool_input.content)"; old=""; [ ! -f "$file" ] || old="$(cat "$file")"
+    fi
+    bad="$(YAY_OLD="$old" YAY_NEW="$new" awk 'BEGIN {
+      k = split(ENVIRON["YAY_OLD"], O, "\n"); for (i = 1; i <= k; i++) seen[O[i]] = 1
+      k = split(ENVIRON["YAY_NEW"], N, "\n")
+      for (i = 1; i <= k; i++) {
+        l = N[i]; if (l in seen) continue
+        if (!match(l, /^[[:space:]]*([-*]|[0-9]+\.)[[:space:]]+✅[[:space:]]+/)) continue
+        r = substr(l, RLENGTH + 1)
+        if (r ~ /^`[^`]+`[[:space:]]*(→|->)/ || r !~ /proof:/) { print l; exit }
+      }
+    }')"
+    [ -z "$bad" ] || hook_block "a ✅ in a plan's Verify must come from a run: \"$bad\". Command items: yayh verify <plan> --run --mark. A manual check: add \"— proof: <the command or screenshot> → <what it showed>\" to the line, or mark it ⬜ (for a person) or ⏭️ not run."
+    ;;
+esac
 exit 0

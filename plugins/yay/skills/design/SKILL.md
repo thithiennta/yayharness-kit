@@ -1,8 +1,8 @@
 ---
 name: design
 description: Design a simple UI/UX for a Yay plugin change that adds or changes something people see - an admin page or tab, a list table, a modal, a notice, a product/cart/checkout/My Account element, a block, an email. Use when the user says "design the UI", "how should this screen look", "wireframe", "UX for", "mock it up", or when a brainstorm or plan has UI work and no design. Writes docs/designs/ UX-<n>, grounded in the plugin's existing screens.
-argument-hint: "<topic|BS-<n>|R-<n>|P-<n>|B-<n>> [--from=<id>] [--quick] [--mockup] [--check] [--commit]"
-allowed-tools: Bash(yayh *), Bash(git *), Bash(open *), Read, Grep, Glob, Write, Edit, AskUserQuestion
+argument-hint: "<topic|BS-<n>|R-<n>|P-<n>|B-<n>> [--from=<id>] [--quick] [--mockup] [--canvas] [--check] [--commit]"
+allowed-tools: Bash(yayh *), Bash(git *), Bash(open *), Read, Grep, Glob, Write, Edit, AskUserQuestion, Artifact
 ---
 
 # /yay:design
@@ -21,6 +21,7 @@ Turn a change that has a UI into a small, buildable design: a `UX-<n>` file that
 | `--from=<id>` | The source, when the first argument is a topic. |
 | `--quick` | One pass for a small change (one screen, a field, a notice): Job, Where, one wireframe, States, Copy, Acceptance. No mockup. |
 | `--mockup` | Also write the clickable HTML prototype (step 4) and open it. |
+| `--canvas` | Make the prototype a Claude Design canvas instead (step 4): one artboard per screen side by side, a flow that plays, comments for review. Costs about 15–20k more tokens; use it when someone else approves the UI before it's built. |
 | `--check` | Review an existing design: `yayh design check`, then step 5's review against the code as it is now (do the screens and components it reuses still exist?). Blocking issues and suggestions apart; change nothing unless the user agrees. |
 | `--commit` | Commit the file when you're on a non-base branch (`docs(plan): add UX-<n> …`), with its `docs/assets/UX-<n>` screenshots, if any. |
 
@@ -43,6 +44,7 @@ Turn a change that has a UI into a small, buildable design: a `UX-<n>` file that
    - **Clicks:** a small inline `<script>` (plain JS, `addEventListener`). The primary button shows the saving state, then success; a "Simulate an error" toggle in the bar makes it end in the error state instead. Links and tabs move between screens along **Flow**. With a **Statechart**, each transition is a button labelled with its event that moves to the next state, and only the transitions out of the current state are enabled.
    - Nothing is saved and nothing calls the network: sample data only, reset on reload.
    - `yayh fm set <design> mockup .yay/designs/<slug>.html`, and `open` it when the user is present. It's for discussion; the markdown stays the source of truth.
+   - **Canvas** (with `--canvas`, instead of the file): start a canvas from the Design artifact type (the artifacts `guide` with intent `design` names it), titled `UX-<n> <title>`, and follow the type's instructions: one artboard per screen in **Screens** and per state that changes the layout, the **Flow** as prototype links, real **Copy**, the wp-admin or storefront look. It starts private. `yayh fm set <design> mockup <canvas url>`. Reviewers' comments become edits to the markdown. No Design type, or no artifacts tool: write the local file and say so.
 5. **Simplify, then check.** Review it as a skeptical product designer, and apply what you find:
    - Can a field, setting, screen or step go? Can a default replace a choice? Can an advanced option hide behind a toggle or link?
    - One obvious primary action per screen?
@@ -55,7 +57,7 @@ Turn a change that has a UI into a small, buildable design: a `UX-<n>` file that
    Then `yayh design check <UX-n>`: fix every `error`, and the `warn`s unless there's a reason.
 6. **Hard questions only** (`reference/asking.md`). For design these are: where it lives when that changes navigation, what customers see at checkout, what Free shows. Put the mockup or wireframe in each option's `preview`. A call not worth asking becomes a decision note (`from=UX-<n>`), listed under **Decisions**. No `design check` errors and nothing hard open: `yayh fm set <design> status ready`.
 7. **Link it.** A plan for this work (the source is `P-<n>`, or `yayh artifact list plan` finds one from the same source) that is `draft` or `ready` and untracked: `yayh fm set <plan> design UX-<n>`, and say its UI tasks and Verify should follow the design (`/yay:plan P-<n>`). A tracked plan is updated on its branch by `/yay:implement`.
-8. **Report.** The file, the screens (one line each), the key decisions, the mockup path, the notes parked, and the **Next** line (`reference/reporting.md`): usually `/yay:plan --from=UX-<n>`, or `/yay:plan P-<n>` to revise one.
+8. **Report.** The file, the screens (one line each), the key decisions, the mockup path or canvas link, the notes parked, and the **Next** line (`reference/reporting.md`): usually `/yay:plan --from=UX-<n>`, or `/yay:plan P-<n>` to revise one.
 
 ## Don'ts
 - Don't write code, CSS or components, and don't change other docs: only the design file and its mockup.
