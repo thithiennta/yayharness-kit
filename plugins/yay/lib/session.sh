@@ -52,8 +52,17 @@ yay_session_windows() {
 _yay_session_of() { yay_session_windows | awk -F '\t' -v n="$1" '$2 == n { print $1; f = 1; exit } END { exit !f }'; }
 _yay_session_window() { _yay_session_of "$1" >/dev/null; }
 
+# _yay_session_move <slug/id>: a window still in the old shared `yay` session moves to its own session,
+# Claude running on, so attaching to it shows only this item.
+_yay_session_move() {
+  local to; to="$(_yay_session_name "$1")"
+  [ "$(_yay_session_of "$1")" = "$YAY_TMUX_SESSION" ] || return 0
+  tmux new-session -d -s "$to" -n yay-move 2>/dev/null || return 0
+  tmux move-window -s "$YAY_TMUX_SESSION:=$1" -t "$to:" 2>/dev/null && tmux kill-window -t "$to:=yay-move" 2>/dev/null || true
+}
+
 _yay_session_select() {
-  local s; s="$(_yay_session_of "$1")" || return 1
+  local s; _yay_session_move "$1"; s="$(_yay_session_of "$1")" || return 1
   if [ -n "${TMUX:-}" ]; then tmux switch-client -t "$s:=$1" 2>/dev/null || tmux select-window -t "$s:=$1"
   else tmux select-window -t "$s:=$1"; _yay_session_show "$s"; fi
 }

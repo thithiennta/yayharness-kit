@@ -11,6 +11,7 @@ case "\$1" in
   new-session) s=""; n=""; while [ \$# -gt 0 ]; do case "\$1" in -s) s="\$2" ;; -n) n="\$2" ;; esac; shift; done; printf '%s\t%s\n' "\$s" "\$n" >> "\$W" ;;
   list-windows) [ -f "\$W" ] && cat "\$W" ;;
   kill-window) n="\${3#*:=}"; awk -F '\t' -v n="\$n" '\$2 != n' "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
+  move-window) n="\${3#*:=}"; t="\${5%:}"; awk -F '\t' -v OFS='\t' -v n="\$n" -v t="\$t" '\$2 == n { \$1 = t } { print }' "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
   list-panes) printf '%%1\n' ;;
 esac
 exit 0
@@ -41,10 +42,13 @@ test_session_still_finds_windows_in_the_old_shared_session() {
   local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
   export YAY_REPO="$p/alpha"
   printf 'yay\tboard\nyay\talpha/R-2\n' > "$T_TMP/tmux.windows"
-  assert_contains "$("$YAYH" session start R-2)" "jumped	alpha/R-2" "a window started before the update isn't started twice"
-  assert_contains "$("$YAYH" session slots)" "slots	1	" "and counts as working"
+  assert_contains "$("$YAYH" session slots)" "slots	1	" "a window started before the update counts as working"
+  assert_contains "$("$YAYH" session start R-2)" "jumped	alpha/R-2" "and isn't started twice"
+  assert_contains "$("$YAYH" session start R-2)" "attach	tmux -CC attach -t yay-alpha-R-2" "opening it moves it to its own session"
+  assert_eq "yay	board
+yay-alpha-R-2	alpha/R-2" "$(cat "$T_TMP/tmux.windows")" "the window moved, Claude running on"
   assert_contains "$("$YAYH" session stop R-2 --yes)" "stopped	alpha/R-2"
-  assert_contains "$(cat "$T_TMP/tmux.log")" "kill-window -t yay:=alpha/R-2"
+  assert_contains "$(cat "$T_TMP/tmux.log")" "kill-window -t yay-alpha-R-2:=alpha/R-2"
 }
 
 test_session_queue_starts_up_to_the_limit_then_drains() {
