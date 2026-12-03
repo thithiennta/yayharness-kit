@@ -357,3 +357,15 @@ test_session_track_a_question_waits_and_shows_what_it_asks() {
   assert_contains "$(YAY_REPO="$r" "$YAYH" session list)" "waiting	-	"
   assert_contains "$(YAY_REPO="$r" "$YAYH" session list)" "Z	Claude needs your permission to use Bash"
 }
+
+test_session_track_removes_week_old_session_files_on_start() {
+  local r; r="$(_repo)"; mkdir -p "$YAY_HOME/sessions"
+  printf 'old\n' > "$YAY_HOME/sessions/old.tsv"; touch -t 202001010000 "$YAY_HOME/sessions/old.tsv"
+  printf 'recent\n' > "$YAY_HOME/sessions/recent.tsv"
+  _track "$r" s2 UserPromptSubmit
+  assert_file "$YAY_HOME/sessions/old.tsv" "only a new session cleans up"
+  assert_exit 0 _track "$r" s2 SessionStart
+  assert_no_file "$YAY_HOME/sessions/old.tsv"
+  assert_file "$YAY_HOME/sessions/recent.tsv"
+  assert_file "$YAY_HOME/sessions/s2.tsv"
+}

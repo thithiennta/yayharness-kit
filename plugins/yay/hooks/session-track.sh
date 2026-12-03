@@ -54,3 +54,5 @@ item="${YAY_ITEM:-}"; [ -n "$item" ] || item="$(yay_branch_id "$branch" 2>/dev/n
 slug="${YAY_REPO_SLUG:-}"; [ -n "$slug" ] || slug="$(yay_plugin_slug "$repo")"
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$sid" "$repo" "$slug" "$branch" "$(cd "$cwd" 2>/dev/null && pwd -P || echo "$cwd")" \
   "$item" "${TMUX_PANE:--}" "$state" "$now" "$note" "$now" > "$f.$$" && mv "$f.$$" "$f"
+# Files of sessions silent for a week go when a new one starts, board or not (as `session list` does).
+[ "$ev" != SessionStart ] || find "$(dirname "$f")" -name '*.tsv' -type f -mtime +7 -delete 2>/dev/null
