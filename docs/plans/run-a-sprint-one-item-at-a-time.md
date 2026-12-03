@@ -34,7 +34,7 @@ Done means:
 - Bugs (`B-<n>`) and plans with no roadmap item: a run takes roadmap items only.
 
 ## Tasks
-- [ ] T1 **Stacked base.** `yay_start` writes `base: <branch>` to the plan when `--base=` is given. `yay_pr_open` uses the plan's `base:` when no `--base=` is passed, else `yay_base_branch` as today. Tests in `tests/unit/test_flow.sh`. Files: `plugins/yay/lib/flow.sh` [size: S]
+- [x] T1 **Stacked base.** `yay_start` writes `base: <branch>` to the plan when `--base=` is given. `yay_pr_open` uses the plan's `base:` when no `--base=` is passed, else `yay_base_branch` as today. Tests in `tests/unit/test_flow.sh`. Files: `plugins/yay/lib/flow.sh` [size: S]
 
 - [ ] T2 **`yayh run` core**, in `plugins/yay/lib/run.sh` (new), with tests in `tests/unit/test_run.sh` (new), reusing the tmux stub from `tests/unit/test_session.sh` [size: L] [tier: deep] [risk: 3]
   - **Selection.**

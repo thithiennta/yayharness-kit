@@ -79,6 +79,8 @@ EOF
   local wf="$wt/$rel" item st
   [ -f "$wf" ] || yay_die "$rel isn't in $wt (commit it on the base branch, or carry it)"
   YAY_REPO="$wt" yay_fm_set "$wf" branch "$branch" >/dev/null; printf 'set\t%s\tbranch %s\n' "$rel" "$branch"
+  # A stacked branch: `pr open` targets the branch it was made from.
+  [ -z "$base" ] || [ -n "$hotfix" ] || { YAY_REPO="$wt" yay_fm_set "$wf" base "$base" >/dev/null; printf 'set\t%s\tbase %s\n' "$rel" "$base"; }
   if [ "$kind" = plan ]; then
     case "$(yay_fm_get "$wf" status)" in ready|draft) YAY_REPO="$wt" yay_fm_set "$wf" status in-progress >/dev/null; printf 'set\t%s\tstatus in-progress\n' "$rel" ;; esac
     item="$(yay_fm_get "$wf" roadmap 2>/dev/null || true)"
@@ -163,7 +165,9 @@ yay_pr_open() {
   done
   [ -n "$id" ] && [ -n "$title" ] && [ -n "$body" ] || yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>]"
   [ -f "$body" ] || yay_die "no body file $body"
-  root="$(yay_repo_root)"; [ -n "$base" ] || base="$(yay_base_branch)"
+  root="$(yay_repo_root)"
+  if [ -z "$base" ] && [ "$id" != - ] && rel="$(yay_artifact_resolve "$id" 2>/dev/null)"; then base="$(yay_fm_get "$root/$rel" base 2>/dev/null || true)"; fi
+  [ -n "$base" ] || base="$(yay_base_branch)"
   branch="$(git -C "$root" branch --show-current)"
   [ -n "$branch" ] && [ "$branch" != "$base" ] || yay_die "on '$branch': open a PR from a work branch, not the base"
   local why=""
