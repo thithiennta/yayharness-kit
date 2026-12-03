@@ -174,6 +174,16 @@ test_board_data_links_each_items_files_on_github_once_pushed() {
   assert_eq "plan:P-1:https://github.com/o/alpha/blob/main/docs/plans/coupons.md web:-:https://github.com/o/alpha" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-1" { print $22 }')" "the plan goes on the item it builds"
 }
 
+test_board_data_sees_a_brainstorm_written_in_another_worktree() {
+  local p wt; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; export YAY_REPO="$p/alpha" YAY_BOARD_CLAIM=0
+  wt="$p/alpha-wt"; git -C "$YAY_REPO" worktree add -q -b feat/x "$wt"
+  assert_contains "$("$YAYH" board data --today=2026-11-30 2>/dev/null | grep '	R-2	')" "/yay:brainstorm --from=R-2"
+  mkdir -p "$wt/docs/brainstorms"
+  printf -- '---\nid: BS-1\ntitle: Gift wrap\nstatus: decided\nfrom: R-2\n---\n' > "$wt/docs/brainstorms/gift.md"
+  touch -t 203001010000 "$wt/docs/brainstorms/gift.md"
+  assert_contains "$("$YAYH" board data --today=2026-11-30 2>/dev/null | grep '	R-2	')" "/yay:plan --from=BS-1" "the next step follows at once, not after the 5-minute cache"
+}
+
 test_board_data_keeps_each_items_place_in_the_roadmap() {
   local p out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; export YAY_REPO="$p/alpha"
   printf '## Sprint 1 (2026-11-24 → 2026-12-07)\n\n### R-9 Urgent first\n- status: todo\n- size: S\n\n### R-1 Coupons\n- status: in-progress\n- size: M\n\n### R-2 Gift wrap\n- status: todo\n- size: S\n' > "$YAY_REPO/docs/roadmap.md"

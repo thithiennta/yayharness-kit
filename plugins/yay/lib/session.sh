@@ -84,12 +84,16 @@ _yay_session_show() {
   printf 'attach\t%s\n' "$attach"
 }
 
-# _yay_session_launch <repo> <slug> <id> [--force] -> "started name dir cmd": a new tmux session running Claude
+# _yay_session_launch <repo> <slug> <id> [--force] -> "started name dir cmd": a new tmux session (replacing the
+# item's window if it has one) running Claude
 # on the item's next command, in the background (nothing selected or shown). It claims the item on
 # origin first, and refuses one a teammate claimed unless --force.
 _yay_session_launch() {
   local repo="$1" slug="$2" id="$3" name="$2/$3" dir cmd me taken
-  cmd="$(YAY_REPO="$repo" yay_next "$id")" || yay_die "nothing left to do for $id"
+  # This item's own next step only: `yayh next` falls back to other work when it has none.
+  cmd="$(YAY_REPO="$repo" _yay_next_for "$id" 2>/dev/null || true)"
+  [ -n "$cmd" ] || cmd="$(YAY_REPO="$repo" yay_status 2>/dev/null | awk -F '\t' -v i="$id" '$2 == i && $4 != "" { print $4; exit }')"
+  [ -n "$cmd" ] || yay_die "nothing left to do for $id"
   if [ "${4:-}" != --force ] && _yay_board_claiming "$repo"; then
     me="$(_yay_board_me)"
     taken="$(_yay_board_claims "$repo" | awk -F '\t' -v i="$id" -v me="$me" '$1 == i && $2 != me { printf "%s@%s", (n++ ? ", " : ""), $2 }')"
@@ -97,6 +101,8 @@ _yay_session_launch() {
   fi
   _yay_board_claim "$repo" "$id"
   dir="$(_yay_session_dir "$repo" "$id")"
+  # start --replace: the item's old window goes only now, once its next step is known and it may start.
+  if _yay_session_window "$name"; then tmux kill-window -t "$(_yay_session_of "$name"):=$name"; printf 'stopped\t%s\n' "$name"; fi
   $YAY_SESSION_ENV tmux new-session -d -s "$(_yay_session_name "$name")" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
     "$YAY_SESSION_ENV claude $([ "${YAY_REMOTE_CONTROL:-}" != 1 ] || printf -- '--remote-control %q ' "$name")$(printf '%q' "$cmd")"
   printf 'started\t%s\t%s\t%s\n' "$name" "$dir" "$cmd"
@@ -142,10 +148,11 @@ yay_session_drain() {
   done
 }
 
-# yay_session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] | unclaim <id> [--repo=] | queue [<id>...] [--repo=] | unqueue <id> [--repo=]
+# yay_session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] [--replace] (start --replace: close the
+# item's window first and start its next step in a new session) | unclaim <id> [--repo=] | queue [<id>...] [--repo=] | unqueue <id> [--repo=]
 #   | drain | slots | max [<n>] | list
 yay_session() {
-  local sub="${1:-}" id="" ids="" repo_arg="" yes="" force="" a repo slug name f
+  local sub="${1:-}" id="" ids="" repo_arg="" yes="" force="" replace="" a repo slug name f
   shift || true
   case "$sub" in
     list) yay_board_sessions; return ;;
@@ -165,7 +172,7 @@ yay_session() {
       return ;;
   esac
   for a in "$@"; do
-    case "$a" in --repo=*) repo_arg="${a#--repo=}" ;; --yes) yes=1 ;; --force) force=--force ;; -*) yay_die "unknown option $a" ;; *) id="$a"; ids="$ids $a" ;; esac
+    case "$a" in --repo=*) repo_arg="${a#--repo=}" ;; --yes) yes=1 ;; --force) force=--force ;; --replace) replace=1 ;; -*) yay_die "unknown option $a" ;; *) id="$a"; ids="$ids $a" ;; esac
   done
   case "$sub" in
     start|jump|stop|unqueue|unclaim) [ "$(printf '%s' "$ids" | wc -w | tr -d ' ')" -le 1 ] || yay_die "$sub takes one item" ;;
@@ -192,7 +199,7 @@ yay_session() {
         [ -f "$f" ] && awk -F '\t' -v s="$slug" -v i="$id" '!($1 == s && $3 == i)' "$f" > "$f.$$" && mv "$f.$$" "$f"
         printf 'unqueued\t%s\n' "$name" ) ;;
     start)
-      if _yay_session_window "$name"; then _yay_session_select "$name"; printf 'jumped\t%s\n' "$name"; return; fi
+      if [ -z "$replace" ] && _yay_session_window "$name"; then _yay_session_select "$name"; printf 'jumped\t%s\n' "$name"; return; fi
       _yay_session_launch "$repo" "$slug" "$id" $force
       [ -n "${TMUX:-}" ] || _yay_session_show "$(_yay_session_name "$name")" ;;
     unclaim)

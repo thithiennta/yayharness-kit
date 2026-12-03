@@ -90,7 +90,7 @@ const api = {
   load: (fresh) => call("GET", "/api/board?repos=all" + (fresh ? "&fresh=1" : "")),
   queue: (repo, ids) => call("POST", "/api/session/queue", { repo, ids }),
   unqueue: (repo, id) => call("POST", "/api/session/unqueue", { repo, id }),
-  session: (op, repo, id, force) => call("POST", "/api/session/" + op, force ? { repo, id, force: true } : { repo, id }),
+  session: (op, repo, id, opts) => call("POST", "/api/session/" + op, { repo, id, ...(opts || {}) }),
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
 };
 
@@ -126,20 +126,31 @@ const isMine = (it) => it.mine === "yes" || it.mine === "pr" || live(it);
 const YOU = `<span class="you" title="You're on it">You</span>`;
 const takenWhy = (it) => (it.claim && it.claim !== "-" ? `claimed by @${takenBy(it)}` : `PR #${it.pr} by @${takenBy(it)}`);
 
-function action(it) {
-  if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
-  if (it.session === "running" || it.session === "idle" || it.session === "open" || it.session === "stalled") return ["", ic.jump + "Open session", "jump"];
-  if (/^gh pr view/.test(it.next)) return ["", ic.pr + "Review PR", "pr"];
-  if (isDone(it) || taken(it)) return null;
+// The item's next step, from `yayh next`: what pressing it runs. "" when there's nothing to start.
+function step(it) {
+  // A merged PR on an unfinished item means its files lag behind (the plan isn't marked done): nothing to start.
+  if (isDone(it) || /^gh pr view/.test(it.next) || it.prstate === "merged") return "";
+  // No next step from yayh: only an item not started yet has one (its brainstorm).
+  if (it.next === "-" && col(it) !== "todo") return "";
   const n = it.next === "-" ? "/yay:brainstorm" : it.next;
-  const label = /^\/yay:brainstorm/.test(n) ? "Brainstorm"
+  return /^\/yay:brainstorm/.test(n) ? "Brainstorm"
     : /^\/yay:plan/.test(n) ? (it.stage === "decide" ? "Pick a direction" : "Write the plan")
     : /^\/yay:implement .*--continue/.test(n) ? "Continue building"
     : /^\/yay:implement/.test(n) ? "Start building"
     : /^\/yay:debug/.test(n) ? "Find the cause"
     : /^\/yay:fix/.test(n) ? "Fix it"
     : /^git push/.test(n) ? "Open the PR" : "";
-  return label ? ["", ic.play + label, "start"] : null;
+}
+
+// The one thing to do now. A session still working or asking keeps you on it; one that finished its step
+// (or a window whose state isn't tracked) offers the next step, which starts in a new session.
+function action(it) {
+  if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
+  if (it.session === "running" || it.session === "stalled") return ["", ic.jump + "Open session", "jump"];
+  if (/^gh pr view/.test(it.next)) return ["", ic.pr + (isMine(it) ? "Open PR" : "Review PR"), "pr"];
+  const s = taken(it) ? "" : step(it);
+  if (live(it)) return s ? ["", ic.play + s, "next"] : ["", ic.jump + "Open session", "jump"];
+  return s ? ["", ic.play + s, "start"] : null;
 }
 const startable = (it) => (action(it) || [])[2] === "start" && !live(it);
 
@@ -259,7 +270,7 @@ function plugCard(r, items) {
   const top = hot[0] || working[0] || next;
   const ta = top && (failing(top) && !live(top) ? ["", ic.pr + "Open PR", "pr"] : action(top));
   const plus = (l) => (l.length > 1 ? ` <i>+${l.length - 1} more</i>` : "");
-  const line = !top ? "" : hot[0] ? esc(`${top.id}: ${why(top)}`) + plus(hot) : working[0] ? esc(`${top.id} ${top.title}: Claude working`) + plus(working) : esc(`Next: ${top.id} ${top.title}`);
+  const line = !top ? "" : hot[0] ? esc(`${top.id}: ${why(top)}`) + plus(hot) : working[0] ? esc(`${top.id} ${top.title}: ${SESS[top.session]}`) + plus(working) : esc(`Next: ${top.id} ${top.title}`);
   const groups = [...new Set(items.map(spOf))].sort((a, b) => (a === "-") - (b === "-") || (a === "later") - (b === "later") || Number(a) - Number(b));
   const body = groups.map((n) => {
     const all = items.filter((i) => spOf(i) === n);
@@ -508,6 +519,7 @@ function itemMenu(btn, it) {
   const e = [];
   const a = action(it);
   if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : sessionDo(a[2], it)) }, "-");
+  if (live(it) && a && a[2] !== "jump") e.push({ icon: ic.jump, label: "Open session", run: () => sessionDo("jump", it) });
   if (it.pr && it.pr !== "-") e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
   if (queued(it)) e.push({ icon: ic.later, label: "Remove from the queue", run: () => onCard(it, "Removing…", () => api.unqueue(it.repo, it.id)) });
   else if (startable(it)) e.push({ icon: ic.later, label: "Add to the queue", run: () => onCard(it, "Queueing…", () => queueItems([it])) });
@@ -539,13 +551,19 @@ const SESSION = { start: "Starting Claude…", jump: "Opening session…", stop:
 // Opened through Tailscale (yayh board --web --phone): the sessions run on the Mac, so answer them in
 // the Claude app when Remote Control is on.
 const REMOTE = !/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
-function sessionDo(op, it, force) {
+function sessionDo(op, it, force, replace) {
+  if (op === "next") {
+    // Its old window closes: say so first unless that session finished its turn.
+    const go = () => sessionDo("start", it, force, true);
+    if (it.session === "idle") return go();
+    return ask(`${step(it)}: ${it.id}`, `<p>${esc(it.id)} has a Claude session open. It closes, and <b>${esc(step(it))}</b> starts in a new one. You can pick the old conversation up again with <b>claude --resume</b>.</p>`, step(it), go);
+  }
   if (op === "jump" && REMOTE) {
     if (data.remoteControl) { window.open("https://claude.ai/code", "_blank", "noopener"); return toast(`Open ${repo(it.repo).slug}/${it.id} in the Claude app's session list to answer it.`, null, 9000); }
     return toast("Its session runs in tmux on your Mac. To answer from your phone, start sessions with Remote Control on: export YAY_REMOTE_CONTROL=1, then restart the board.", null, 12000);
   }
-  return onCard(it, SESSION[op], async () => {
-    const r = await api.session(op, it.repo, it.id, force);
+  return onCard(it, replace ? `${step(it)}…` : SESSION[op], async () => {
+    const r = await api.session(op, it.repo, it.id, { ...(force ? { force: true } : {}), ...(replace ? { replace: true } : {}) });
     if (op === "stop") toast(`Stopped Claude on ${it.id}`);
     else if (REMOTE) toast(`Started ${it.id} on your Mac${data.remoteControl ? ": it shows up in the Claude app" : ""}`);
     else if (r.shown) toast(`${op === "start" ? "Started" : "Opened"} ${it.id} in iTerm2`);
@@ -566,7 +584,7 @@ function onClick(e) {
   if (b.dataset.tab) { tab = b.dataset.tab; return render(); }
   if (b.dataset.do === "quiet") { showQuiet = !showQuiet; return render(); }
   if (b.dataset.do === "fold") { folds.set(b.dataset.g, b.getAttribute("aria-expanded") !== "true"); return render(); }
-  if (/^(fill|start|jump|pr|unqueue)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
+  if (/^(fill|start|jump|next|pr|unqueue)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
   if (b.dataset.do === "fill") {
     const ready = railGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);
     return onButton(b, "Starting…", () => queueItems(ready));
@@ -576,7 +594,7 @@ function onClick(e) {
   if (d === "menu") return itemMenu(b, it);
   if (d === "unqueue") return onCard(it, "Removing…", () => api.unqueue(it.repo, it.id));
   if (d === "pr") return openPr(it);
-  if (d === "start" || d === "jump") return sessionDo(d, it);
+  if (d === "start" || d === "jump" || d === "next") return sessionDo(d, it);
 }
 $("lanes").addEventListener("click", onClick);
 $("needs").addEventListener("click", onClick);

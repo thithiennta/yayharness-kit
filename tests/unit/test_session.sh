@@ -38,6 +38,25 @@ yay-alpha-R-3	alpha/R-3" "$(cat "$T_TMP/tmux.windows")" "each item in its own tm
   assert_exit 1 "$YAYH" session jump R-2
 }
 
+test_session_start_replace_runs_the_next_step_in_a_new_session() {
+  local p out; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha"
+  "$YAYH" session start R-2 >/dev/null
+  out="$("$YAYH" session start R-2 --replace)"
+  assert_contains "$out" "stopped	alpha/R-2" "the finished step's window closes"
+  assert_contains "$out" "started	alpha/R-2" "and the next step starts in a new one"
+  assert_eq 2 "$(grep -c '^new-session' "$T_TMP/tmux.log")"
+  assert_eq "yay-alpha-R-2	alpha/R-2" "$(cat "$T_TMP/tmux.windows")" "one window per item still"
+}
+
+test_session_start_never_runs_another_items_step() {
+  local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  export YAY_REPO="$p/alpha"
+  assert_exit 1 "$YAYH" session start R-4
+  assert_contains "$("$YAYH" session start R-4 2>&1)" "nothing left to do for R-4" "a shipped item never borrows another item's next step"
+  assert_not_contains "$(cat "$T_TMP/tmux.log" 2>/dev/null)" "new-session"
+}
+
 test_session_still_finds_windows_in_the_old_shared_session() {
   local p; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
   export YAY_REPO="$p/alpha"

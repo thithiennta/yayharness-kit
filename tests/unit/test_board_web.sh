@@ -42,6 +42,7 @@ test_board_web_starts_a_session_through_yayh() {
   _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/start")" '"result":"started","attach":"tmux -CC attach -t yay-alpha-R-2"'
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/jump")" '"result":"jumped"'
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2","replace":true}' "$B/api/session/start")" '"result":"started"' "the next step replaces the window"
   assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2:brief"}' "$B/api/session/start")"
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"R-2"}' "$B/api/session/stop")" '"result":"stopped"'
   assert_not_contains "$(cat "$T_TMP/tmux.windows")" "alpha/R-2" "the window is gone"

@@ -221,8 +221,9 @@ yay_board_data() {
     (
       # Items change with commits (any worktree) or edits under docs/: recompute then, or after 5 min.
       fp="$( { git -C "$repo" worktree list --porcelain 2>/dev/null; git -C "$repo" status --porcelain -- docs 2>/dev/null; printf '%s rank docs\n' "$today_arg"; } | cksum)"
-      if [ -n "$refresh" ] || [ ! -f "$key.tsv" ] || [ "$(yay_file_age "$key.tsv")" -ge 300 ] || [ "$fp" != "$(cat "$key.fp" 2>/dev/null)" ] \
-        || [ -n "$(find "$repo/docs" -newer "$key.tsv" -print 2>/dev/null | sed -n 1p)" ]; then
+      # A plan or brainstorm written in any worktree changes an item's next step.
+      newer="$(git -C "$repo" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while IFS= read -r w; do find "$w/docs" -newer "$key.tsv" -print 2>/dev/null | sed -n 1p; done | sed -n 1p || true)"
+      if [ -n "$refresh" ] || [ ! -f "$key.tsv" ] || [ "$(yay_file_age "$key.tsv")" -ge 300 ] || [ "$fp" != "$(cat "$key.fp" 2>/dev/null)" ] || [ -n "$newer" ]; then
         YAY_REPO="$repo" _yay_board_items $today_arg > "$key.tsv.$$" && mv "$key.tsv.$$" "$key.tsv" && printf '%s\n' "$fp" > "$key.fp"
       fi
       if [ -z "${YAY_BOARD_NO_GH:-}" ] && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.gh.tsv")" -ge 120 ]; }; then

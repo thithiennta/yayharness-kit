@@ -106,10 +106,13 @@ async function session(op, body) {
   const args = ["session", op, id, "--repo=" + r.slug];
   if (op === "stop") args.push("--yes");
   if (op === "start" && body.force === true) args.push("--force");
+  if (op === "start" && body.replace === true) args.push("--replace");
   const out = tsv(await yayh(args));
   const attach = (out.find((l) => l[0] === "attach") || [])[1];
   const shown = (out.find((l) => l[0] === "shown") || [])[1];
-  return { ok: true, result: (out.find((l) => l[0] !== "attach" && l[0] !== "shown") || [])[0], attach, shown };
+  // start --replace prints the old window's "stopped" before "started".
+  const lines = out.filter((l) => l[0] !== "attach" && l[0] !== "shown");
+  return { ok: true, result: (lines.find((l) => l[0] !== "stopped") || lines[0] || [])[0], attach, shown };
 }
 
 // Queue items (explicit ids only, never "all"); they start while fewer than YAY_MAX_SESSIONS work.

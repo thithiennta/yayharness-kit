@@ -71,9 +71,10 @@ Where am I (all work in flight, every worktree)
                                    mine (yes: you claimed it, pr: your open PR names it), prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url) (TSV; PRs,
                                    CI and claims cached 120 s)
 
-  session start|jump|stop <id> [--repo=<slug>] [--yes] [--force]
+  session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] [--replace]
                                    a tmux session yay-<slug>-<id> (window <slug>/<id>) running Claude on the item's
-                                   next command in its checkout; start jumps when it's already open; stop needs --yes
+                                   next command in its checkout; start jumps when it's already open (--replace closes
+                                   it and starts the next step in a new session); stop needs --yes
                                    start claims the item on origin (yay/claim/<id>/<login>) and refuses one a
                                    teammate claimed unless --force; YAY_BOARD_CLAIM=0 turns claims off
   session unclaim <id> [--repo=<slug>]
