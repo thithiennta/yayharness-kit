@@ -116,7 +116,6 @@ _yay_run_start() {
   if [ -n "$need" ]; then _yay_run_set "$id" waiting "needs $need first"; return 0; fi
   # A session the run didn't start (opened from the board): follow it rather than replace it.
   if [ "$6" = - ] && _yay_session_window "$slug/$id"; then _yay_run_set "$id" running - "$4"; return 0; fi
-  [ "$(_yay_session_working)" -eq 0 ] || return 0
   cmd="$(_yay_run_cmd "$repo" "$id" "$prs")"
   if out="$( (YAY_SESSION_CMD="$cmd" _yay_session_launch "$repo" "$slug" "$id") 2>&1)"; then
     printf '%s\n' "$out"; _yay_run_set "$id" running - "$4"; return 0

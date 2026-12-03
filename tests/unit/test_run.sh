@@ -112,11 +112,9 @@ test_run_tick_waits_on_the_session_and_moves_on_when_nothing_works() { # P-11
   assert_eq "waiting	Which way? A / B" "$(_rrow R-1)" "the session's question"
   _rbs 3 R-1 decided; _rsess R-1 idle
   printf 'yay-beta-R-1\tbeta/R-1\n' >> "$T_TMP/tmux.windows"
-  assert_eq "" "$("$YAYH" session run --tick)" "another session works: nothing starts"
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-7	$R	/yay:brainstorm --from=R-7" "a session the run did not start does not hold it"
   assert_eq "done	-" "$(_rrow R-1)" "the brainstorm is decided"
-  assert_eq "todo	-" "$(_rrow R-7)"
   sed -i.bak '/beta/d' "$T_TMP/tmux.windows"
-  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-7	$R	/yay:brainstorm --from=R-7"
   _rsess R-7 idle; "$YAYH" session run --tick >/dev/null
   assert_eq "waiting	it needs you: open its session and see" "$(_rrow R-7)"
   _rsess R-7 running; "$YAYH" session run --tick >/dev/null
