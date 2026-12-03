@@ -2,7 +2,8 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.31.0)
+## 0.31.0 (2026-12-03)
+- Released without a test run (the kit code is unchanged since the last green full run on 2026-12-03).
 - **New `yayh board`: see the sprint and run its work from one place.** It shows a plugin's items with their stage, size, next step, PR, checks and whether a Claude session is working, asking you something (the question shows on the card) or waiting on your turn, for this repo and, on request, the plugins next to it (`reference/board.md`). Comes with the plugin update.
   - **In the terminal:** `yayh board` lists the items with fzf. Enter starts Claude on the item's next step in its own tmux session `yay-<slug>-<id>` in the right checkout, or jumps to it when it already runs. Opening one in iTerm2 (`tmux -CC attach -t yay-<slug>-<id>`) shows just that item. `yayh session start|jump|stop|list` does the same from a script.
   - **In the browser:** `yayh board --web` serves the board on 127.0.0.1 behind a new token each start. One page, laid out like a desk: a card per plugin with its target version, what it needs now and its sprints as folding chunks (one dot per item, with its stage while under way), a You badge on the items you're on, each item's next step even when its finished session is still open (it starts in a new session), a drawer per item with its stages linked to its brief, brainstorm, plan and PR on GitHub, a "Needs you" strip, and a rail with Needs you, Ready, Working and Waiting across every plugin, with browser notifications on request. Columns shows a kanban per sprint instead. It answers at once with the last board it read and refreshes behind it. Leads and POs run it on their own machine. It only reads the roadmap: changing it stays with `/yay:roadmap`.
