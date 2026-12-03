@@ -152,6 +152,8 @@ function action(it) {
   if (live(it)) return s ? ["", ic.play + s, "next"] : ["", ic.jump + "Open session", "jump"];
   return s ? ["", ic.play + s, "start"] : null;
 }
+// An item with a session always has a way into it, next to whatever its main button does.
+const peek = (it, a) => (live(it) && (!a || a[2] !== "jump") ? `<button class="act peek" data-do="jump" title="Open session" aria-label="Open the session of ${esc(it.id)}">${ic.jump}</button>` : "");
 const startable = (it) => (action(it) || [])[2] === "start" && !live(it);
 
 const PRS = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" };
@@ -218,7 +220,7 @@ function railRow(it, g) {
   const age = g === "needs" || it._q ? ago(it.session === "stalled" ? it.active : it.since) : "";
   return `<div class="rrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${isMine(it) ? YOU : ""}${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note ? `<span class="r-why">${esc(note)}</span>` : ""}</span>
-    ${b ? `<span class="c-busy">${spin}</span>` : a ? `<button class="act ${a[0]}" data-do="${a[2]}" title="${esc(a[1].replace(/<svg[\s\S]*?<\/svg>/, ""))}">${a[1]}</button>` : ""}
+    ${b ? `<span class="c-busy">${spin}</span>` : (a ? `<button class="act ${a[0]}" data-do="${a[2]}" title="${esc(a[1].replace(/<svg[\s\S]*?<\/svg>/, ""))}">${a[1]}</button>` : "") + peek(it, a)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
@@ -254,7 +256,7 @@ function itemRow(it) {
   const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
   return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
     ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
-    ${STEP[col(it)] ? `<span class="i-stage st-${col(it)}">${STEP[col(it)]}</span>` : ""}${b ? spin : ""}${prLink(it)}${isMine(it) ? YOU : takenBy(it) ? avatar(takenBy(it)) : ""}
+    ${STEP[col(it)] ? `<span class="i-stage st-${col(it)}">${STEP[col(it)]}</span>` : ""}${b ? spin : ""}${prLink(it)}${isMine(it) ? YOU : takenBy(it) ? avatar(takenBy(it)) : ""}${b ? "" : peek(it)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
@@ -293,7 +295,7 @@ function plugCard(r, items) {
     <header class="p-head"><h2>${esc(r.name)}</h2>${state[1] ? `<span class="p-state">${state[1]}</span>` : ""}</header>
     <p class="p-target">${t ? `Target ${esc(t.v)} <span>${t.done}/${t.total} done</span>` : "No target version"}</p>
     ${cur ? `<p class="p-sprint">Sprint ${esc(cur.n)} · ${fmt(cur.start)} – ${fmt(cur.end)}<span class="cap${used > r.capacity ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used}/${r.capacity} days</span></p>` : ""}
-    ${top ? `<div class="p-now ${hot[0] ? "hot" : working[0] ? "work" : ""}" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}"><span>${line}</span>${busy.get(key(top)) ? spin : ta ? `<button class="act ${ta[0] || "go"}" data-do="${ta[2]}">${ta[1]}</button>` : ""}</div>` : ""}
+    ${top ? `<div class="p-now ${hot[0] ? "hot" : working[0] ? "work" : ""}" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}"><span>${line}</span>${busy.get(key(top)) ? spin : (ta ? `<button class="act ${ta[0] || "go"}" data-do="${ta[2]}">${ta[1]}</button>` : "") + peek(top, ta)}</div>` : ""}
     ${body || `<p class="p-empty">No items</p>`}
   </section>`;
 }
@@ -342,7 +344,7 @@ function card(it) {
     <div class="c-title">${esc(it.title)}</div>
     ${it.session === "waiting" && it.ask && it.ask !== "-" ? `<div class="c-ask" title="${esc(it.ask)}">${esc(it.ask)}</div>` : ""}
     ${meta ? `<div class="c-row">${meta}</div>` : ""}
-    ${b ? `<div class="c-busy">${spin}${esc(b)}</div>` : a ? `<div class="c-act"><button class="act ${a[0]}" data-do="${a[2]}">${a[1]}</button></div>` : ""}
+    ${b ? `<div class="c-busy">${spin}${esc(b)}</div>` : a || live(it) ? `<div class="c-act">${a ? `<button class="act ${a[0]}" data-do="${a[2]}">${a[1]}</button>` : ""}${peek(it, a)}</div>` : ""}
   </article>`;
 }
 function renderColumns() {
@@ -451,7 +453,7 @@ function drawer() {
     <h2 class="dr-title">${esc(it.title)}</h2>
     ${meta ? `<p class="dr-meta">${meta}</p>` : ""}
     ${w ? `<p class="dr-why${URGENT.test(it.session) || failing(it) ? " hot" : ""}">${dot(dotOf(it))}${esc(w)}</p>` : ""}
-    <div class="dr-acts">${b ? spin + esc(b) : a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : ""}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
+    <div class="dr-acts">${b ? spin + esc(b) : (a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : "") + (live(it) && (!a || a[2] !== "jump") ? `<button class="btn" data-do="jump">${ic.jump}Open session</button>` : "")}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
     <ol class="steps">${steps}</ol>
   </div>`;
 }

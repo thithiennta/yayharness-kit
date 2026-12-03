@@ -269,3 +269,8 @@ svg.g{color:var(--sc)}
 .you{flex:none;display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;background:var(--s-plan);color:#fff;font-size:10.5px;font-weight:600;letter-spacing:.02em}
 .card .you{margin-left:auto}
 .r-head .you{height:16px;font-size:10px;padding:0 6px}
+.act.peek{flex:none;width:26px;height:26px;padding:0;justify-content:center;border:1px solid var(--line2);background:var(--card)!important;color:var(--sub)}
+.act.peek:hover{color:var(--ink);background:var(--hover)!important}
+.act.peek svg{width:13px;height:13px}
+.irow .act.peek{width:24px;height:24px}
+.c-act{display:flex;gap:6px;align-items:center}
