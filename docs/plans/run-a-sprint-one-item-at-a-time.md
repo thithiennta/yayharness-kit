@@ -1,7 +1,7 @@
 ---
 id: P-11
 title: Run a sprint one item at a time (yayh run)
-status: in-progress
+status: done
 from: BS-7
 roadmap:
 design:
@@ -105,19 +105,19 @@ Done means:
   - `docs/plans/yay-board.md`: a Decided line pointing to P-11.
 
 ## Verify
-- `./tests/run.sh tests/unit/test_flow.sh tests/unit/test_run.sh tests/unit/test_session.sh tests/unit/test_board_web.sh --engines=jq` → exit 0
-- `yayh start --base=<b>` records `base:` and `yayh pr open` targets it (unit)
-- Selection: each mode picks the right stages, in `depends` order; claimed, teammate-PR and open-window items are skipped with a reason (unit)
-- Tick: running waits; a waiting session sets the run to waiting with its question; idle without progress and a gone window wait with a reason; reaching the goal marks done and launches the next item only when nothing works (unit)
-- Items mode launches the same item's next step after brainstorm and plan, and moves on after build (unit)
-- An item that depends on one with an open PR gets `--base=<branch>` in its implement command and the note in its plan command (unit)
-- A second `yayh session run --yes` while `yay-run` lives is refused; `--stop` keeps the item sessions; `--skip` moves on (unit)
-- The queue doesn't start items of a plugin with a live run (unit)
-- `board data` marks `base merged` only for an open PR whose base branch's PR merged; `board retarget` refuses otherwise (unit)
-- `POST /api/run` rejects a bad mode, sprint or target, and runs `yayh session run` with fixed arguments (unit)
-- `./tests/run.sh` → exit 0
-- On a test plugin with two sprint items, R-b `depends: R-a`, by item: R-a's brainstorm waits on its pick, the strip turns red with Answer; after picking, R-a goes through plan and build to a PR, then R-b starts, and its PR targets R-a's branch; after R-a's PR merges, R-b shows the Retarget warning and the button moves its PR to the base
-- By step (brainstorm) on three items: they run one after another, each waits on its pick, Skip moves on, Stop leaves the sessions open
+- ✅ `./tests/run.sh tests/unit/test_flow.sh tests/unit/test_run.sh tests/unit/test_session.sh tests/unit/test_board_web.sh --engines=jq` → exit 0
+- ✅ `yayh start --base=<b>` records `base:` and `yayh pr open` targets it (unit) — proof: `./tests/run.sh` → test_flow.sh (test_start_base_is_kept_for_pr_open) passed
+- ✅ Selection: each mode picks the right stages, in `depends` order; claimed, teammate-PR and open-window items are skipped with a reason (unit) — proof: `./tests/run.sh` → test_run.sh (test_run_lists_each_modes_items_in_depends_order_with_skips) passed
+- ✅ Tick: running waits; a waiting session sets the run to waiting with its question; idle without progress and a gone window wait with a reason; reaching the goal marks done and launches the next item only when nothing works (unit) — proof: `./tests/run.sh` → test_run.sh (test_run_tick_waits_on_the_session_and_moves_on_when_nothing_works) passed
+- ✅ Items mode launches the same item's next step after brainstorm and plan, and moves on after build (unit) — proof: `./tests/run.sh` → test_run.sh (test_run_items_takes_each_item_through_every_step) passed
+- ✅ An item that depends on one with an open PR gets `--base=<branch>` in its implement command and the note in its plan command (unit) — proof: `./tests/run.sh` → test_run.sh (test_run_stacks_an_item_on_its_dependencys_open_pr) passed
+- ✅ A second `yayh session run --yes` while `yay-run` lives is refused; `--stop` keeps the item sessions; `--skip` moves on (unit) — proof: `./tests/run.sh` → test_run.sh (test_run_is_one_per_machine_and_stop_skip_continue_work) passed
+- ✅ The queue doesn't start items of a plugin with a live run (unit) — proof: `./tests/run.sh` → test_run.sh (test_run_keeps_its_plugins_queued_items_in_the_queue) passed
+- ✅ `board data` marks `base merged` only for an open PR whose base branch's PR merged; `board retarget` refuses otherwise (unit) — proof: `./tests/run.sh` → test_board.sh (test_board_flags_and_retargets_a_pr_whose_base_merged) passed
+- ✅ `POST /api/run` rejects a bad mode, sprint or target, and runs `yayh session run` with fixed arguments (unit) — proof: `./tests/run.sh` → test_board_web.sh (test_board_web_runs_a_sprint_through_yayh) passed
+- ✅ `./tests/run.sh` → exit 0
+- ⏭️ On a test plugin with two sprint items, R-b `depends: R-a`, by item: R-a's brainstorm waits on its pick, the strip turns red with Answer; after picking, R-a goes through plan and build to a PR, then R-b starts, and its PR targets R-a's branch; after R-a's PR merges, R-b shows the Retarget warning and the button moves its PR to the base — not run: needs real Claude sessions; the board's Run menu, confirm, waiting strip and Continue were checked on a test board with a fake run
+- ⏭️ By step (brainstorm) on three items: they run one after another, each waits on its pick, Skip moves on, Stop leaves the sessions open — not run: needs real Claude sessions; the board's Run menu, confirm, waiting strip and Continue were checked on a test board with a fake run
 
 ## Risks
 - **A run that waits while the user is away** holds the rest. Accepted by the user; the strip and the board's Notify me (sessions that wait already notify) keep it short.
