@@ -447,7 +447,12 @@ function drawerRender() {
   if (h !== drawerRender.h) { $("drawer").innerHTML = h; drawerRender.h = h; }
   $("drawer").hidden = !h;
 }
+// A second click right after a menu pick or a drawer opening lands on whatever is under it now: it never
+// starts a session.
+let calmUntil = 0;
+const calm = () => { calmUntil = performance.now() + 600; };
 function openItem(it) {
+  calm();
   const was = shown; shown = key(it);
   try { history[was ? "replaceState" : "pushState"]({ item: shown }, "", "#item=" + encodeURIComponent(shown)); } catch (e) {}
   drawerRender(); $("drawer").querySelector(".dr-x")?.focus();
@@ -485,8 +490,9 @@ function menu(anchor, entries) {
   m.style.left = Math.max(8, Math.min(b.left, innerWidth - m.offsetWidth - 8)) + "px";
   m.style.top = (b.bottom + m.offsetHeight + 8 > innerHeight ? b.top - m.offsetHeight - 4 : b.bottom + 4) + "px";
   anchor.setAttribute("aria-expanded", "true");
-  m.onclick = (e) => { const n = e.target.closest("button")?.dataset.n; if (n === undefined) return; closeMenu(); entries[n].run(); };
-  m.querySelector("button")?.focus();
+  m.onclick = (e) => { const n = e.target.closest("button")?.dataset.n; if (n === undefined) return; calm(); closeMenu(); entries[n].run(); };
+  // Only a keyboard user lands on the first entry: a stray Enter must not start a session.
+  if (anchor.matches(":focus-visible")) m.querySelector("button")?.focus();
 }
 function closeMenu() { $("menu").hidden = true; document.querySelectorAll(".more[aria-expanded=true]").forEach((x) => x.setAttribute("aria-expanded", "false")); }
 document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
@@ -557,6 +563,7 @@ function onClick(e) {
   if (b.dataset.tab) { tab = b.dataset.tab; return render(); }
   if (b.dataset.do === "quiet") { showQuiet = !showQuiet; return render(); }
   if (b.dataset.do === "fold") { folds.set(b.dataset.g, b.getAttribute("aria-expanded") !== "true"); return render(); }
+  if (/^(fill|start|jump|pr|unqueue)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
   if (b.dataset.do === "fill") {
     const ready = railGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);
     return onButton(b, "Starting…", () => queueItems(ready));
