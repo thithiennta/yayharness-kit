@@ -107,7 +107,7 @@ _yay_board_items() {
 # (ci: pass|fail|pending|-; state: open|draft|merged|closed; items: an open PR's R-ids, from the
 # <!-- yay: … --> line `yayh pr open` writes, else the one R-id its "What and why" names, else -).
 _yay_board_prs() {
-  (cd "$1" && gh pr list --state all --limit 200 --json number,headRefName,author,statusCheckRollup,isDraft,state,body --jq '
+  (cd "$1" && gh pr list --state all --limit 200 --json number,headRefName,baseRefName,author,statusCheckRollup,isDraft,state,body --jq '
     def items: (.body // "" | gsub("\r"; "")) as $b
       | ([$b | scan("<!--\\s*yay:[^>]*-->")] | join(" ")) as $m
       | if $m != "" then [$m | scan("\\bR-[0-9]+\\b")] | unique
@@ -122,7 +122,7 @@ _yay_board_prs() {
         else "pending" end),
        .author.login,
        (if .state == "OPEN" then (if .isDraft then "draft" else "open" end) else (.state | ascii_downcase) end),
-       (if .state == "OPEN" then items else "-" end)] | @tsv') 2>/dev/null
+       (if .state == "OPEN" then items else "-" end), .baseRefName] | @tsv') 2>/dev/null
 }
 
 # Claims: starting an item pushes an empty branch yay/claim/<id>/<login> to origin, so every teammate's
@@ -250,7 +250,7 @@ EOT
     n=$((n + 1)); repo="$(cat "$t/$n")"; key="$dir/$(_yay_board_key "$repo")"
     prs="$key.gh.tsv"; { [ -f "$prs" ] && [ -z "${YAY_BOARD_NO_GH:-}" ]; } || prs=/dev/null
     me=""; { [ -s "$key.claims" ] || grep -q '	\(open\|draft\)	' "$prs" 2>/dev/null; } && me="$(_yay_board_me)"
-    YAY_BOARD_CLAIMS="$(cat "$key.claims" 2>/dev/null || true)" awk -F '\t' -v OFS='\t' -v slug="$(yay_plugin_slug "$repo")" -v repo="$repo" -v me="$me" '
+    YAY_BOARD_CLAIMS="$(cat "$key.claims" 2>/dev/null || true)" awk -F '\t' -v OFS='\t' -v slug="$(yay_plugin_slug "$repo")" -v repo="$repo" -v me="$me" -v basebr="$(YAY_REPO="$repo" yay_base_branch 2>/dev/null || true)" '
       BEGIN {
         k = split(ENVIRON["YAY_BOARD_CLAIMS"], L, "\n")
         for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == me) mine[c[1]] = 1; else if (c[2] != "") cl[c[1]] = (c[1] in cl ? cl[c[1]] "," : "") c[2] }
@@ -259,7 +259,7 @@ EOT
         k = split(ENVIRON["YAY_BOARD_WINS"], L, "\n"); for (j = 1; j <= k; j++) win[L[j]] = 1
       }
       FILENAME == ARGV[1] && ARGV[1] != "/dev/null" {
-        if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5
+        if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5; bs[$2] = $7; if ($5 == "merged") gone[$1] = 1; if ($5 ~ /^(open|draft)$/) live[$1] = 1
         k = split($6 == "-" ? "" : $6, L, ","); for (j = 1; j <= k; j++) byid[L[j]] = byid[L[j]] " " $2
         next
       }
@@ -270,7 +270,9 @@ EOT
         if (n && !(pst[p] ~ /^(open|draft)$/)) { p = L[1]; more = n - 1 } else for (j = 1; j <= n; j++) if (L[j] != p) more++
         by = (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] != me) ? own[p] : "-"
         o = (p in own) ? own[p] : ($2 in cl) ? cl[$2] : ($2 in mine) ? me : "-"; sub(/,.*/, "", o)
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11)
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11),
+          # An open PR stacked on a branch whose own PR merged: it still targets that branch.
+          ((p in pst) && pst[p] ~ /^(open|draft)$/ && bs[p] != "" && bs[p] != basebr && (bs[p] in gone) && !(bs[p] in live) ? bs[p] : "-")
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"
@@ -307,6 +309,23 @@ yay_board_preview() {
 yay_board_pr() {
   [ "${2:-}" != - ] && [ -n "${2:-}" ] || { yay_warn "no PR for this item yet"; return 0; }
   (cd "$(_yay_session_repo "$1")" && gh pr view "$2" --web >/dev/null 2>&1) || yay_warn "gh could not open PR #$2"
+}
+
+# _yay_board_taken <claims> <id> <me> -> "@login, @login" of the teammates who claimed the item, or nothing.
+_yay_board_taken() { printf '%s\n' "$1" | awk -F '\t' -v i="$2" -v me="$3" '$1 == i && $2 != me { printf "%s@%s", (n++ ? ", " : ""), $2 }'; }
+
+# yay_board_retarget <slug> <pr> -> moves an open PR whose base branch's own PR merged onto the repo's base
+# branch; changes nothing otherwise.
+yay_board_retarget() {
+  local repo base from
+  repo="$(_yay_session_repo "$1")"; base="$(YAY_REPO="$repo" yay_base_branch)"
+  from="$(cd "$repo" && gh pr view "$2" --json state,baseRefName --jq 'select(.state == "OPEN") | .baseRefName' 2>/dev/null)" || yay_die "gh could not read PR #$2"
+  [ -n "$from" ] || yay_die "PR #$2 is not open"
+  [ "$from" != "$base" ] || yay_die "PR #$2 already targets $base"
+  [ -n "$(cd "$repo" && gh pr list --head "$from" --state merged --json number --jq '.[0].number' 2>/dev/null)" ] \
+    && [ -z "$(cd "$repo" && gh pr list --head "$from" --state open --json number --jq '.[0].number' 2>/dev/null)" ] || yay_die "$from is not merged yet: PR #$2 stays on it"
+  (cd "$repo" && gh pr edit "$2" --base "$base" >/dev/null) || yay_die "gh could not change the base of PR #$2"
+  printf 'retargeted\t%s\t%s\n' "$2" "$base"
 }
 
 # yay_board_repos_meta -> this repo, then every harnessed peer:

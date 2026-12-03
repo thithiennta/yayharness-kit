@@ -2,7 +2,8 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.31.1)
+## Unreleased (0.32.0)
+- **Run a sprint one item at a time.** On the web board, **Run** on a sprint starts its items one after another, each in its own board session: **one step** for every item (Brainstorm, Plan or Build the sprint) or **Finish each item** (brainstorm, plan and build, until its PR is open, then the next item). Nothing is decided for you: when an item asks something or stops short, the run waits (a red strip with Answer, Skip and Stop) and goes on once the item finishes. Items a teammate claimed or has a PR on are skipped. An item whose roadmap `depends:` names one with an open PR builds on that PR's branch, and its PR targets it; once that PR merges, the board shows **Retarget PR** to move it to the base. From a terminal: `yayh session run <brainstorm|plan|build|items> --sprint=<n>`. Comes with the plugin update (`reference/board.md`, "Run a sprint").
 - **`/yay:design` and `/yay:plan` reports name what they checked.** The design report names `yayh design check` with its result; the plan report names `yayh plan ready` with its result and lists every Verify check, manual ones included. Comes with the plugin update; nothing to run.
 
 ## 0.31.0 (2026-12-03)

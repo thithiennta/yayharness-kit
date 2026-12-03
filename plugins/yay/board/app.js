@@ -92,6 +92,9 @@ const api = {
   unqueue: (repo, id) => call("POST", "/api/session/unqueue", { repo, id }),
   session: (op, repo, id, opts) => call("POST", "/api/session/" + op, { repo, id, ...(opts || {}) }),
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
+  run: (body) => call("POST", "/api/run", body),
+  retarget: (repo, pr) => call("POST", "/api/pr/retarget", { repo, pr }),
+  runOp: (op, id) => call("POST", "/api/run/" + op, id ? { id } : {}),
 };
 
 async function call(method, url, body) {
@@ -147,6 +150,7 @@ function step(it) {
 function action(it) {
   if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
   if (it.session === "running" || it.session === "stalled") return ["", ic.jump + "Open session", "jump"];
+  if (stacked(it) && !live(it)) return ["", ic.pr + "Retarget PR", "retarget"];
   if (/^gh pr view/.test(it.next)) return ["", ic.pr + (isMine(it) ? "Open PR" : "Review PR"), "pr"];
   const s = taken(it) ? "" : step(it);
   if (live(it)) return s ? ["", ic.play + s, "next"] : ["", ic.jump + "Open session", "jump"];
@@ -181,11 +185,15 @@ function dotOf(it) {
 }
 const dot = (k) => `<i class="dot d-${k}" aria-hidden="true"></i>`;
 
+// Its open PR still targets a branch that merged: it must move to the base before it merges.
+const stacked = (it) => !!it.base && it.base !== "-" && /^(open|draft)$/.test(it.prstate);
+
 // Why an item is where it is, in a few words.
 function why(it) {
   if (it.session === "waiting") return it.ask && it.ask !== "-" ? it.ask : "Asked for a permission or a choice";
   if (it.session === "stalled") return `No activity for ${ago(it.active)}`;
   if (it.session === "idle") return "Your turn: Claude finished";
+  if (stacked(it)) return `Base PR merged: PR #${it.pr} still targets ${it.base}`;
   if (failing(it)) return `Checks failing on PR #${it.pr}`;
   if (taken(it)) return `Taken: ${takenWhy(it)}`;
   return SESS[it.session] || "";
@@ -206,7 +214,7 @@ function railGroups() {
   const since = (a, b) => (a.since || "").localeCompare(b.since || "");
   const q = (data.queue || []).filter((x) => !plug || x.repo === plug).map((x, n) => ({ ...(find(x.repo, x.id) || { repo: x.repo, id: x.id, title: "", stage: "todo" }), _q: n + 1, since: x.added }));
   return [
-    ["needs", "Needs you", [...items.filter((i) => URGENT.test(i.session)).sort(since), ...items.filter((i) => failing(i) && !URGENT.test(i.session))]],
+    ["needs", "Needs you", [...items.filter((i) => URGENT.test(i.session)).sort(since), ...items.filter((i) => (failing(i) || stacked(i)) && !URGENT.test(i.session))]],
     ["ready", "Ready", fair(items.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))],
     ["working", "Working", [...items.filter((i) => /^(running|open)$/.test(i.session)), ...q]],
     ["waiting", "Waiting", items.filter((i) => !live(i) && !failing(i) && (taken(i) || (col(i) === "review" && /^(open|draft)$/.test(i.prstate))))],
@@ -233,7 +241,7 @@ function rail(groups) {
   const fill = on === "ready" && list.length && data.slots ? `<button class="btn fill" data-do="fill" data-n="${Math.min(free || 1, list.length)}" title="Start the top items, one per plugin in turn, or queue them when every slot is busy">${ic.play}${free ? `Start next ${Math.min(free, list.length)}` : "Queue the next one"}</button>` : "";
   const empty = { needs: "Nothing needs you right now.", ready: "Nothing ready in this sprint.", working: "No Claude session working.", waiting: "Nothing waiting on others." }[on];
   return `<aside class="rail"><div class="r-tabs" role="tablist">${groups.map(([k, name, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === on}" class="${k === "needs" && l.length ? "hot" : ""}">${name}<span class="n">${l.length}</span></button>`).join("")}</div>
-    ${fill ? `<div class="r-fill">${fill}</div>` : ""}
+    ${fill ? `<div class="r-fill">${fill}</div>` : ""}${on === "working" && data.run && data.run.live ? `<p class="r-run">Run: ${esc(RUN[data.run.mode] ? RUN[data.run.mode][1] : data.run.mode)} ${esc(repo(data.run.repo).name)} ${esc(data.run.scope.replace(/^sprint=/, "Sprint ").replace(/^target=/, "v"))}</p>` : ""}
     <div class="r-list">${list.slice(0, 40).map((i) => railRow(i, on)).join("") || `<p class="r-empty">${empty}</p>`}</div>
     ${list.length > 40 ? `<p class="r-empty">and ${list.length - 40} more</p>` : ""}
     ${data.slots ? `<p class="r-foot" title="Change it with: yayh session max <n>">Up to ${data.slots.max} sessions at once: ${data.slots.max - data.slots.working > 0 ? `${data.slots.max - data.slots.working} free` : "all busy, new ones queue"}</p>` : ""}</aside>`;
@@ -252,7 +260,7 @@ function target(items) {
 }
 
 function itemRow(it) {
-  const b = busy.get(key(it)), urgent = URGENT.test(it.session) || failing(it), w = why(it);
+  const b = busy.get(key(it)), urgent = URGENT.test(it.session) || failing(it) || stacked(it), w = why(it);
   const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
   return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
     ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
@@ -261,9 +269,62 @@ function itemRow(it) {
   </div>`;
 }
 
+// Run a sprint one item at a time (yayh session run): which runs a sprint's items allow, and its strip.
+const RUN = { brainstorm: ["Brainstorm the sprint", "Brainstorming"], plan: ["Plan the sprint", "Planning"], build: ["Build the sprint", "Building"], items: ["Finish each item", "Finishing each item of"] };
+function runModes(rows) {
+  const n = { brainstorm: 0, plan: 0, build: 0, items: 0 };
+  for (const i of rows) {
+    if (!/^R-/.test(i.id) || isDone(i) || col(i) === "review") continue;
+    n.items++;
+    const m = (i.next || "").match(/^\/yay:(brainstorm|plan|implement)\b/);
+    if (m) n[m[1] === "implement" ? "build" : m[1]]++;
+  }
+  return Object.fromEntries(Object.entries(n).filter(([, c]) => c));
+}
+function runStrip(r) {
+  const x = data.run;
+  if (!x || x.repo !== r.slug) return "";
+  const done = x.items.filter((i) => i.state === "done").length, skipped = x.items.filter((i) => i.state === "skipped").length;
+  const cur = x.items.find((i) => i.state !== "done" && i.state !== "skipped");
+  const what = `${RUN[x.mode] ? RUN[x.mode][1] : x.mode} ${x.scope.replace(/^sprint=/, "Sprint ").replace(/^target=/, "v")}`;
+  if (!x.live) {
+    if (!cur && Date.now() - Date.parse(x.started) > 864e5) return "";
+    return `<div class="p-run end"><span>${esc(what)}: ${cur ? `stopped at ${esc(cur.id)}` : "finished"} · ${done} done${skipped ? `, ${skipped} skipped` : ""}</span>${cur ? `<button class="act" data-do="runcontinue">${ic.play}Continue</button>` : ""}</div>`;
+  }
+  const wait = cur && cur.state === "waiting";
+  const it = cur && find(r.slug, cur.id);
+  return `<div class="p-run${wait ? " hot" : ""}"${cur ? ` data-repo="${esc(r.slug)}" data-id="${esc(cur.id)}"` : ""}><span>${wait ? `Waiting for you at ${esc(cur.id)}: ${esc(cur.reason)}` : `${esc(what)} · ${done}/${x.items.length} done${cur ? ` · ${esc(cur.id)} ${cur.state === "running" ? "running" : "next"}` : ""}`}</span>
+    ${wait && it && live(it) ? `<button class="act answer" data-do="jump">${ic.jump}Answer</button>` : ""}${wait ? `<button class="act" data-do="runskip">Skip</button>` : ""}<button class="act" data-do="runstop">${ic.stop}Stop</button></div>`;
+}
+function runMenu(b) {
+  const r = repo(b.dataset.repo), n = b.dataset.sp;
+  const modes = runModes(data.items.filter((i) => i.repo === r.slug && spOf(i) === n));
+  menu(b, [`${r.name} · ${n === "later" ? "Later" : "Sprint " + n}`, ...Object.entries(modes).map(([m, c]) => ({ icon: ic.play, label: `${RUN[m][0]} · ${c}`, run: () => runAsk(r, n, m) }))]);
+}
+async function runAsk(r, n, mode) {
+  const body = { repo: r.slug, mode, sprint: n };
+  let p;
+  toast(`Checking ${r.name}'s ${n === "later" ? "Later items" : "Sprint " + n}…`, null, 60000);
+  try { p = await api.run(body); } catch (err) { return toast(err.message); }
+  $("toast").hidden = true;
+  const chain = (id) => p.chains.filter((c) => c.id === id).map((c) => ` <i>builds on ${esc(c.dep)}</i>`).join("");
+  ask(`${RUN[mode][0]}: ${r.name}, ${n === "later" ? "Later" : "Sprint " + n}`,
+    `<p>${p.items.length} item${p.items.length === 1 ? "" : "s"}, one at a time, each in its own Claude session. When one asks you something or stops short, the run waits for you.</p>
+    <ol class="run-list">${p.items.map((i) => `<li><b>${esc(i.id)}</b> ${esc(i.title)}${chain(i.id)}</li>`).join("")}</ol>
+    ${p.skips.length ? `<p>Skipped: ${p.skips.map((s) => `${esc(s.id)} (${esc(s.reason)})`).join(", ")}</p>` : ""}`,
+    "Start the run", async () => {
+      try { await api.run({ ...body, yes: true }); toast(`Run started: ${RUN[mode][0].toLowerCase()}`); } catch (err) { toast(err.message); }
+      refresh(true);
+    });
+}
+async function runDo(op, id) {
+  try { await api.runOp(op, id); toast(op === "stop" ? "Run stopped: the sessions stay open" : op === "continue" ? "The run goes on" : "Skipped: the run goes on"); } catch (err) { toast(err.message); }
+  refresh(true);
+}
+
 function plugCard(r, items) {
   const open = items.filter((i) => i.stage !== "shipped");
-  const hot = open.filter((i) => URGENT.test(i.session)).concat(open.filter((i) => failing(i) && !URGENT.test(i.session)));
+  const hot = open.filter((i) => URGENT.test(i.session)).concat(open.filter((i) => (failing(i) || stacked(i)) && !URGENT.test(i.session)));
   const working = open.filter((i) => /^(running|open)$/.test(i.session));
   const next = fair(open.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))[0];
   const left = open.filter((i) => !isDone(i));
@@ -285,8 +346,9 @@ function plugCard(r, items) {
     const name = n === "later" ? "Later" : n === "-" ? "No sprint" : `Sprint ${n}`;
     const sum = n === "later" || n === "-" ? `${all.length} item${all.length === 1 ? "" : "s"}` : done === all.length ? "Done" : `${done}/${all.length} done`;
     const k = n !== "later" && n !== "-" && done === all.length ? "done" : n === r.current ? "work" : ended ? "need" : "todo";
-    return `<div class="chunk${isOpen ? " open" : ""}"><button class="ch-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}"${rows.length ? "" : " disabled"}>
-      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${dot(k)}<b>${name}</b><span>${sum}</span>${sp ? `<span class="ch-dates">${fmt(sp.start)} – ${fmt(sp.end)}${n === r.current ? " · now" : ""}</span>` : ""}</button>
+    const canRun = n !== "-" && !(data.run && data.run.live) && Object.keys(runModes(rows)).length;
+    return `<div class="chunk${isOpen ? " open" : ""}"><div class="ch-bar"><button class="ch-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}"${rows.length ? "" : " disabled"}>
+      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${dot(k)}<b>${name}</b><span>${sum}</span>${sp ? `<span class="ch-dates">${fmt(sp.start)} – ${fmt(sp.end)}${n === r.current ? " · now" : ""}</span>` : ""}</button>${canRun ? `<button class="act ch-run" data-do="runmenu" data-repo="${esc(r.slug)}" data-sp="${esc(n)}" aria-haspopup="menu" title="Run this sprint one item at a time">${ic.play}Run</button>` : ""}</div>
       ${isOpen ? `<div class="ch-list">${rows.map(itemRow).join("")}</div>` : ""}</div>`;
   }).join("");
   const cur = r.sprints.find((x) => x.n === r.current);
@@ -295,6 +357,7 @@ function plugCard(r, items) {
     <header class="p-head"><h2>${esc(r.name)}</h2>${state[1] ? `<span class="p-state">${state[1]}</span>` : ""}</header>
     <p class="p-target">${t ? `Target ${esc(t.v)} <span>${t.done}/${t.total} done</span>` : "No target version"}</p>
     ${cur ? `<p class="p-sprint">Sprint ${esc(cur.n)} · ${fmt(cur.start)} – ${fmt(cur.end)}<span class="cap${used > r.capacity ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used}/${r.capacity} days</span></p>` : ""}
+    ${runStrip(r)}
     ${top ? `<div class="p-now ${hot[0] ? "hot" : working[0] ? "work" : ""}" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}"><span>${line}</span>${busy.get(key(top)) ? spin : (ta ? `<button class="act ${ta[0] || "go"}" data-do="${ta[2]}">${ta[1]}</button>` : "") + peek(top, ta)}</div>` : ""}
     ${body || `<p class="p-empty">No items</p>`}
   </section>`;
@@ -511,7 +574,7 @@ function menu(anchor, entries) {
   if (anchor.matches(":focus-visible")) m.querySelector("button")?.focus();
 }
 function closeMenu() { $("menu").hidden = true; document.querySelectorAll(".more[aria-expanded=true]").forEach((x) => x.setAttribute("aria-expanded", "false")); }
-document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu],[data-do=runmenu]")) closeMenu(); });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("menu").hidden || !$("modal").hidden) { closeMenu(); $("modal").hidden = true; } else closeItem();
@@ -520,7 +583,7 @@ document.addEventListener("keydown", (e) => {
 function itemMenu(btn, it) {
   const e = [];
   const a = action(it);
-  if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : sessionDo(a[2], it)) }, "-");
+  if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : a[2] === "retarget" ? retarget(it) : sessionDo(a[2], it)) }, "-");
   if (live(it) && a && a[2] !== "jump") e.push({ icon: ic.jump, label: "Open session", run: () => sessionDo("jump", it) });
   if (it.pr && it.pr !== "-") e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
   if (queued(it)) e.push({ icon: ic.later, label: "Remove from the queue", run: () => onCard(it, "Removing…", () => api.unqueue(it.repo, it.id)) });
@@ -543,6 +606,10 @@ async function queueItems(list) {
   const waiting = out.queued.filter((n) => !out.started.includes(n));
   toast([out.started.length ? `Started ${out.started.join(", ")}` : "", waiting.length ? `Queued ${waiting.join(", ")}` : "", out.skipped.length ? `Skipped ${out.skipped.join("; ")}` : ""].filter(Boolean).join(". ") || "Nothing to start", null, 8000);
   await refresh(true);
+}
+
+function retarget(it) {
+  return onCard(it, `Moving PR #${it.pr}…`, async () => { const r = await api.retarget(it.repo, it.pr); toast(`PR #${it.pr} now targets ${r.base}: it can merge`); await refresh(true); });
 }
 
 function openPr(it) {
@@ -586,7 +653,11 @@ function onClick(e) {
   if (b.dataset.tab) { tab = b.dataset.tab; return render(); }
   if (b.dataset.do === "quiet") { showQuiet = !showQuiet; return render(); }
   if (b.dataset.do === "fold") { folds.set(b.dataset.g, b.getAttribute("aria-expanded") !== "true"); return render(); }
-  if (/^(fill|start|jump|next|pr|unqueue)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
+  if (/^(fill|start|jump|next|pr|unqueue|retarget)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
+  if (b.dataset.do === "runmenu") return runMenu(b);
+  if (b.dataset.do === "runstop") return ask("Stop the run?", "<p>Nothing new starts. The items' Claude sessions stay open.</p>", "Stop the run", () => runDo("stop"), true);
+  if (b.dataset.do === "runcontinue") return runDo("continue");
+  if (b.dataset.do === "runskip") return runDo("skip", b.closest("[data-id]")?.dataset.id);
   if (b.dataset.do === "fill") {
     const ready = railGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);
     return onButton(b, "Starting…", () => queueItems(ready));
@@ -596,6 +667,7 @@ function onClick(e) {
   if (d === "menu") return itemMenu(b, it);
   if (d === "unqueue") return onCard(it, "Removing…", () => api.unqueue(it.repo, it.id));
   if (d === "pr") return openPr(it);
+  if (d === "retarget") return retarget(it);
   if (d === "start" || d === "jump" || d === "next") return sessionDo(d, it);
 }
 $("lanes").addEventListener("click", onClick);

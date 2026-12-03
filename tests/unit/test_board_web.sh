@@ -53,6 +53,25 @@ test_board_web_starts_a_session_through_yayh() {
   _web_stop
 }
 
+test_board_web_runs_a_sprint_through_yayh() { # P-11
+  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
+  local p B out; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
+  _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"ship","sprint":1}' "$B/api/run")" "bad mode"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":"1;x"}' "$B/api/run")" "bad sprint"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","target":"v1"}' "$B/api/run")" "bad target"
+  out="$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":1}' "$B/api/run")"
+  assert_contains "$out" '{"id":"R-2","title":"Gift wrap"}'
+  assert_not_contains "$(cat "$T_TMP/tmux.log" 2>/dev/null)" "session run --loop" "a preview starts nothing"
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":1,"yes":true}' "$B/api/run")" '"ok":true'
+  assert_contains "$(cat "$T_TMP/tmux.log")" "session run --loop"
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board?fresh=1")" '"run":{"repo":"alpha","mode":"brainstorm","scope":"sprint=1"'
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"id":"R-2"}' "$B/api/run/skip")" 'isn'
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -X POST "$B/api/run/stop")" '"ok":true'
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -X POST "$B/api/run/continue")" '"ok":true'
+  _web_stop
+}
+
 test_board_web_through_tailscale_only_for_this_machines_user() {
   command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
   local p B H=mac.tail1.ts.net; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
@@ -129,4 +148,13 @@ test_board_web_answers_from_the_last_board_and_keeps_it_across_restarts() {
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board?repos=all&fresh=1")" "Gift card" "fresh=1 waits for a new read"
   _web_stop
   assert_eq 600 "$(stat -f %Lp "$YAY_HOME/cache/board/web-$PORT.json" 2>/dev/null || stat -c %a "$YAY_HOME/cache/board/web-$PORT.json")"
+}
+
+test_board_web_retargets_through_yayh() { # P-11
+  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
+  local p B; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
+  _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","pr":"12 --base x"}' "$B/api/pr/retarget")" "bad PR"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","pr":"12"}' "$B/api/pr/retarget")" "yayh refuses: gh can't read it"
+  _web_stop
 }

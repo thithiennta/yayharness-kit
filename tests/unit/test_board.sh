@@ -190,3 +190,35 @@ test_board_data_keeps_each_items_place_in_the_roadmap() {
   out="$("$YAYH" board data --today=2026-11-30 2>/dev/null)"
   assert_eq "R-9 1|R-1 2|R-2 3" "$(printf '%s\n' "$out" | awk -F '\t' '{print $21 "\t" $3}' | sort -n | awk -F '\t' '{printf "%s%s %s", (NR > 1 ? "|" : ""), $2, $1}')" "the rank follows the file, not the id"
 }
+
+test_board_flags_and_retargets_a_pr_whose_base_merged() { # P-11
+  local p d out
+  p="$(_bpeers)"; export YAY_REPO="$p/alpha"
+  d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  cat > "$d/gh" <<EOT
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "auth status") exit 0 ;;
+  "pr list") case " \$* " in
+      *" --head "*"--state merged"*) cat "$T_TMP/merged" 2>/dev/null ;;
+      *" --head "*) cat "$T_TMP/open" 2>/dev/null ;;
+      *) printf 'feat/p-1-coupons\t12\tpass\talice\topen\t-\tfeat/p-0-first\nfeat/p-0-first\t11\tpass\talice\tmerged\t-\tmain\n' ;;
+    esac ;;
+  "pr view") echo feat/p-0-first ;;
+  "pr edit") echo "\$*" >> "$T_TMP/gh.edits" ;;
+esac
+EOT
+  chmod +x "$d/gh"; PATH="$d:$PATH"
+  out="$("$YAYH" board data --today=2026-11-30)"
+  assert_eq "feat/p-0-first" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-1" { print $NF }')" "its base branch merged"
+  assert_eq "-" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-2" { print $NF }')"
+  assert_exit 1 "$YAYH" board retarget alpha 12
+  assert_contains "$("$YAYH" board retarget alpha 12 2>&1)" "feat/p-0-first is not merged yet"
+  assert_eq "" "$(cat "$T_TMP/gh.edits" 2>/dev/null)" "nothing changed"
+  echo 11 > "$T_TMP/merged"; echo 13 > "$T_TMP/open"
+  assert_exit 1 "$YAYH" board retarget alpha 12   # the branch has a new open PR: its base isn't merged
+  rm -f "$T_TMP/open"
+  assert_contains "$("$YAYH" board retarget alpha 12)" "retargeted	12	"
+  assert_contains "$(cat "$T_TMP/gh.edits")" "pr edit 12 --base"
+  assert_exit 1 "$YAYH" board retarget alpha "12;x"
+}

@@ -86,17 +86,17 @@ _yay_session_show() {
 
 # _yay_session_launch <repo> <slug> <id> [--force] -> "started name dir cmd": a new tmux session (replacing the
 # item's window if it has one) running Claude
-# on the item's next command, in the background (nothing selected or shown). It claims the item on
-# origin first, and refuses one a teammate claimed unless --force.
+# on the item's next command ($YAY_SESSION_CMD when set), in the background (nothing selected or shown).
+# It claims the item on origin first, and refuses one a teammate claimed unless --force.
 _yay_session_launch() {
-  local repo="$1" slug="$2" id="$3" name="$2/$3" dir cmd me taken
+  local repo="$1" slug="$2" id="$3" name="$2/$3" dir cmd="${YAY_SESSION_CMD:-}" me taken
   # This item's own next step only: `yayh next` falls back to other work when it has none.
-  cmd="$(YAY_REPO="$repo" _yay_next_for "$id" 2>/dev/null || true)"
+  [ -n "$cmd" ] || cmd="$(YAY_REPO="$repo" _yay_next_for "$id" 2>/dev/null || true)"
   [ -n "$cmd" ] || cmd="$(YAY_REPO="$repo" yay_status 2>/dev/null | awk -F '\t' -v i="$id" '$2 == i && $4 != "" { print $4; exit }')"
   [ -n "$cmd" ] || yay_die "nothing left to do for $id"
   if [ "${4:-}" != --force ] && _yay_board_claiming "$repo"; then
     me="$(_yay_board_me)"
-    taken="$(_yay_board_claims "$repo" | awk -F '\t' -v i="$id" -v me="$me" '$1 == i && $2 != me { printf "%s@%s", (n++ ? ", " : ""), $2 }')"
+    taken="$(_yay_board_taken "$(_yay_board_claims "$repo")" "$id" "$me")"
     [ -z "$taken" ] || yay_die "$id is claimed by $taken: start it anyway with yayh session start $id --repo=$slug --force"
   fi
   _yay_board_claim "$repo" "$id"
@@ -132,20 +132,24 @@ _yay_session_max() {
 }
 
 # yay_session_drain -> starts queued items, oldest first, while fewer than _yay_session_max work.
-# Items that already have a window or have nothing left to do leave the queue.
+# Items that already have a window or have nothing left to do leave the queue; items of the plugin a
+# live `yayh run` works on stay in it.
 yay_session_drain() {
-  local f max line slug repo id out rest
+  local f max line slug repo id out rest run held=""
   f="$(_yay_session_queue_file)"; [ -s "$f" ] || return 0
   _yay_session_need_tmux; _yay_session_lock
-  max="$(_yay_session_max)"
+  max="$(_yay_session_max)"; run="$(_yay_run_slug)"
   while [ -s "$f" ] && [ "$(_yay_session_working)" -lt "$max" ]; do
     line="$(sed -n 1p "$f")"; rest="$(sed 1d "$f")"
     if [ -n "$rest" ]; then printf '%s\n' "$rest" > "$f"; else : > "$f"; fi
     slug="$(printf '%s' "$line" | cut -f1)"; repo="$(printf '%s' "$line" | cut -f2)"; id="$(printf '%s' "$line" | cut -f3)"
+    if [ -n "$run" ] && [ "$slug" = "$run" ]; then held="$held$line
+"; continue; fi
     if _yay_session_window "$slug/$id"; then continue; fi
     out="$( (_yay_session_launch "$repo" "$slug" "$id") 2>&1)" || { printf 'skipped\t%s/%s\t%s\n' "$slug" "$id" "$(printf '%s' "$out" | sed -n '$p')"; continue; }
     printf '%s\n' "$out"
   done
+  if [ -n "$held" ]; then { printf '%s' "$held"; cat "$f"; } > "$f.$$" && mv "$f.$$" "$f"; fi
 }
 
 # yay_session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] [--replace] (start --replace: close the
@@ -156,6 +160,7 @@ yay_session() {
   shift || true
   case "$sub" in
     list) yay_board_sessions; return ;;
+    run) yay_run_sprint "$@"; return ;;
     drain) yay_session_drain; return ;;
     slots) _yay_session_need_tmux; printf 'slots\t%s\t%s\n' "$(_yay_session_working)" "$(_yay_session_max)"; return ;;
     max)
@@ -177,7 +182,7 @@ yay_session() {
   case "$sub" in
     start|jump|stop|unqueue|unclaim) [ "$(printf '%s' "$ids" | wc -w | tr -d ' ')" -le 1 ] || yay_die "$sub takes one item" ;;
     queue) ;;
-    *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] [--force] | queue [<id>...] | unqueue <id> | unclaim <id> | drain | slots | max [<n>] | list" ;;
+    *) yay_die "usage: yayh session start|jump|stop <id> [--repo=<slug>] [--force] | run <mode> --sprint=<n> | queue [<id>...] | unqueue <id> | unclaim <id> | drain | slots | max [<n>] | list" ;;
   esac
   for a in $ids; do printf '%s' "$a" | grep -Eq '^(R|P|BS|B|UX)-[0-9]+$' || yay_die "expected R-<n>, P-<n>, BS-<n>, B-<n> or UX-<n>, got '$a'"; done
   f="$(_yay_session_queue_file)"

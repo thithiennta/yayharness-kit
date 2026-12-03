@@ -148,3 +148,23 @@ EOS
   assert_eq "## What and why" "$(sed -n 1p "$body")" "the body file itself is left as it was"
   assert_not_contains "$(cat "$body")" "yay:"
 }
+
+test_start_base_is_kept_for_pr_open() { # P-11
+  export YAY_REPO; YAY_REPO="$(_frepo)"
+  local out body p
+  git -C "$YAY_REPO" branch feat/p-0-first
+  p="$("$YAYH" artifact new plan "Second")"
+  out="$("$YAYH" start P-1 --no-worktree --no-commit --base=feat/p-0-first)"; assert_eq 0 "$?"
+  assert_contains "$out" "from	feat/p-0-first"
+  assert_contains "$out" "set	$p	base feat/p-0-first"
+  assert_eq "feat/p-0-first" "$("$YAYH" fm get "$YAY_REPO/$p" base)"
+  git -C "$YAY_REPO" remote remove origin 2>/dev/null || true
+  body="$T_TMP/body.md"; echo body > "$body"
+  out="$("$YAYH" pr open P-1 --title="feat: P-1 second" --body-file="$body")"; assert_eq 0 "$?"
+  assert_contains "$out" "gh pr create --base feat/p-0-first --head feat/p-1-second"
+  out="$("$YAYH" pr open P-1 --title="feat: P-1 second" --body-file="$body" --base=dev)"
+  assert_contains "$out" "gh pr create --base dev --head feat/p-1-second"
+  git init -q --bare "$T_TMP/origin.git"; git -C "$YAY_REPO" remote add origin "$T_TMP/origin.git"
+  out="$("$YAYH" pr open P-1 --title="feat: P-1 second" --body-file="$body" 2>&1)"
+  assert_contains "$out" "feat/p-0-first is gone from origin: the PR targets dev" "its base merged and was deleted"
+}

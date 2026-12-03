@@ -37,6 +37,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/cleanup.sh"
 . "$YAY_LIB_DIR/board.sh"
 . "$YAY_LIB_DIR/session.sh"
+. "$YAY_LIB_DIR/run.sh"
 
 usage() {
   cat <<'EOF'
@@ -68,8 +69,9 @@ Where am I (all work in flight, every worktree)
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
                                    size, title, next, pr, ci, owner, session, target, prstate, ask, since, active, claim,
-                                   mine (yes: you claimed it, pr: your open PR names it), prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url) (TSV; PRs,
+                                   mine (yes: you claimed it, pr: your open PR names it), prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url), base (the merged branch its open PR still targets) (TSV; PRs,
                                    CI and claims cached 120 s)
+  board retarget <slug> <pr>       move an open PR whose base branch merged onto the repo's base branch
 
   session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] [--replace]
                                    a tmux session yay-<slug>-<id> (window <slug>/<id>) running Claude on the item's
@@ -87,6 +89,18 @@ Where am I (all work in flight, every worktree)
   session max [<n>]                how many sessions may work at once on this machine (default 3; saved in
                                    ~/.yay; YAY_MAX_SESSIONS overrides it)
   session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note, since, active, slug (TSV)
+  session run brainstorm|plan|build|items --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]
+                                   run the sprint's (or target's) items one at a time, each in its board session:
+                                   one step each (brainstorm, plan, build) or every step left (items), in depends
+                                   order; prints item, skip (a teammate's claim or PR, a session open here) and
+                                   chain lines (TSV); --yes starts the loop in tmux session yay-run (one per machine).
+                                   It waits for you when an item asks or stops short; an item depending on one with
+                                   an open PR builds on that PR's branch
+  session run --status             ~/.yay/run.tsv (run slug repo mode scope started; item id state reason from),
+                                   then live yes|no
+  session run --stop|--skip|--continue
+                                   end the loop (the item sessions stay) / skip the current item / restart the loop
+  session run --loop|--tick        internal: the loop, one pass of it
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
   lessons add "<what>" [kind=hook|review|blocked|env|plan|retry|kit|correction] [from=<id>]
@@ -547,6 +561,7 @@ case "$cmd" in
       repos) yay_board_repos_meta ;;
       preview) [ $# -eq 2 ] || yay_die "usage: yayh board preview <slug> <id>"; yay_board_preview "$1" "$2" ;;
       pr) [ $# -eq 2 ] || yay_die "usage: yayh board pr <slug> <pr>"; yay_board_pr "$1" "$2" ;;
+      retarget) case "$#:${2:-}" in 2:*[!0-9]*|2:) yay_die "usage: yayh board retarget <slug> <pr>" ;; 2:*) yay_board_retarget "$1" "$2" ;; *) yay_die "usage: yayh board retarget <slug> <pr>" ;; esac ;;
       "") yay_board "$@" ;;
       --*) yay_board "$sub" "$@" ;;
       *) yay_die "usage: yayh board [--web] [--repo=<slug|path>] [--repos=all|a,b] | board data [--repos=all|a,b] [--refresh]" ;;
