@@ -9,7 +9,7 @@ YAY_RUN_SESSION=yay-run
 
 _yay_run_file() { printf '%s/run.tsv\n' "$(yay_home)"; }
 # The loop and the CLI both rewrite run.tsv: one at a time.
-_yay_run_lock() { mkdir -p "$(yay_home)"; yay_mkdir_lock "$(yay_home)/run.lock" 120 || yay_die "the run is busy: try again"; trap _yay_run_unlock EXIT; }
+_yay_run_lock() { mkdir -p "$(yay_home)"; yay_mkdir_lock "$(yay_home)/run.lock" 300 || yay_die "the run is busy: try again"; trap _yay_run_unlock EXIT; }
 _yay_run_unlock() { rmdir "$(yay_home)/run.lock" 2>/dev/null || true; }
 _yay_run_live() { command -v tmux >/dev/null 2>&1 && tmux has-session -t "=$YAY_RUN_SESSION" 2>/dev/null; }
 
@@ -95,11 +95,13 @@ _yay_run_cmd() {
   printf '%s\n' "$cmd"
 }
 
-# _yay_run_start <repo> <slug> <id> <rank> <waits> <from>: starts the item's next step when no session works,
+# _yay_run_start <repo> <slug> <id> <rank> <waits> <from> <mode>: starts the item's next step when no session works,
 # unless it needs an item outside the run that has no open PR yet.
 _yay_run_start() {
   local repo="$1" slug="$2" id="$3" prs="" d need="" cmd out
   [ -z "$(YAY_REPO="$repo" yay_roadmap_get "$id" depends 2>/dev/null)" ] || prs="$(_yay_board_prs "$repo" || true)"
+  # Only building needs a dependency's code: brainstorm and plan don't wait for it.
+  case "${7:-}" in brainstorm|plan) set -- "$1" "$2" "$3" "$4" - "$6" ;; esac
   for d in $(printf '%s' "$5" | tr ',' ' '); do
     [ "$d" != - ] || continue
     awk -F '\t' -v i="$d" '$1 == "item" && $2 == i && $3 != "skipped" { f = 1 } END { exit !f }' "$(_yay_run_file)" && continue
@@ -135,16 +137,22 @@ EOT
     rr="$(_yay_run_rank "$repo" "$id")" || { _yay_run_set "$id" waiting "it is no longer on the roadmap"; return 0; }
     r="${rr%%	*}"; waits="${rr#*	}"
     if [ "$r" -lt 0 ]; then _yay_run_set "$id" skipped "dropped"; continue; fi
-    if [ "$r" -ge "$goal" ]; then _yay_run_set "$id" done -; continue; fi
-    if [ "$state" = todo ] || [ "$from" = - ]; then _yay_run_start "$repo" "$slug" "$id" "$r" "$waits" "$from"; return 0; fi
     sess="$(yay_board_sessions | awk -F '\t' -v OFS='\t' -v s="$slug" -v i="$id" '$10 == s && $3 == i && $4 != "ended" { print $4, $7; exit }')"
     if ! _yay_session_window "$slug/$id"; then sess=gone; fi
+    # Done once the step's goal is reached and its session stopped; a build also needs its PR open.
+    if [ "$r" -ge "$goal" ]; then
+      case "$sess" in idle*|gone)
+        if [ "$goal" -lt 4 ] || ! yay_gh_logged_in || [ -n "$(_yay_run_open_pr "$(_yay_board_prs "$repo" || true)" "$id")" ]; then _yay_run_set "$id" done -; continue; fi
+        _yay_run_set "$id" waiting "no PR open for it yet: open its session and see"; return 0 ;;
+      esac
+    elif [ "$state" = todo ] || [ "$from" = - ]; then _yay_run_start "$repo" "$slug" "$id" "$r" "$waits" "$from" "$mode"; return 0
+    fi
     case "$sess" in
       waiting*) _yay_run_set "$id" waiting "${sess#*	}" ;;
       stalled*) _yay_run_set "$id" waiting "no activity for ${YAY_STALL_MIN:-20} minutes: open it and see" ;;
       idle*|gone)
         if [ "$mode" = items ] && [ "$r" -eq 1 ]; then _yay_run_set "$id" waiting "pick a direction in its brainstorm"
-        elif [ "$mode" = items ] && [ "$r" -gt "$from" ]; then _yay_run_start "$repo" "$slug" "$id" "$r" "$waits" "$from"
+        elif [ "$mode" = items ] && [ "$r" -gt "$from" ]; then _yay_run_start "$repo" "$slug" "$id" "$r" "$waits" "$from" "$mode"
         elif [ "$sess" = gone ]; then _yay_run_set "$id" waiting "its session window is gone"
         else _yay_run_set "$id" waiting "it needs you: open its session and see"; fi ;;
       *) _yay_run_set "$id" running - ;;

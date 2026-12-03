@@ -289,7 +289,7 @@ function runStrip(r) {
   const what = `${RUN[x.mode] ? RUN[x.mode][1] : x.mode} ${x.scope.replace(/^sprint=/, "Sprint ").replace(/^target=/, "v")}`;
   if (!x.live) {
     if (!cur && Date.now() - Date.parse(x.started) > 864e5) return "";
-    return `<div class="p-run end"><span>${esc(what)}: ${cur ? `stopped at ${esc(cur.id)}` : "finished"} · ${done} done${skipped ? `, ${skipped} skipped` : ""}</span></div>`;
+    return `<div class="p-run end"><span>${esc(what)}: ${cur ? `stopped at ${esc(cur.id)}` : "finished"} · ${done} done${skipped ? `, ${skipped} skipped` : ""}</span>${cur ? `<button class="act" data-do="runcontinue">${ic.play}Continue</button>` : ""}</div>`;
   }
   const wait = cur && cur.state === "waiting";
   const it = cur && find(r.slug, cur.id);
@@ -316,7 +316,7 @@ async function runAsk(r, n, mode) {
     });
 }
 async function runDo(op, id) {
-  try { await api.runOp(op, id); toast(op === "stop" ? "Run stopped: the sessions stay open" : "Skipped: the run goes on"); } catch (err) { toast(err.message); }
+  try { await api.runOp(op, id); toast(op === "stop" ? "Run stopped: the sessions stay open" : op === "continue" ? "The run goes on" : "Skipped: the run goes on"); } catch (err) { toast(err.message); }
   refresh(true);
 }
 
@@ -654,6 +654,7 @@ function onClick(e) {
   if (/^(fill|start|jump|next|pr|unqueue|retarget)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
   if (b.dataset.do === "runmenu") return runMenu(b);
   if (b.dataset.do === "runstop") return ask("Stop the run?", "<p>Nothing new starts. The items' Claude sessions stay open.</p>", "Stop the run", () => runDo("stop"), true);
+  if (b.dataset.do === "runcontinue") return runDo("continue");
   if (b.dataset.do === "runskip") return runDo("skip", b.closest("[data-id]")?.dataset.id);
   if (b.dataset.do === "fill") {
     const ready = railGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);

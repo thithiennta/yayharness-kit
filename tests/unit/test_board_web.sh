@@ -68,6 +68,7 @@ test_board_web_runs_a_sprint_through_yayh() { # P-11
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board?fresh=1")" '"run":{"repo":"alpha","mode":"brainstorm","scope":"sprint=1"'
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"id":"R-2"}' "$B/api/run/skip")" 'isn'
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -X POST "$B/api/run/stop")" '"ok":true'
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -X POST "$B/api/run/continue")" '"ok":true'
   _web_stop
 }
 

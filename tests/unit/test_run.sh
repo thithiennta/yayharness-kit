@@ -138,7 +138,9 @@ test_run_items_takes_each_item_through_every_step() { # P-11
   _rplan 3 R-1 ready
   assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-1	$R	/yay:implement P-3"
   assert_eq "running	-" "$(_rrow R-1)"
-  _rplan 3 R-1 done
+  _rplan 3 R-1 done; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	no PR open for it yet: open its session and see" "$(_rrow R-1)" "built means its PR is open"
+  printf 'feat/p-3-p\t30\tpass\tme\topen\tR-1\n' > "$T_TMP/prs"
   assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-3	$R	/yay:plan --from=BS-2" "built: the next item"
   assert_eq "done	-" "$(_rrow R-1)"
 }
@@ -182,8 +184,12 @@ EOT
   assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-3	$R	/yay:plan --from=BS-1 (builds on R-1, PR #12: read its diff)"
   "$YAYH" session run --stop >/dev/null; : > "$T_TMP/tmux.windows"
   "$YAYH" session run brainstorm --sprint=1 --yes >/dev/null
-  assert_eq "" "$("$YAYH" session run --tick)"
-  assert_eq "waiting	needs R-10 first" "$(_rrow R-4)" "a dependency outside the run with no PR"
+  assert_contains "$("$YAYH" session run --tick 2>&1)" "started	alpha/R-4" "brainstorming doesn't wait for a dependency"
+  "$YAYH" session run --stop >/dev/null; : > "$T_TMP/tmux.windows"; : > "$T_TMP/tmux.log"
+  _rplan 2 R-2 done; _rplan 4 R-4 ready
+  "$YAYH" session run build --sprint=1 --yes >/dev/null
+  "$YAYH" session run --tick >/dev/null 2>&1
+  assert_eq "waiting	needs R-10 first" "$(_rrow R-4)" "building waits for a dependency outside the run with no PR"
   assert_eq 0 "$(grep -c 'new-session -d -s yay-alpha-R-4' "$T_TMP/tmux.log")"
 }
 

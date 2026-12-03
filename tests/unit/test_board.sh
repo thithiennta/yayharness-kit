@@ -200,7 +200,8 @@ test_board_flags_and_retargets_a_pr_whose_base_merged() { # P-11
 case "\$1 \$2" in
   "auth status") exit 0 ;;
   "pr list") case " \$* " in
-      *" --head "*) cat "$T_TMP/merged" 2>/dev/null ;;
+      *" --head "*"--state merged"*) cat "$T_TMP/merged" 2>/dev/null ;;
+      *" --head "*) cat "$T_TMP/open" 2>/dev/null ;;
       *) printf 'feat/p-1-coupons\t12\tpass\talice\topen\t-\tfeat/p-0-first\nfeat/p-0-first\t11\tpass\talice\tmerged\t-\tmain\n' ;;
     esac ;;
   "pr view") echo feat/p-0-first ;;
@@ -214,7 +215,9 @@ EOT
   assert_exit 1 "$YAYH" board retarget alpha 12
   assert_contains "$("$YAYH" board retarget alpha 12 2>&1)" "feat/p-0-first is not merged yet"
   assert_eq "" "$(cat "$T_TMP/gh.edits" 2>/dev/null)" "nothing changed"
-  echo 11 > "$T_TMP/merged"
+  echo 11 > "$T_TMP/merged"; echo 13 > "$T_TMP/open"
+  assert_exit 1 "$YAYH" board retarget alpha 12   # the branch has a new open PR: its base isn't merged
+  rm -f "$T_TMP/open"
   assert_contains "$("$YAYH" board retarget alpha 12)" "retargeted	12	"
   assert_contains "$(cat "$T_TMP/gh.edits")" "pr edit 12 --base"
   assert_exit 1 "$YAYH" board retarget alpha "12;x"

@@ -187,6 +187,7 @@ const ROUTES = {
   "POST /api/run": (q, b) => run(b),
   "POST /api/run/stop": () => runOp("stop"),
   "POST /api/run/skip": (q, b) => runOp("skip", b),
+  "POST /api/run/continue": () => runOp("continue"),
 };
 
 const STATIC = { "/app.js": "application/javascript", "/style.css": "text/css" };

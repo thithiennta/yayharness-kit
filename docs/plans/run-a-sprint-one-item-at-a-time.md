@@ -65,6 +65,7 @@ Done means:
     - **a dependency in `waits` (outside the run, not shipped):** wait for the user, "needs R-<n> first";
     - **running:** wait.
     - It launches only when `_yay_session_working` is 0.
+    - Decided in review: an item is done only once its session stopped (idle or gone), and a build only once a PR names it; a dependency outside the run makes only build and items wait; a session the run didn't start is followed, never replaced; Skip takes only the waiting item; a stopped run shows **Continue** on the board.
   - **Launch** through `_yay_session_launch` (`lib/session.sh:91`), with a new optional `YAY_SESSION_CMD` override so the run can extend the command:
     - an item whose `after` names an item with an open, unmerged PR (from `_yay_board_prs`) gets `/yay:implement P-<n> --base=<that PR's branch>`;
     - brainstorm and plan commands get the note ` (builds on R-<m>, PR #<k>: read its diff)`.

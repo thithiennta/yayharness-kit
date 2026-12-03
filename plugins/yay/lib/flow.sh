@@ -166,7 +166,13 @@ yay_pr_open() {
   [ -n "$id" ] && [ -n "$title" ] && [ -n "$body" ] || yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>]"
   [ -f "$body" ] || yay_die "no body file $body"
   root="$(yay_repo_root)"
-  if [ -z "$base" ] && [ "$id" != - ] && rel="$(yay_artifact_resolve "$id" 2>/dev/null)"; then base="$(yay_fm_get "$root/$rel" base 2>/dev/null || true)"; fi
+  if [ -z "$base" ] && [ "$id" != - ] && rel="$(yay_artifact_resolve "$id" 2>/dev/null)"; then
+    base="$(yay_fm_get "$root/$rel" base 2>/dev/null || true)"
+    # The branch it was stacked on merged and is gone: the PR goes to the base branch.
+    if [ -n "$base" ] && git -C "$root" remote get-url origin >/dev/null 2>&1 && ! git -C "$root" ls-remote --exit-code -q origin "refs/heads/$base" >/dev/null 2>&1; then
+      yay_warn "$base is gone from origin: the PR targets $(yay_base_branch)"; base=""
+    fi
+  fi
   [ -n "$base" ] || base="$(yay_base_branch)"
   branch="$(git -C "$root" branch --show-current)"
   [ -n "$branch" ] && [ "$branch" != "$base" ] || yay_die "on '$branch': open a PR from a work branch, not the base"

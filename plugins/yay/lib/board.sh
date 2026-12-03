@@ -259,7 +259,7 @@ EOT
         k = split(ENVIRON["YAY_BOARD_WINS"], L, "\n"); for (j = 1; j <= k; j++) win[L[j]] = 1
       }
       FILENAME == ARGV[1] && ARGV[1] != "/dev/null" {
-        if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5; bs[$2] = $7; if ($5 == "merged") gone[$1] = 1
+        if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5; bs[$2] = $7; if ($5 == "merged") gone[$1] = 1; if ($5 ~ /^(open|draft)$/) live[$1] = 1
         k = split($6 == "-" ? "" : $6, L, ","); for (j = 1; j <= k; j++) byid[L[j]] = byid[L[j]] " " $2
         next
       }
@@ -272,7 +272,7 @@ EOT
         o = (p in own) ? own[p] : ($2 in cl) ? cl[$2] : ($2 in mine) ? me : "-"; sub(/,.*/, "", o)
         print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11),
           # An open PR stacked on a branch whose own PR merged: it still targets that branch.
-          ((p in pst) && pst[p] ~ /^(open|draft)$/ && bs[p] != "" && bs[p] != basebr && (bs[p] in gone) ? bs[p] : "-")
+          ((p in pst) && pst[p] ~ /^(open|draft)$/ && bs[p] != "" && bs[p] != basebr && (bs[p] in gone) && !(bs[p] in live) ? bs[p] : "-")
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"
@@ -322,7 +322,8 @@ yay_board_retarget() {
   from="$(cd "$repo" && gh pr view "$2" --json state,baseRefName --jq 'select(.state == "OPEN") | .baseRefName' 2>/dev/null)" || yay_die "gh could not read PR #$2"
   [ -n "$from" ] || yay_die "PR #$2 is not open"
   [ "$from" != "$base" ] || yay_die "PR #$2 already targets $base"
-  [ -n "$(cd "$repo" && gh pr list --head "$from" --state merged --json number --jq '.[0].number' 2>/dev/null)" ] || yay_die "$from is not merged yet: PR #$2 stays on it"
+  [ -n "$(cd "$repo" && gh pr list --head "$from" --state merged --json number --jq '.[0].number' 2>/dev/null)" ] \
+    && [ -z "$(cd "$repo" && gh pr list --head "$from" --state open --json number --jq '.[0].number' 2>/dev/null)" ] || yay_die "$from is not merged yet: PR #$2 stays on it"
   (cd "$repo" && gh pr edit "$2" --base "$base" >/dev/null) || yay_die "gh could not change the base of PR #$2"
   printf 'retargeted\t%s\t%s\n' "$2" "$base"
 }
