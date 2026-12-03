@@ -93,7 +93,7 @@ Done means:
     - at the end: done and skipped counts.
   - The rail's Working tab shows the run.
 
-- [ ] T5 **Retarget a stacked PR.** Files: `plugins/yay/lib/board.sh`, `plugins/yay/bin/yayh`, `plugins/yay/board/server.js`, `plugins/yay/board/app.js`, `tests/unit/test_board.sh`, `tests/unit/test_board_web.sh` [size: S] [after: T3]
+- [x] T5 **Retarget a stacked PR.** Files: `plugins/yay/lib/board.sh`, `plugins/yay/bin/yayh`, `plugins/yay/board/server.js`, `plugins/yay/board/app.js`, `tests/unit/test_board.sh`, `tests/unit/test_board_web.sh` [size: S] [after: T3]
   - `_yay_board_prs` (`lib/board.sh:109`) also prints `baseRefName`. `yay_board_data` gets a new last column, `base`: `merged` when the item's open PR targets a branch that isn't the repo's base (`yay_base_branch`) and whose own PR is merged, else `-`. The fingerprint and the server's column list gain it.
   - `yayh board retarget <slug> <pr>` runs `gh pr edit <pr> --base <the repo's base branch>`, only when that check still holds (else it says why and changes nothing).
   - `POST /api/pr/retarget` with `{repo, pr}`, same checks as `/api/pr`.

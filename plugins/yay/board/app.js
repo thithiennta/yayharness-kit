@@ -93,6 +93,7 @@ const api = {
   session: (op, repo, id, opts) => call("POST", "/api/session/" + op, { repo, id, ...(opts || {}) }),
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
   run: (body) => call("POST", "/api/run", body),
+  retarget: (repo, pr) => call("POST", "/api/pr/retarget", { repo, pr }),
   runOp: (op, id) => call("POST", "/api/run/" + op, id ? { id } : {}),
 };
 
@@ -149,6 +150,7 @@ function step(it) {
 function action(it) {
   if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
   if (it.session === "running" || it.session === "stalled") return ["", ic.jump + "Open session", "jump"];
+  if (stacked(it) && !live(it)) return ["", ic.pr + "Retarget PR", "retarget"];
   if (/^gh pr view/.test(it.next)) return ["", ic.pr + (isMine(it) ? "Open PR" : "Review PR"), "pr"];
   const s = taken(it) ? "" : step(it);
   if (live(it)) return s ? ["", ic.play + s, "next"] : ["", ic.jump + "Open session", "jump"];
@@ -183,11 +185,15 @@ function dotOf(it) {
 }
 const dot = (k) => `<i class="dot d-${k}" aria-hidden="true"></i>`;
 
+// Its open PR still targets a branch that merged: it must move to the base before it merges.
+const stacked = (it) => !!it.base && it.base !== "-" && /^(open|draft)$/.test(it.prstate);
+
 // Why an item is where it is, in a few words.
 function why(it) {
   if (it.session === "waiting") return it.ask && it.ask !== "-" ? it.ask : "Asked for a permission or a choice";
   if (it.session === "stalled") return `No activity for ${ago(it.active)}`;
   if (it.session === "idle") return "Your turn: Claude finished";
+  if (stacked(it)) return `Base PR merged: PR #${it.pr} still targets ${it.base}`;
   if (failing(it)) return `Checks failing on PR #${it.pr}`;
   if (taken(it)) return `Taken: ${takenWhy(it)}`;
   return SESS[it.session] || "";
@@ -208,7 +214,7 @@ function railGroups() {
   const since = (a, b) => (a.since || "").localeCompare(b.since || "");
   const q = (data.queue || []).filter((x) => !plug || x.repo === plug).map((x, n) => ({ ...(find(x.repo, x.id) || { repo: x.repo, id: x.id, title: "", stage: "todo" }), _q: n + 1, since: x.added }));
   return [
-    ["needs", "Needs you", [...items.filter((i) => URGENT.test(i.session)).sort(since), ...items.filter((i) => failing(i) && !URGENT.test(i.session))]],
+    ["needs", "Needs you", [...items.filter((i) => URGENT.test(i.session)).sort(since), ...items.filter((i) => (failing(i) || stacked(i)) && !URGENT.test(i.session))]],
     ["ready", "Ready", fair(items.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))],
     ["working", "Working", [...items.filter((i) => /^(running|open)$/.test(i.session)), ...q]],
     ["waiting", "Waiting", items.filter((i) => !live(i) && !failing(i) && (taken(i) || (col(i) === "review" && /^(open|draft)$/.test(i.prstate))))],
@@ -254,7 +260,7 @@ function target(items) {
 }
 
 function itemRow(it) {
-  const b = busy.get(key(it)), urgent = URGENT.test(it.session) || failing(it), w = why(it);
+  const b = busy.get(key(it)), urgent = URGENT.test(it.session) || failing(it) || stacked(it), w = why(it);
   const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
   return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
     ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
@@ -316,7 +322,7 @@ async function runDo(op, id) {
 
 function plugCard(r, items) {
   const open = items.filter((i) => i.stage !== "shipped");
-  const hot = open.filter((i) => URGENT.test(i.session)).concat(open.filter((i) => failing(i) && !URGENT.test(i.session)));
+  const hot = open.filter((i) => URGENT.test(i.session)).concat(open.filter((i) => (failing(i) || stacked(i)) && !URGENT.test(i.session)));
   const working = open.filter((i) => /^(running|open)$/.test(i.session));
   const next = fair(open.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))[0];
   const left = open.filter((i) => !isDone(i));
@@ -575,7 +581,7 @@ document.addEventListener("keydown", (e) => {
 function itemMenu(btn, it) {
   const e = [];
   const a = action(it);
-  if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : sessionDo(a[2], it)) }, "-");
+  if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : a[2] === "retarget" ? retarget(it) : sessionDo(a[2], it)) }, "-");
   if (live(it) && a && a[2] !== "jump") e.push({ icon: ic.jump, label: "Open session", run: () => sessionDo("jump", it) });
   if (it.pr && it.pr !== "-") e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
   if (queued(it)) e.push({ icon: ic.later, label: "Remove from the queue", run: () => onCard(it, "Removing…", () => api.unqueue(it.repo, it.id)) });
@@ -598,6 +604,10 @@ async function queueItems(list) {
   const waiting = out.queued.filter((n) => !out.started.includes(n));
   toast([out.started.length ? `Started ${out.started.join(", ")}` : "", waiting.length ? `Queued ${waiting.join(", ")}` : "", out.skipped.length ? `Skipped ${out.skipped.join("; ")}` : ""].filter(Boolean).join(". ") || "Nothing to start", null, 8000);
   await refresh(true);
+}
+
+function retarget(it) {
+  return onCard(it, `Moving PR #${it.pr}…`, async () => { const r = await api.retarget(it.repo, it.pr); toast(`PR #${it.pr} now targets ${r.base}: it can merge`); await refresh(true); });
 }
 
 function openPr(it) {
@@ -641,7 +651,7 @@ function onClick(e) {
   if (b.dataset.tab) { tab = b.dataset.tab; return render(); }
   if (b.dataset.do === "quiet") { showQuiet = !showQuiet; return render(); }
   if (b.dataset.do === "fold") { folds.set(b.dataset.g, b.getAttribute("aria-expanded") !== "true"); return render(); }
-  if (/^(fill|start|jump|next|pr|unqueue)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
+  if (/^(fill|start|jump|next|pr|unqueue|retarget)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
   if (b.dataset.do === "runmenu") return runMenu(b);
   if (b.dataset.do === "runstop") return ask("Stop the run?", "<p>Nothing new starts. The items' Claude sessions stay open.</p>", "Stop the run", () => runDo("stop"), true);
   if (b.dataset.do === "runskip") return runDo("skip", b.closest("[data-id]")?.dataset.id);
@@ -654,6 +664,7 @@ function onClick(e) {
   if (d === "menu") return itemMenu(b, it);
   if (d === "unqueue") return onCard(it, "Removing…", () => api.unqueue(it.repo, it.id));
   if (d === "pr") return openPr(it);
+  if (d === "retarget") return retarget(it);
   if (d === "start" || d === "jump" || d === "next") return sessionDo(d, it);
 }
 $("lanes").addEventListener("click", onClick);

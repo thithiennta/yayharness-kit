@@ -149,3 +149,12 @@ test_board_web_answers_from_the_last_board_and_keeps_it_across_restarts() {
   _web_stop
   assert_eq 600 "$(stat -f %Lp "$YAY_HOME/cache/board/web-$PORT.json" 2>/dev/null || stat -c %a "$YAY_HOME/cache/board/web-$PORT.json")"
 }
+
+test_board_web_retargets_through_yayh() { # P-11
+  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
+  local p B; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
+  _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","pr":"12 --base x"}' "$B/api/pr/retarget")" "bad PR"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","pr":"12"}' "$B/api/pr/retarget")" "yayh refuses: gh can't read it"
+  _web_stop
+}

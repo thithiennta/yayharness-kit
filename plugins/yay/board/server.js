@@ -82,7 +82,7 @@ function board(q) {
 async function loadBoard(q) {
   const want = (q.get("repos") || "").split(",").filter(Boolean);
   if (!want.every((s) => SLUG.test(s))) throw Object.assign(new Error("bad plugin name"), { code: 400 });
-  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active", "claim", "mine", "prby", "more", "rank", "docs"];
+  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active", "claim", "mine", "prby", "more", "rank", "docs", "base"];
   const [{ repos }, data, qOut, sOut, rOut] = await Promise.all([meta(), yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])]),
     yayh(["session", "queue"]).catch(() => ""), yayh(["session", "slots"]).catch(() => ""), yayh(["session", "run", "--status"]).catch(() => "")]);
   const items = tsv(data).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
@@ -153,6 +153,14 @@ async function runOp(op, body) {
   return { ok: true };
 }
 
+// Move an open PR whose base branch merged onto the repo's base branch (yayh checks it again).
+async function retarget(body) {
+  const r = await knownRepo(body.repo);
+  if (!/^[0-9]+$/.test(String(body.pr))) throw Object.assign(new Error("bad PR number"), { code: 400 });
+  const out = tsv(await yayh(["board", "retarget", r.slug, String(body.pr)]));
+  return { ok: true, base: ((out.find((l) => l[0] === "retargeted") || [])[2]) || "" };
+}
+
 async function openPr(body) {
   const r = await knownRepo(body.repo);
   if (!/^[0-9]+$/.test(String(body.pr))) throw Object.assign(new Error("bad PR number"), { code: 400 });
@@ -175,6 +183,7 @@ const ROUTES = {
   "POST /api/session/queue": (q, b) => queue("queue", b),
   "POST /api/session/unqueue": (q, b) => queue("unqueue", b),
   "POST /api/pr": (q, b) => openPr(b),
+  "POST /api/pr/retarget": (q, b) => retarget(b),
   "POST /api/run": (q, b) => run(b),
   "POST /api/run/stop": () => runOp("stop"),
   "POST /api/run/skip": (q, b) => runOp("skip", b),
