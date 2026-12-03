@@ -29,7 +29,7 @@ Run every command from the repo root.
   ```bash
   .claude/skills/kit-release/evals.sh <the cases from the gate line>
   ```
-  It runs each case once, three at a time. It re-runs a case that scored below its last score once more with 2 runs, and that score is the one that counts. It prints `case, last, score, runs, verdict` per case and the total cost (about $0.40 a case, $3 for `implement-roadmap-item`):
+  It runs each case once, three at a time. It re-runs a case that scored below its last score once more with 2 runs, and that score is the one that counts. It prints `case, last, score, runs, verdict` per case and the total cost (about $1.20 a case on average: most $0.20–1, `implement-roadmap-item` about $1–2, the wporg cases $2.50–4.50; a case re-run with 2 runs costs about twice its first run). When the gate names more than 10 cases, tell the user the estimate (cases × $1.20, plus re-runs) before starting:
   - `drop` (more than 0.25 below its last score): **stop**. Name the cases and point at their transcripts (the path on stderr). The release goes ahead only once the drop is fixed (by `/kit-ship`) or the user says to explain it in the CHANGELOG instead.
   - `lower` (0.25 or less below): doesn't block. Name it in the score log row and the PR.
   - `new`: the case starts its own baseline and never blocks.

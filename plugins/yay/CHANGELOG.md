@@ -2,6 +2,9 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.31.1)
+- **`/yay:design` and `/yay:plan` reports name what they checked.** The design report names `yayh design check` with its result; the plan report names `yayh plan ready` with its result and lists every Verify check, manual ones included. Comes with the plugin update; nothing to run.
+
 ## 0.31.0 (2026-12-03)
 - Released without a test run (the kit code is unchanged since the last green full run on 2026-12-03).
 - **New `yayh board`: see the sprint and run its work from one place.** It shows a plugin's items with their stage, size, next step, PR, checks and whether a Claude session is working, asking you something (the question shows on the card) or waiting on your turn, for this repo and, on request, the plugins next to it (`reference/board.md`). Comes with the plugin update.
