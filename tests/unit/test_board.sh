@@ -159,3 +159,10 @@ EOS
   assert_contains "$(printf '%s\n' "$out" | grep '	R-3	')" "	24	-	me	"
   assert_contains "$(printf '%s\n' "$out" | grep '	R-3	')" "	-	-	-	-" "your own PR doesn't take it; the merged one doesn't count"
 }
+
+test_board_data_keeps_each_items_place_in_the_roadmap() {
+  local p out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; export YAY_REPO="$p/alpha"
+  printf '## Sprint 1 (2026-11-24 → 2026-12-07)\n\n### R-9 Urgent first\n- status: todo\n- size: S\n\n### R-1 Coupons\n- status: in-progress\n- size: M\n\n### R-2 Gift wrap\n- status: todo\n- size: S\n' > "$YAY_REPO/docs/roadmap.md"
+  out="$("$YAYH" board data --today=2026-11-30 2>/dev/null)"
+  assert_eq "R-9 1|R-1 2|R-2 3" "$(printf '%s\n' "$out" | awk -F '\t' '{print $21 "\t" $3}' | sort -n | awk -F '\t' '{printf "%s%s %s", (NR > 1 ? "|" : ""), $2, $1}')" "the rank follows the file, not the id"
+}

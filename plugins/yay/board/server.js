@@ -82,7 +82,7 @@ function board(q) {
 async function loadBoard(q) {
   const want = (q.get("repos") || "").split(",").filter(Boolean);
   if (!want.every((s) => SLUG.test(s))) throw Object.assign(new Error("bad plugin name"), { code: 400 });
-  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active", "claim", "mine", "prby", "more"];
+  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active", "claim", "mine", "prby", "more", "rank"];
   const [{ repos }, data, qOut, sOut] = await Promise.all([meta(), yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])]),
     yayh(["session", "queue"]).catch(() => ""), yayh(["session", "slots"]).catch(() => "")]);
   const items = tsv(data).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));

@@ -20,7 +20,8 @@ $(yay_roadmap_peers)
 EOT
 }
 
-# _yay_board_items [--today=] -> sprint id stage size title next branch pr target, for $YAY_REPO:
+# _yay_board_items [--today=] -> sprint id stage size title next branch pr target rank, for $YAY_REPO
+# (rank: the item's place in the roadmap files, - when it isn't on the roadmap):
 # every row of `yayh status`, then the roadmap items it doesn't list (shipped ones with stage shipped,
 # for the web board's counts).
 _yay_board_items() {
@@ -31,7 +32,7 @@ _yay_board_items() {
   { yay_status "$@" 2>/dev/null || true; } > "$t/status"
   awk -F '\t' -v OFS='\t' '
     function nz(v) { return v == "" ? "-" : v }
-    FILENAME == ARGV[1] { if ($1 == "I") { sec[$2] = $5; size[$2] = $4; title[$2] = $7; rst[$2] = $3; order[++n] = $2 } else if ($1 == "T") tgt[$2] = $3; next }
+    FILENAME == ARGV[1] { if ($1 == "I") { sec[$2] = $5; size[$2] = $4; title[$2] = $7; rst[$2] = $3; order[++n] = $2; rank[$2] = n } else if ($1 == "T") tgt[$2] = $3; next }
     FILENAME == ARGV[2] {
       rm[$2] = $4; fr[$2] = $5; br[$2] = $6; pr[$2] = $7
       if ($1 == "plan" && $3 != "dropped" && $4 != "-") plan[$4] = $2
@@ -44,14 +45,14 @@ _yay_board_items() {
       if (id in seen) next
       seen[id] = 1
       a = (art in br) ? art : plan[id]
-      print nz(sec[id]), id, $3, nz(size[id]), (id == art ? $5 : title[id]), nz($4), nz(br[a]), nz(pr[a]), nz(tgt[id])
+      print nz(sec[id]), id, $3, nz(size[id]), (id == art ? $5 : title[id]), nz($4), nz(br[a]), nz(pr[a]), nz(tgt[id]), nz(rank[id])
     }
     END {
       for (i = 1; i <= n; i++) {
         id = order[i]; if (id in seen) continue
         st = rst[id]; sub(/:.*/, "", st)
         a = plan[id]
-        print sec[id], id, st, size[id], title[id], "-", nz(br[a]), nz(pr[a]), nz(tgt[id])
+        print sec[id], id, st, size[id], title[id], "-", nz(br[a]), nz(pr[a]), nz(tgt[id]), i
       }
     }' "$t/parse" "$t/arts" "$t/status"
   rm -rf "$t"
@@ -172,7 +173,7 @@ yay_board_data() {
     printf '%s\n' "$repo" > "$t/$i"
     (
       # Items change with commits (any worktree) or edits under docs/: recompute then, or after 5 min.
-      fp="$( { git -C "$repo" worktree list --porcelain 2>/dev/null; git -C "$repo" status --porcelain -- docs 2>/dev/null; printf '%s\n' "$today_arg"; } | cksum)"
+      fp="$( { git -C "$repo" worktree list --porcelain 2>/dev/null; git -C "$repo" status --porcelain -- docs 2>/dev/null; printf '%s rank\n' "$today_arg"; } | cksum)"
       if [ -n "$refresh" ] || [ ! -f "$key.tsv" ] || [ "$(yay_file_age "$key.tsv")" -ge 300 ] || [ "$fp" != "$(cat "$key.fp" 2>/dev/null)" ] \
         || [ -n "$(find "$repo/docs" -newer "$key.tsv" -print 2>/dev/null | sed -n 1p)" ]; then
         YAY_REPO="$repo" _yay_board_items $today_arg > "$key.tsv.$$" && mv "$key.tsv.$$" "$key.tsv" && printf '%s\n' "$fp" > "$key.fp"
@@ -221,7 +222,7 @@ EOT
         if (n && !(pst[p] ~ /^(open|draft)$/)) { p = L[1]; more = n - 1 } else for (j = 1; j <= n; j++) if (L[j] != p) more++
         by = (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] != me) ? own[p] : "-"
         o = (p in own) ? own[p] : ($2 in cl) ? cl[$2] : ($2 in mine) ? me : "-"; sub(/,.*/, "", o)
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : "-"), by, (more ? more : "-")
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10)
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"

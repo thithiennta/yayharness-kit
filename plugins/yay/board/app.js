@@ -99,6 +99,9 @@ const isDone = (it) => col(it) === "done";
 const live = (it) => it.session && it.session !== "-";
 const URGENT = /^(waiting|stalled|idle)$/;
 const failing = (it) => it.ci === "fail" && /^(open|draft)$/.test(it.prstate) && !isDone(it);
+// The roadmap files' order (its priority); items not on the roadmap (plans, bugs) after it.
+const rankOf = (it) => (/^[0-9]+$/.test(it.rank) ? Number(it.rank) : Infinity);
+const byRank = (a, b) => rankOf(a) - rankOf(b) || a.id.localeCompare(b.id, "en", { numeric: true });
 const queued = (it) => (data.queue || []).some((q) => q.repo === it.repo && q.id === it.id);
 // Items with no sprint belong to the current one.
 const spOf = (it) => { const r = repo(it.repo); return it.sprint === "-" && r.current && r.current !== "-" ? r.current : it.sprint; };
@@ -246,7 +249,7 @@ function plugCard(r, items) {
   const groups = [...new Set(items.map(spOf))].sort((a, b) => (a === "-") - (b === "-") || (a === "later") - (b === "later") || Number(a) - Number(b));
   const body = groups.map((n) => {
     const all = items.filter((i) => spOf(i) === n);
-    const rows = all.filter((i) => i.stage !== "shipped").sort((a, b) => ((URGENT.test(b.session) || failing(b)) - (URGENT.test(a.session) || failing(a))) || (isDone(a) - isDone(b)) || a.id.localeCompare(b.id, "en", { numeric: true }));
+    const rows = all.filter((i) => i.stage !== "shipped");
     const done = all.filter(isDone).length;
     const sp = r.sprints.find((x) => x.n === n);
     const ended = sp && data.today && sp.end < data.today;
@@ -487,7 +490,7 @@ $("notify").onclick = () => { try { Notification.requestPermission().then(render
 async function refresh(fresh) {
   if (refresh.busy && !fresh) return;
   refresh.busy = true;
-  try { const p = api.load(fresh); data = await (fresh ? track(p) : p); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
+  try { const p = api.load(fresh); data = await (fresh ? track(p) : p); data.items.sort(byRank); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
   refresh.busy = false;
   render();
   if (data.stale && !refresh.again) refresh.again = setTimeout(() => { refresh.again = 0; refresh(); }, 1500);
