@@ -147,6 +147,8 @@ Done means:
 
 **Decided (2026-12-03):** each item runs in its own tmux session `yay-<slug>-<id>` instead of a window in the shared `yay` session, at the user's request: iTerm2's `tmux -CC attach` shows every window of a session, so opening one item opened them all. Windows left in the `yay` session still count.
 
+**Decided (2026-12-03):** the queue (BL-2) is followed by P-11 (BS-7): `yayh session run` runs a sprint's items one at a time, waiting for the user on every question, by step or by item, with stacked PRs for items that depend on an open one.
+
 ## Verify
 - ✅ `./tests/run.sh board session hooks doctor` → exit 0
 - ✅ `bash -n plugins/yay/lib/board.sh plugins/yay/lib/session.sh plugins/yay/hooks/session-track.sh` → exit 0

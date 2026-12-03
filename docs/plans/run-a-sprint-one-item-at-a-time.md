@@ -98,7 +98,7 @@ Done means:
   - `yayh board retarget <slug> <pr>` runs `gh pr edit <pr> --base <the repo's base branch>`, only when that check still holds (else it says why and changes nothing).
   - `POST /api/pr/retarget` with `{repo, pr}`, same checks as `/api/pr`.
   - The page shows on that item (line, drawer, card) an amber "Base PR merged: this PR still targets <branch>" with **Retarget to <base>**, and lists it in the rail's Needs you.
-- [ ] T6 **Docs.** Files: `plugins/yay/reference/board.md`, `plugins/yay/CHANGELOG.md`, `docs/plans/yay-board.md` [size: S] [risk: 1]
+- [x] T6 **Docs.** Files: `plugins/yay/reference/board.md`, `plugins/yay/CHANGELOG.md`, `docs/plans/yay-board.md` [size: S] [risk: 1]
   - `plugins/yay/reference/board.md`: a "Run a sprint" section (both modes, waiting, skipped, stacked PRs and the Retarget warning, `depends:` as the source).
   - `plugins/yay/CHANGELOG.md`: an Unreleased entry.
   - `docs/plans/yay-board.md`: a Decided line pointing to P-11.
