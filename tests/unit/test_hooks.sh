@@ -274,6 +274,102 @@ test_session_start_reports_the_automatic_cleanup() {
   case "$(YAY_CLEANUP_AUTO=1 _bash session-start.sh "$r" '')" in *"automatic cleanup"*) _fail "reported twice" ;; *) _pass ;; esac
 }
 
+_track() { # cwd session event [extra env...]
+  local p; p="$(jq -nc --arg c "$1" --arg s "$2" --arg e "$3" '{session_id:$s,cwd:$c,hook_event_name:$e}')"
+  shift 3
+  printf '%s' "$p" | env CLAUDE_PLUGIN_ROOT="$KIT" "$@" "$H/session-track.sh"
+}
+
+test_session_track_records_state_per_event() {
+  local r f root; r="$(_repo)"; root="$(cd "$r" && pwd -P)"
+  assert_ok jq -e '.hooks.Notification and .hooks.Stop and .hooks.SessionEnd and .hooks.UserPromptSubmit' "$H/hooks.json"
+  assert_exit 0 _track "$r" s1 SessionStart YAY_ITEM=R-2 TMUX_PANE=%3
+  f="$YAY_HOME/sessions/s1.tsv"; assert_file "$f"
+  assert_eq "s1	$root	$(cut -f3 "$f")	chore/yay-harness	$root	R-2	%3	running" "$(cut -f1-8 "$f")"
+  _track "$r" s1 Notification; assert_eq waiting "$(cut -f8 "$f")"
+  _track "$r" s1 UserPromptSubmit; assert_eq running "$(cut -f8 "$f")"
+  _track "$r" s1 Stop; assert_eq idle "$(cut -f8 "$f")"
+  assert_eq R-2 "$(cut -f6 "$f")" "later events keep the item"
+  _track "$r" s1 SessionEnd; assert_eq ended "$(cut -f8 "$f")"
+}
+
+test_session_track_item_from_branch_and_main_repo_from_worktree() {
+  local r p root; r="$(_repo)"; root="$(cd "$r" && pwd -P)"
+  p="$(YAY_REPO="$r" "$YAYH" git worktree feat/p-7-coupons)"
+  _track "$p" s2 SessionStart
+  assert_eq "$root	P-7" "$(cut -f2,6 "$YAY_HOME/sessions/s2.tsv")"
+}
+
+test_session_track_ignores_other_repos_and_bad_input() {
+  local d; d="$(mk_repo)"
+  assert_exit 0 _track "$d" s3 SessionStart
+  assert_no_file "$YAY_HOME/sessions/s3.tsv"
+  assert_exit 0 _track "$(_repo)" "../x" SessionStart
+  assert_no_file "$YAY_HOME/x.tsv"
+  assert_exit 0 sh -c "printf 'not json' | CLAUDE_PLUGIN_ROOT='$KIT' '$H/session-track.sh'"
+}
+
+_track_n() { # cwd session type
+  local p; p="$(jq -nc --arg c "$1" --arg s "$2" --arg t "$3" '{session_id:$s,cwd:$c,hook_event_name:"Notification",notification_type:$t}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
+}
+
+test_session_track_idle_prompt_and_back_to_work() {
+  local r f; r="$(_repo)"; f="$YAY_HOME/sessions/s4.tsv"
+  _track "$r" s4 SessionStart
+  _track_n "$r" s4 idle_prompt; assert_eq idle "$(cut -f8 "$f")" "a finished turn sitting idle"
+  _track_n "$r" s4 permission_prompt; assert_eq waiting "$(cut -f8 "$f")"
+  _track "$r" s4 PostToolUse; assert_eq running "$(cut -f8 "$f")" "approved, back to work"
+  _track "$r" s5 PostToolUse; assert_no_file "$YAY_HOME/sessions/s5.tsv"
+}
+
+test_session_track_keeps_when_a_state_began_and_the_last_activity() {
+  local r f; r="$(_repo)"; f="$YAY_HOME/sessions/s7.tsv"
+  _track "$r" s7 SessionStart
+  sed -i.bak 's/\t[0-9TZ:-]*$/\t2026-01-01T00:00:00Z/' "$f"; rm -f "$f.bak"
+  _track "$r" s7 UserPromptSubmit
+  assert_eq 2026-01-01T00:00:00Z "$(cut -f11 "$f")" "still running: since stays"
+  _track "$r" s7 Stop
+  case "$(cut -f11 "$f")" in 2026-01-01*) _fail "since should move when the state changes" ;; *) _pass ;; esac
+  touch -t 202601010000 "$f"; touch -t 202601010100 "$T_TMP/ref"; _track "$r" s7 PostToolUse
+  assert_eq idle "$(cut -f8 "$f")" "a tool run doesn't change the state"
+  if [ "$f" -nt "$T_TMP/ref" ]; then _pass; else _fail "a tool run marks activity"; fi
+}
+
+test_session_track_a_question_waits_and_shows_what_it_asks() {
+  local r f p; r="$(_repo)"; f="$YAY_HOME/sessions/s6.tsv"
+  assert_ok jq -e '.hooks.PreToolUse[] | select(.matcher == "AskUserQuestion") | .hooks[0].command | test("session-track")' "$H/hooks.json"
+  _track "$r" s6 SessionStart
+  assert_eq "running	-" "$(cut -f8,10 "$f")"
+  p="$(jq -nc --arg c "$r" '{session_id:"s6",cwd:$c,hook_event_name:"PreToolUse",tool_name:"Bash",tool_input:{command:"ls"}}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
+  assert_eq running "$(cut -f8 "$f")" "other tools don't count as a question"
+  p="$(jq -nc --arg c "$r" '{session_id:"s6",cwd:$c,hook_event_name:"PreToolUse",tool_name:"AskUserQuestion",tool_input:{questions:[
+    {question:"Which \"way\"?",header:"Way",options:[{label:"Shared core",description:"x"},{label:"Web only",description:"y"}]},
+    {question:"Phone?",options:[{label:"Later"},{label:"Now"}]}]}}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
+  assert_eq "waiting	Which \"way\"? Shared core / Web only (+1 more)" "$(cut -f8,10 "$f")"
+  _track "$r" s6 PostToolUse
+  assert_eq "running	-" "$(cut -f8,10 "$f")" "answered: back to work, question cleared"
+  p="$(jq -nc --arg c "$r" '{session_id:"s6",cwd:$c,hook_event_name:"Notification",notification_type:"permission_prompt",message:"Claude needs your permission to use Bash"}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
+  assert_eq "waiting	Claude needs your permission to use Bash" "$(cut -f8,10 "$f")"
+  assert_contains "$(YAY_REPO="$r" "$YAYH" session list)" "waiting	-	"
+  assert_contains "$(YAY_REPO="$r" "$YAYH" session list)" "Z	Claude needs your permission to use Bash"
+}
+
+test_session_track_removes_week_old_session_files_on_start() {
+  local r; r="$(_repo)"; mkdir -p "$YAY_HOME/sessions"
+  printf 'old\n' > "$YAY_HOME/sessions/old.tsv"; touch -t 202001010000 "$YAY_HOME/sessions/old.tsv"
+  printf 'recent\n' > "$YAY_HOME/sessions/recent.tsv"
+  _track "$r" s2 UserPromptSubmit
+  assert_file "$YAY_HOME/sessions/old.tsv" "only a new session cleans up"
+  assert_exit 0 _track "$r" s2 SessionStart
+  assert_no_file "$YAY_HOME/sessions/old.tsv"
+  assert_file "$YAY_HOME/sessions/recent.tsv"
+  assert_file "$YAY_HOME/sessions/s2.tsv"
+}
+
 _edit_plan() { # repo old new
   local p; p="$(jq -nc --arg f "$1/docs/plans/p.md" --arg o "$2" --arg n "$3" --arg c "$PWD" '{tool_name:"Edit",cwd:$c,tool_input:{file_path:$f,old_string:$o,new_string:$n}}')"
   printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/guard-edit.sh"

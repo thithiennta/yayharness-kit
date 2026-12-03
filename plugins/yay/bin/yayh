@@ -35,6 +35,8 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/links.sh"
 . "$YAY_LIB_DIR/flow.sh"
 . "$YAY_LIB_DIR/cleanup.sh"
+. "$YAY_LIB_DIR/board.sh"
+. "$YAY_LIB_DIR/session.sh"
 
 usage() {
   cat <<'EOF'
@@ -49,6 +51,42 @@ Where am I (all work in flight, every worktree)
                                    scope: here (this branch) | active | slipped | bug | sprint | plan | brainstorm
   next [ID]                        the one command that moves ID (R/P/BS/B/UX-n) forward; with no ID,
                                    this branch's work or the most urgent item; exit 3 when nothing is left
+
+  board [--repos=all|a,b]          the board in the terminal: fzf list with a preview (Enter starts or jumps to the
+                                   item's Claude session, ctrl-o opens its PR), or a numbered menu without fzf
+  board --web [--port=4387]        the board in the browser on 127.0.0.1 (prints the link with its token): a card per
+                                   plugin and a needs-you rail; anyone on it can start, open and stop sessions
+  board --web --install|--uninstall
+                                   always on: a launchd agent starts it at login with a kept token (one link);
+                                   --uninstall removes the agent and the token
+  board --web --phone              also serve it through Tailscale to your own devices (phone): prints an
+                                   https://<this-mac>.ts.net link; needs Tailscale signed in on both
+  board … --repo=<slug|path>       open that plugin (a path, or a plugin next to this or the last one). Runs from
+                                   anywhere: outside a plugin repo it opens the last one the board opened
+  board repos                      this repo and its harnessed peers (R slug name path capacity current) and their
+                                   sprints (S slug n start end)
+  board data [--repos=all|a,b] [--refresh]
+                                   this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
+                                   size, title, next, pr, ci, owner, session, target, prstate, ask, since, active, claim,
+                                   mine (yes: you claimed it, pr: your open PR names it), prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url) (TSV; PRs,
+                                   CI and claims cached 120 s)
+
+  session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] [--replace]
+                                   a tmux session yay-<slug>-<id> (window <slug>/<id>) running Claude on the item's
+                                   next command in its checkout; start jumps when it's already open (--replace closes
+                                   it and starts the next step in a new session); stop needs --yes
+                                   start claims the item on origin (yay/claim/<id>/<login>) and refuses one a
+                                   teammate claimed unless --force; YAY_BOARD_CLAIM=0 turns claims off
+  session unclaim <id> [--repo=<slug>]
+                                   release your claim on the item
+                                   YAY_REMOTE_CONTROL=1 starts it with --remote-control <slug>/<id>
+  session queue [<id>...] [--repo=<slug>]
+                                   queue items (or list the queue) and start them while fewer than
+                                   the limit work; a session waiting for you frees its slot
+  session unqueue|drain|slots      take one out / start what fits now / "slots working max"
+  session max [<n>]                how many sessions may work at once on this machine (default 3; saved in
+                                   ~/.yay; YAY_MAX_SESSIONS overrides it)
+  session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note, since, active, slug (TSV)
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
   lessons add "<what>" [kind=hook|review|blocked|env|plan|retry|kit|correction] [from=<id>]
@@ -501,6 +539,19 @@ case "$cmd" in
       *) yay_die "usage: yayh lessons add|list" ;;
     esac ;;
   status) yay_status "$@" ;;
+  board)
+    sub="${1:-}"; shift || true
+    case "$sub" in
+      data) yay_board_data "$@" ;;
+      lines) _yay_board_lines "$@" ;;
+      repos) yay_board_repos_meta ;;
+      preview) [ $# -eq 2 ] || yay_die "usage: yayh board preview <slug> <id>"; yay_board_preview "$1" "$2" ;;
+      pr) [ $# -eq 2 ] || yay_die "usage: yayh board pr <slug> <pr>"; yay_board_pr "$1" "$2" ;;
+      "") yay_board "$@" ;;
+      --*) yay_board "$sub" "$@" ;;
+      *) yay_die "usage: yayh board [--web] [--repo=<slug|path>] [--repos=all|a,b] | board data [--repos=all|a,b] [--refresh]" ;;
+    esac ;;
+  session) yay_session "$@" ;;
   cleanup) yay_cleanup "$@" ;;
   next) [ $# -le 2 ] || yay_die "usage: yayh next [ID] [--today=YYYY-MM-DD]"; yay_next "$@" ;;
   roadmap)

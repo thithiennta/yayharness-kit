@@ -1,0 +1,43 @@
+<title>Yay board</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&display=swap">
+<link rel="stylesheet" href="style.css">
+
+<div class="app">
+  <header class="head">
+    <div class="bar" id="bar" role="progressbar" aria-label="Loading" hidden></div>
+    <div class="head-row">
+      <div class="brand"><span class="logo" aria-hidden="true"></span>Yay board</div>
+      <p class="head-meta" id="h-meta"></p>
+      <div class="head-actions">
+        <label class="search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q" type="search" placeholder="Filter by id or title" autocomplete="off"></label>
+        <button class="btn" id="pick" hidden title="Choose the plugins to show"></button>
+        <div class="opts" id="opts"></div>
+        <button class="btn" id="notify" hidden title="Get a browser notification when a session needs you">Notify me</button>
+      </div>
+    </div>
+    <ul class="legend" id="legend" aria-label="Legend"></ul>
+  </header>
+  <div class="needs" id="needs" hidden></div>
+  <main class="lanes" id="lanes"></main>
+</div>
+
+<aside class="drawer" id="drawer" aria-label="Item details" hidden></aside>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<div class="modal" id="modal" hidden>
+  <form class="sheet" id="sheet">
+    <h2 id="m-title"></h2>
+    <div class="sheet-body" id="m-body"></div>
+    <div class="sheet-actions">
+      <button type="button" class="btn" id="m-cancel">Cancel</button>
+      <button type="submit" class="btn primary" id="m-ok"></button>
+    </div>
+  </form>
+</div>
+
+<div class="menu" id="menu" role="menu" hidden></div>
+
+<script src="app.js"></script>

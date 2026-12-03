@@ -73,3 +73,6 @@ yay_strictness() {
   local v; v="$(yay_config_get workflow.strictness 2>/dev/null || true)"
   case "$v" in relaxed|strict) printf '%s\n' "$v" ;; *) printf 'standard\n' ;; esac
 }
+
+# yay_plugin_slug [repo] -> the repo's plugin.slug, else its folder name.
+yay_plugin_slug() { local r="${1:-$(yay_repo_root)}"; YAY_REPO="$r" yay_config_get plugin.slug 2>/dev/null || basename "$r"; }

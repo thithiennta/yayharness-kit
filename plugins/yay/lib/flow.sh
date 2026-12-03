@@ -176,9 +176,16 @@ yay_pr_open() {
     printf 'command\tgh pr create --base %s --head %s --assignee @me %s--title %q --body-file %s\n' "$base" "$branch" "${draft:+--draft }" "$title" "$body"
     return 0
   fi
+  # A hidden line naming the roadmap item, so teammates' boards show this PR on it.
+  local tagged item=""
+  [ "$id" = - ] || { rel="$(yay_artifact_resolve "$id" 2>/dev/null)" && item="$(yay_fm_get "$root/$rel" roadmap 2>/dev/null || true)"; }
+  case "$item" in R-[0-9]*) ;; *) item="" ;; esac
+  tagged="$(yay_mktemp)"; cat "$body" > "$tagged"
+  [ "$id" = - ] || printf '\n<!-- yay: %s -->\n' "$(printf '%s %s' "$item" "$id" | sed 's/^ //')" >> "$tagged"
   git -C "$root" push -q -u origin "$branch" >&2
-  url="$(cd "$root" && gh pr create --base "$base" --head "$branch" --assignee @me $draft --title "$title" --body-file "$body")" \
-    || yay_die "gh pr create failed"
+  url="$(cd "$root" && gh pr create --base "$base" --head "$branch" --assignee @me $draft --title "$title" --body-file "$tagged")" \
+    || { rm -f "$tagged"; yay_die "gh pr create failed"; }
+  rm -f "$tagged"
   url="$(printf '%s\n' "$url" | tail -1)"; num="${url##*/}"
   printf 'pr\t%s\t%s\n' "$num" "$url"
   [ "$id" != - ] || return 0

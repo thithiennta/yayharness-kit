@@ -54,3 +54,15 @@ p=sys.argv[1]; c=json.load(open(p)); c["plugin"]["wporgSlug"]=json.loads(sys.arg
   local out; out="$(PATH="$d" "$YAYH" doctor)"
   assert_contains "$out" "warn	python3	needed by /yay:wporg	brew install python3"
 }
+
+test_doctor_reports_tmux_and_fzf_for_the_board() {
+  export YAY_REPO; YAY_REPO="$(mk_repo)"
+  local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  printf '#!/bin/sh\necho "tmux 3.5a"\n' > "$d/tmux"; printf '#!/bin/sh\necho "0.56.3 (brew)"\n' > "$d/fzf"; chmod +x "$d/tmux" "$d/fzf"
+  local out; out="$(PATH="$d:$PATH" "$YAYH" doctor)"
+  assert_contains "$out" "ok	tmux	tmux 3.5a"
+  assert_contains "$out" "ok	fzf	0.56.3"
+  out="$(PATH="$(_path_without tmux)" "$YAYH" doctor || true)"
+  assert_contains "$out" "warn	tmux	not installed"
+  assert_contains "$out" "brew install tmux"
+}
