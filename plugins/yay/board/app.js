@@ -35,6 +35,15 @@ const glyph = (k) => {
 const avatar = (name) => `<span class="av" title="@${esc(name)}">${esc(name.slice(0, 2).toUpperCase())}</span>`;
 
 let data = { today: "", home: "", repos: [], items: [] };
+// The server's whole board; `data` is the part for the plugins you chose (kept in this browser).
+let full = data;
+let chosen = null;
+try { const v = JSON.parse(localStorage.getItem("yay-plugins") || "null"); if (Array.isArray(v) && v.length) chosen = v; } catch (e) {}
+let picking = false;
+function narrow() {
+  const on = (slug) => !chosen || chosen.includes(slug);
+  data = { ...full, repos: full.repos.filter((r) => on(r.slug)), items: full.items.filter((i) => on(i.repo)), queue: (full.queue || []).filter((q) => on(q.repo)) };
+}
 const pref = (k, d, ok) => { try { const v = localStorage.getItem(k); return ok.includes(v) ? v : d; } catch (e) { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 let layout = pref("yay-layout", "board", ["board", "columns"]);
@@ -228,7 +237,7 @@ function itemRow(it) {
   const b = busy.get(key(it)), urgent = URGENT.test(it.session) || failing(it), w = why(it);
   const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
   return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
-    ${dot(dotOf(it))}<span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
+    ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
     ${b ? spin : ""}${prLink(it)}${takenBy(it) && !live(it) ? avatar(takenBy(it)) : ""}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
@@ -335,6 +344,20 @@ function renderColumns() {
   return lanes || `<div class="calm">Nothing in this sprint scope.</div>`;
 }
 
+// Which plugins the board shows: the first screen until you choose, then the Plugins button.
+function picker() {
+  const sel = (r) => (chosen ? chosen.includes(r.slug) : false);
+  const rows = full.repos.map((r) => {
+    const its = full.items.filter((i) => i.repo === r.slug && i.stage !== "shipped");
+    const cur = its.filter((i) => i.sprint === r.current && !isDone(i)).length, hot = its.filter((i) => URGENT.test(i.session)).length;
+    return `<label class="pk-row"><input type="checkbox" name="plug" value="${esc(r.slug)}"${sel(r) ? " checked" : ""}><b>${esc(r.name)}</b><span>${hot ? `<em>${hot} need${hot === 1 ? "s" : ""} you</em> · ` : ""}${cur} open in sprint ${esc(r.current || "-")}</span></label>`;
+  }).join("");
+  return `<form class="picker" id="picker"><h2>Which plugins do you want to see?</h2><p>The board shows only these. Change it any time with <b>Plugins</b> at the top.</p>
+    <div class="pk-all"><button type="button" class="btn" data-pk="all">Select all</button><button type="button" class="btn" data-pk="none">Clear</button></div>
+    <div class="pk-list">${rows}</div>
+    <div class="pk-go">${chosen ? `<button type="button" class="btn" data-pk="cancel">Cancel</button>` : ""}<button type="submit" class="btn primary">Show the board</button></div></form>`;
+}
+
 function needsStrip(groups) {
   const hot = data.repos.map((r) => [r, groups[0][2].filter((i) => i.repo === r.slug).length]).filter(([, n]) => n);
   if (plug) return `<span class="nd-label">Showing</span><button class="chip on" data-plug="${esc(plug)}" title="Show every plugin"><b>${esc(repo(plug).name)}</b><span>×</span></button>`;
@@ -360,15 +383,18 @@ function render() {
   notify(groups);
   $("notify").hidden = typeof Notification === "undefined" || Notification.permission !== "default";
   // Never say "nothing needs you" about a board that didn't load.
-  const out = !data.repos.length ? (loadError ? `<div class="calm err"><b>Couldn't load the board.</b> ${esc(loadError)}</div>` : skeleton())
+  const pickNow = !!full.repos.length && (picking || !chosen);
+  const out = pickNow ? ($("picker") ? render.out : picker()) : !data.repos.length ? (loadError ? `<div class="calm err"><b>Couldn't load the board.</b> ${esc(loadError)}</div>` : skeleton())
     : mode() === "columns" ? renderColumns() : renderBoard(groups);
   if (out !== render.out) { $("lanes").innerHTML = out; render.out = out; }
-  const nd = needsStrip(groups);
+  const nd = pickNow ? "" : needsStrip(groups);
   if (nd !== render.nd) { $("needs").innerHTML = nd; $("needs").hidden = !nd; render.nd = nd; }
   const seg = (list, on, attr) => list.map(([k, l]) => `<button role="tab" aria-selected="${on === k}" data-${attr}="${k}">${l}</button>`).join("");
   const o = (innerWidth > 600 ? `<div class="seg" role="tablist" aria-label="Layout">${seg([["board", "Board"], ["columns", "Columns"]], mode(), "layout")}</div>` : "")
     + (mode() === "columns" ? `<div class="seg" role="tablist" aria-label="Sprint">${seg([["current", "Current"], ["next", "Next"], ["later", "Later"], ["all", "All"]], scope, "scope")}</div>` : "");
   if (o !== render.o) { $("opts").innerHTML = o; render.o = o; }
+  $("pick").hidden = !full.repos.length || picking || !chosen;
+  $("pick").textContent = `Plugins ${data.repos.length}/${full.repos.length}`;
   const n = data.repos.length;
   $("h-meta").innerHTML = !n ? (loadError ? "Not loaded" : "Loading…") : `${n} plugin${n === 1 ? "" : "s"} · ${attention ? `<b class="hot">${attention} need${attention === 1 ? "s" : ""} you</b>` : "nothing needs you"}${data.updated ? ` · updated ${(ago(new Date(data.updated).toISOString()) || "0m") === "0m" ? "just now" : ago(new Date(data.updated).toISOString()) + " ago"}` : ""}`;
   document.querySelectorAll("[data-w]").forEach((el) => { el.style.width = el.dataset.w + "%"; });
@@ -483,6 +509,19 @@ $("opts").addEventListener("click", (e) => {
   render();
 });
 addEventListener("resize", () => { clearTimeout(render.r); render.r = setTimeout(render, 150); });
+$("pick").onclick = () => { picking = true; render(); };
+$("lanes").addEventListener("submit", (e) => {
+  if (e.target.id !== "picker") return;
+  e.preventDefault();
+  const v = [...e.target.querySelectorAll("input[name=plug]:checked")].map((x) => x.value);
+  if (!v.length) return toast("Choose at least one plugin");
+  chosen = v; keep("yay-plugins", JSON.stringify(v)); picking = false; plug = ""; narrow(); render();
+});
+$("lanes").addEventListener("click", (e) => {
+  const k = e.target.closest("[data-pk]")?.dataset.pk; if (!k) return;
+  if (k === "cancel") { picking = false; return render(); }
+  document.querySelectorAll("#picker input[name=plug]").forEach((x) => { x.checked = k === "all"; });
+});
 $("q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); render(); });
 $("notify").onclick = () => { try { Notification.requestPermission().then(render); } catch (e) {} };
 
@@ -490,7 +529,7 @@ $("notify").onclick = () => { try { Notification.requestPermission().then(render
 async function refresh(fresh) {
   if (refresh.busy && !fresh) return;
   refresh.busy = true;
-  try { const p = api.load(fresh); data = await (fresh ? track(p) : p); data.items.sort(byRank); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
+  try { const p = api.load(fresh); full = await (fresh ? track(p) : p); full.items.sort(byRank); narrow(); loadError = ""; } catch (err) { loadError = err.message; toast(err.message); }
   refresh.busy = false;
   render();
   if (data.stale && !refresh.again) refresh.again = setTimeout(() => { refresh.again = 0; refresh(); }, 1500);
