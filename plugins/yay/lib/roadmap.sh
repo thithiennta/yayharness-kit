@@ -695,11 +695,13 @@ EOF
 }
 
 # yay_roadmap_peers -> TSV: dir name slug harnessed(yes|no) path
-# Sibling plugin folders of this repo (e.g. the other wp-content/plugins/ entries).
+# Sibling plugin folders of this repo (e.g. the other wp-content/plugins/ entries), and the themes
+# next to them (wp-content/themes/ for a plugin, wp-content/plugins/ for a theme).
 yay_roadmap_peers() {
-  local root parent d name slug h main hdr
+  local root parent other="" d name slug h main hdr
   root="$(yay_repo_root)"; parent="$(dirname "$root")"
-  for d in "$parent"/*/; do
+  case "$(basename "$parent")" in plugins) other="$(dirname "$parent")/themes" ;; themes) other="$(dirname "$parent")/plugins" ;; esac
+  for d in "$parent"/*/ ${other:+"$other"/*/}; do
     d="${d%/}"; [ -d "$d" ] || continue
     if [ -f "$d/.yay/config.json" ]; then
       h=yes

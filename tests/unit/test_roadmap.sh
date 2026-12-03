@@ -212,6 +212,16 @@ test_peers_lists_sibling_plugins() {
   case "$out" in *notaplugin*) _fail "non-plugin folder listed" ;; *) _pass ;; esac
 }
 
+test_peers_include_themes_next_to_plugins() {
+  local wc="$T_TMP/wp-content.$RANDOM"; mkdir -p "$wc/plugins/yayone/.yay" "$wc/themes/brandy/.yay"
+  printf '{"plugin":{"name":"YayOne","slug":"yayone"}}\n' > "$wc/plugins/yayone/.yay/config.json"
+  printf '{"plugin":{"name":"Brandy","slug":"brandy"}}\n' > "$wc/themes/brandy/.yay/config.json"
+  export YAY_REPO="$wc/plugins/yayone"
+  assert_contains "$("$YAYH" roadmap peers)" "brandy	Brandy	brandy	yes	$wc/themes/brandy"
+  export YAY_REPO="$wc/themes/brandy"
+  assert_contains "$("$YAYH" roadmap peers)" "yayone	YayOne	yayone	yes	$wc/plugins/yayone"
+}
+
 test_roadmap_scope_always_allowed() {
   export YAY_REPO; YAY_REPO="$(mk_repo)"
   mkdir -p "$YAY_REPO/.yay"; printf '{"git":{"scopes":["core"]}}\n' > "$YAY_REPO/.yay/config.json"
