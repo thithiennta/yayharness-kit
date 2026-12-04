@@ -309,6 +309,9 @@ Work on a branch (/yay:implement, /yay:fix)
   pr open <P-n|B-n|-> --title="<title>" --body-file=<file> [--draft] [--base=<branch>]
                                    push, open the PR assigned to you, record pr: on the artifact (committed and
                                    pushed). No origin or gh: prints the commands (skipped, command lines)
+  pr comments <n> [--since=<ISO time>]
+                                   the PR's comments, reviews and review comments, oldest first: author
+                                   kind(bot|human) where(path:line|review|-) created body (first line, TSV)
 
 Commands and debugging
   run <name> [version=x] [edition=y]
@@ -635,7 +638,8 @@ case "$cmd" in
   start) yay_start "$@" ;;
   check) yay_check "$@" ;;
   pr)
-    case "${1:-}" in open) shift; yay_pr_open "$@" ;; *) yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>]" ;; esac ;;
+    case "${1:-}" in open) shift; yay_pr_open "$@" ;; comments) shift; yay_pr_comments "$@" ;;
+      *) yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>] | pr comments <n> [--since=]" ;; esac ;;
   changelog)
     sub="${1:-}"; shift || true
     case "$sub" in

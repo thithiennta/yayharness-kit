@@ -75,7 +75,7 @@ Done means:
   - Two more states than planned: stage `accept` (P-12's gate) and session `stuck`/`free`; action `gate:answer` for a session that asks something.
   - Files: `plugins/yay/reference/orchestration.md` (new), `plugins/yay/lib/orchestrate.sh` (new), `plugins/yay/bin/yayh`, `tests/unit/test_orchestrate.sh` (new)
 
-- [ ] T2 **PR follow-up step** in `plugins/yay/skills/implement/SKILL.md`, `plugins/yay/lib/flow.sh` [size: M] [after: T1] [risk: 2]
+- [x] T2 **PR follow-up step** in `plugins/yay/skills/implement/SKILL.md`, `plugins/yay/lib/flow.sh` [size: M] [after: T1] [risk: 2]
   - New `/yay:implement P-<n> --pr` handles the plan's open PR:
     - It reads the failing checks (`gh pr checks`) and the review comments (`gh pr view --comments`, and the review threads).
     - It fixes what is failing and answers **bot** comments, in commits with the Plan trailer, then pushes.
