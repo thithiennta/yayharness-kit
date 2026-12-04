@@ -34,7 +34,7 @@ Done means:
 - Shots come from the `yayh release ui` throwaway site, with a seeded store and the showcase theme. The previous release goes in first, then the new zip as an in-place update.
 
 ## Tasks
-- [ ] T1 **Release notes keep their ids, hidden**, in `plugins/yay/skills/changelog/SKILL.md` (step 6, Don'ts) and `plugins/yay/reference/artifacts.md` (Release notes) [size: S] [risk: 1]
+- [x] T1 **Release notes keep their ids, hidden**, in `plugins/yay/skills/changelog/SKILL.md` (step 6, Don'ts) and `plugins/yay/reference/artifacts.md` (Release notes) [size: S] [risk: 1]
   - Each New/Improved/Fixed line ends with an HTML comment naming the artifacts it came from: `<!-- P-4 -->`, `<!-- B-7 -->`. Rendered markdown doesn't show it. The readme entry gets none. Never drop or edit an existing id comment.
   - `artifacts.md` Release notes: the id comments and an optional `published:` front-matter key.
 - [ ] T2 **Items, zips, site**, in `plugins/yay/lib/whatsnew.sh` (new), `plugins/yay/templates/whats-new/seed.sh` (new), and the `whats-new)` dispatch + help in `plugins/yay/bin/yayh` [size: M] [risk: 1]
