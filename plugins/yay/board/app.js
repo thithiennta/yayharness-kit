@@ -130,9 +130,8 @@ const col = (it) => STAGE[it.stage] || "todo";
 const isDone = (it) => col(it) === "done";
 const live = (it) => it.session && it.session !== "-";
 const URGENT = /^(waiting|stalled|idle)$/;
-// A session waiting on you; one that finished with its PR open leaves the PR to review, not a turn to take.
-// The gate a live run waits on for the item (P-13), or nothing.
 const runGate = (it) => (data.run && data.run.live && data.run.repo === it.repo && data.run.items.find((x) => x.id === it.id && x.state === "waiting")) || null;
+// A session waiting on you; one that finished with its PR open leaves the PR to review, not a turn to take.
 const asks = (it) => (URGENT.test(it.session) && !(it.session === "idle" && col(it) === "review")) || !!runGate(it);
 const failing = (it) => it.ci === "fail" && /^(open|draft)$/.test(it.prstate) && !isDone(it);
 // The roadmap files' order (its priority); items not on the roadmap (plans, bugs) after it.
