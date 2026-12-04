@@ -27,6 +27,8 @@ test_session_start_opens_one_window_and_jumps_after() {
   out="$("$YAYH" session start R-2)"
   assert_contains "$out" "started	alpha/R-2	$(cd "$YAY_REPO" && pwd -P)	/yay:brainstorm --from=R-2"
   assert_contains "$out" "attach	tmux -CC attach -t yay-alpha-R-2" "iTerm2 shows only this item"
+  assert_contains "$(cat "$T_TMP/tmux.log")" "select-pane -t yay-alpha-R-2:=alpha/R-2 -T alpha · R-2 Gift wrap · Brainstorm" "its window says what it works on"
+  assert_contains "$(cat "$T_TMP/tmux.log")" "set-option -p -t yay-alpha-R-2:=alpha/R-2 allow-set-title off"
   assert_contains "$(cat "$T_TMP/tmux.log")" "-e YAY_ITEM=R-2 -e YAY_REPO_SLUG=alpha env -u YAY_REPO -u YAY_BOARD_TOKEN -u YAY_BOARD_YAYH claude /yay:brainstorm\\ --from=R-2 [repo=]"
   assert_not_contains "$(grep '^new-' "$T_TMP/tmux.log")" "repo=/" "the board's YAY_REPO never reaches tmux"
   assert_contains "$("$YAYH" session start R-2)" "jumped	alpha/R-2"
