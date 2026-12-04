@@ -481,7 +481,9 @@ yay_roadmap_check() {
         esac ;;
       K)
         case "$x2" in started|built|merged) _yay_is_date "$x3" || _re "$x1 $x2 '$x3' must be YYYY-MM-DD" ;; esac
-        [ "$x2" != repo ] || yay_peer_repo "$x3" >/dev/null 2>&1 || _re "$x1 repo: $x3 is not a harnessed plugin next to this repo" ;;
+        case "$x2:$last_st" in repo:shipped*|repo:done|repo:dropped) ;; repo:*)
+          yay_peer_repo "$x3" >/dev/null 2>&1 || _rw "$x1 repo: $x3 is not a harnessed plugin checked out next to this repo" ;;
+        esac ;;
       T)
         if ! _yay_target_ok "$x2"; then _re "$x1 target '$x2' must be a version like 1.4.0"
         else
@@ -902,7 +904,8 @@ yay_roadmap_queue() {
         # An item whose code lives in another repo (- repo:): its plans are there.
         if [ -n "$(yay_roadmap_get "$id" repo 2>/dev/null || true)" ]; then
           crepo="$(yay_roadmap_code_repo "$id")"
-          [ "$crepo" = "$(cd "$(yay_repo_root)" && pwd -P)" ] || iarts="$arts
+          # Its plans are the ones there (plan ids repeat across repos): this repo gives only its brainstorm.
+          [ "$crepo" = "$(cd "$(yay_repo_root)" && pwd -P)" ] || iarts="$(printf '%s\n' "$arts" | awk -F '\t' '$1 != "plan"')
 $(YAY_REPO="$crepo" _yay_queue_artifacts "$(yay_plugin_slug)")"
         fi
         # A split item: one row per live plan (each copy counted once, at its most advanced status).

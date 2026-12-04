@@ -169,6 +169,7 @@ yay_status() {
       [ "$art" = - ] || case "$art" in P-*) extra="$(_tasks "$art")$extra" ;; esac
       if [ "$stage" = review ]; then
         local rv; rv="$(_yay_st_review "${qid%%/*}" "$art")"
+        [ -n "$rv" ] || continue
         _row 2 "$scope" "$qid" review "${rv%%	*}" "$qti · ${rv#*	}$extra"
       else
         _row "$pri" "$scope" "$qid" "$stage" "$(_yay_st_stage_next "$stage" "$art" "$qid")" "$qti$extra"
@@ -198,6 +199,8 @@ EOT
         nx="$(_yay_st_plan_next "$id" "$st")"
         if [ -z "$nx" ]; then
           [ "$st" = done ] && [ "$pr" != - ] || continue
+          # Its item already shipped: the PR merged long ago, no need to ask GitHub.
+          case "$rm" in R-[0-9]*) case "$(yay_roadmap_get "$rm" status 2>/dev/null || true)" in shipped*|done|dropped) continue ;; esac ;; esac
           nx="$(_yay_st_review - "$id" "$pr")"; [ -n "$nx" ] || continue
           _row 2 plan "$id" review "${nx%%	*}" "$ti · ${nx#*	}"; continue
         fi
@@ -240,10 +243,13 @@ _yay_next_for() {
   local arts row k st plan
   case "$id" in
     R-[0-9]*)
-      row="$(yay_roadmap_queue "$id" 2>/dev/null | sed -n 1p)" || return 0
-      [ -n "$row" ] || return 0
-      if [ "$(printf '%s' "$row" | cut -f2)" = review ]; then
-        row="$(_yay_st_review "$id" "$(printf '%s' "$row" | cut -f3)")"; printf '%s\n' "${row%%	*}"; return 0
+      local q; q="$(yay_roadmap_queue "$id" 2>/dev/null)" || return 0
+      # The first plan still to build; only when every one is finished, the first open PR.
+      row="$(printf '%s\n' "$q" | awk -F '\t' 'NF && $2 != "done" && $2 != "review" && $2 != "dropped" { print; exit }')"
+      if [ -z "$row" ]; then
+        row="$(printf '%s\n' "$q" | awk -F '\t' '$2 == "review" { print; exit }')"
+        [ -n "$row" ] || return 0
+        row="$(_yay_st_review "$id" "$(printf '%s' "$row" | cut -f3)")"; [ -z "$row" ] || printf '%s\n' "${row%%	*}"; return 0
       fi
       _yay_st_stage_next "$(printf '%s' "$row" | cut -f2)" "$(printf '%s' "$row" | cut -f3)" "$id"
       return 0 ;;

@@ -47,11 +47,12 @@ _yay_run_item_pr() {
 # nothing. Only a person accepts a plan (yayh plan accept): the run never builds one on its own say-so.
 _yay_run_unaccepted() {
   local row c f
-  row="$(YAY_REPO="$1" yay_roadmap_queue "$2" 2>/dev/null | sed -n 1p)"
+  # The first plan still to build (a split item lists its finished plans first).
+  row="$(YAY_REPO="$1" yay_roadmap_queue "$2" 2>/dev/null | awk -F '\t' '$2 != "done" && $2 != "review" && $2 != "dropped" { print; exit }')"
   [ "$(printf '%s' "$row" | cut -f2)" = implement ] || return 0
   c="$(YAY_REPO="$1" yay_roadmap_code_repo "$2" 2>/dev/null || echo "$1")"
-  f="$(YAY_REPO="$c" yay_artifact_resolve "$(printf '%s' "$row" | cut -f3)" 2>/dev/null)" || return 0
-  yay_plan_accepted "$c/$f" || printf '%s' "$row" | cut -f3
+  # Not found, or found twice: the run can't tell, so it waits.
+  f="$(YAY_REPO="$c" yay_plan_file "$(printf '%s' "$row" | cut -f3)")" && yay_plan_accepted "$f" || printf '%s' "$row" | cut -f3
 }
 
 # _yay_run_fresh <repo> <cache ext> <fn> -> what the board read in the last 2 minutes, else <fn> <repo>.

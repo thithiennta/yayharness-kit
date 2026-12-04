@@ -138,7 +138,7 @@ _yay_board_other_prs() {
   home="$(yay_plugin_slug "$1")"
   YAY_REPO="$1" yay_roadmap_parse 2>/dev/null | awk -F '\t' '$1 == "K" && $3 == "repo" { print $4 }' | sort -u | while IFS= read -r r; do
     p="$(YAY_REPO="$1" yay_peer_repo "$r" 2>/dev/null)" || continue
-    _yay_board_prs "$p" | awk -F '\t' -v OFS='\t' -v h="$home" -v s="$r" '
+    _yay_board_prs "$p" | awk -F '\t' -v OFS='\t' -v h="$home" -v s="$(yay_plugin_slug "$p")" '
       { k = split($8, L, ","); ids = ""
         for (j = 1; j <= k; j++) if (index(L[j], h ":") == 1) ids = ids (ids == "" ? "" : ",") substr(L[j], length(h) + 2)
         if (ids == "") next

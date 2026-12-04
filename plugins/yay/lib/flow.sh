@@ -211,26 +211,28 @@ yay_pr_open() {
 
 # yay_pr_state <repo> <n> -> merged | closed | open <ci> <review> <base>, or unknown without gh.
 # ci: pass|fail|pending|-; review: approved|changes|review; base: ok|gone (the branch it targets left origin).
-# Cached for 2 minutes in $YAY_HOME/cache/pr/.
+# Cached in $YAY_HOME/cache/pr/: merged and closed for good, the rest for 2 minutes.
 yay_pr_state() {
   local repo="$1" n="$2" c out
   c="$(yay_home)/cache/pr/$(printf '%s' "$repo" | cksum | cut -d' ' -f1)-$n"
-  if [ -f "$c" ] && [ "$(yay_file_age "$c")" -lt 120 ]; then cat "$c"; return 0; fi
-  command -v gh >/dev/null 2>&1 || { echo unknown; return 0; }
+  # merged and closed never change; the rest is read again after 2 minutes.
+  if [ -f "$c" ] && { grep -qx 'merged\|closed' "$c" || [ "$(yay_file_age "$c")" -lt 120 ]; }; then cat "$c"; return 0; fi
+  mkdir -p "$(dirname "$c")"
+  if [ -n "${YAY_BOARD_NO_GH:-}" ] || ! command -v gh >/dev/null 2>&1 || ! yay_gh_logged_in; then echo unknown | tee "$c"; return 0; fi
   out="$(cd "$repo" && gh pr view "$n" --json state,statusCheckRollup,reviewDecision,baseRefName --jq "$YAY_JQ_CI"'
     if .state == "MERGED" then "merged" elif .state == "CLOSED" then "closed"
       else ["open", ci,
         (if .reviewDecision == "APPROVED" then "approved" elif .reviewDecision == "CHANGES_REQUESTED" then "changes" else "review" end),
-        .baseRefName] | join(" ") end' 2>/dev/null)" || { echo unknown; return 0; }
+        .baseRefName] | join(" ") end' 2>/dev/null)" || { echo unknown | tee "$c"; return 0; }
   case "$out" in
     open\ *)
       # exit 2: origin answered and has no such branch; anything else (no origin, offline) isn't proof it's gone.
       local rc=0; git -C "$repo" ls-remote --exit-code -q origin "refs/heads/${out##* }" >/dev/null 2>&1 || rc=$?
       if [ "$rc" = 2 ]; then out="${out% *} gone"; else out="${out% *} ok"; fi ;;
     merged|closed) ;;
-    *) echo unknown; return 0 ;;
+    *) out=unknown ;;
   esac
-  mkdir -p "$(dirname "$c")"; printf '%s\n' "$out" > "$c"; printf '%s\n' "$out"
+  printf '%s\n' "$out" | tee "$c"
 }
 
 # yay_pr_state_words <state> -> what a person reads: "checks failing", "changes requested", "ready to merge"…
@@ -261,8 +263,16 @@ yay_plan_done() {
   case "$item" in *:R-[0-9]*)
     local home; home="$(yay_peer_repo "${item%%:*}" 2>/dev/null || true)"
     if [ -n "$home" ] && YAY_REPO="$home" yay_roadmap_get "${item#*:}" status >/dev/null 2>&1; then
-      YAY_REPO="$home" yay_roadmap_set "${item#*:}" built "$(yay_today)" >/dev/null
-      printf 'set\t%s\tbuilt %s\t%s\n' "${item#*:}" "$(yay_today)" "$home"
+      other=""
+      for a in "$root"/docs/plans/*.md; do
+        [ "$a" != "$f" ] && [ -f "$a" ] && [ "$(yay_fm_get "$a" roadmap 2>/dev/null || true)" = "$item" ] || continue
+        case "$(yay_fm_get "$a" status 2>/dev/null || true)" in done|dropped) ;; *) other="$other $(yay_fm_get "$a" id)" ;; esac
+      done
+      if [ -z "$other" ]; then
+        YAY_REPO="$home" yay_roadmap_set "${item#*:}" built "$(yay_today)" >/dev/null
+        printf 'set\t%s\tbuilt %s\t%s\n' "${item#*:}" "$(yay_today)" "$home"
+        printf 'uncommitted\t%s\tdocs/roadmap\n' "$home"
+      else printf 'open\t%s\tstill has%s\n' "$item" "$other"; fi
     fi
     item="" ;;
   esac

@@ -329,6 +329,7 @@ EOT
   printf -- '---\nid: P-1\ntitle: Cart text\nstatus: ready\nroadmap: home:R-2\n---\n' > "$h/docs/plans/cart-text.md"
   printf -- '---\nid: P-3\ntitle: Gradient\nstatus: in-progress\nroadmap: home:R-1\nfrom: BS-1\n---\n' > "$c/docs/plans/gradient.md"
   printf -- '---\nid: P-4\ntitle: Own work\nstatus: ready\nroadmap: R-1\n---\n' > "$c/docs/plans/own.md"
+  printf -- '---\nid: P-3\ntitle: Home plan, same id\nstatus: done\nroadmap: R-7\npr: 40\n---\n' > "$h/docs/plans/same-id.md"
   commit_all "$h"; commit_all "$c"
   printf '%s\n' "$p"
 }
@@ -342,7 +343,7 @@ R-2	implement	P-1	-	-	Cart text" "$("$YAYH" roadmap queue R-1 R-2)"   # P-4 is c
   assert_eq "$(cd "$p/home" && pwd -P)" "$(bash -c '. "$KIT/lib/common.sh"; for l in "$KIT"/lib/*.sh; do . "$l"; done; yay_roadmap_code_repo R-2')"
   "$YAYH" roadmap check >/dev/null; assert_eq 0 "$?"
   sed -i.bak 's/- repo: code/- repo: nowhere/' "$p/home/docs/roadmap.md"
-  assert_contains "$("$YAYH" roadmap check 2>&1)" "R-1 repo: nowhere is not a harnessed plugin next to this repo"
+  assert_contains "$("$YAYH" roadmap check 2>&1)" "warn: R-1 repo: nowhere is not a harnessed plugin checked out next to this repo"
   assert_eq "R-1	plan	BS-1	-	-	Gradient text" "$("$YAYH" roadmap queue R-1 2>/dev/null)"   # not checked out: falls back here
 }
 

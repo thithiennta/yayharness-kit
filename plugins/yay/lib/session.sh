@@ -31,8 +31,8 @@ _yay_session_dir() {
     fi ;;
   esac
   br="$(YAY_REPO="$repo" _yay_st_arts 2>/dev/null | awk -F '\t' -v i="$id" -v q="$q" '
-    $2 == i && $6 != "-" { print $6; exit }
-    ($4 == i || $4 == q || $5 == i) && $1 == "plan" && $3 != "dropped" && $6 != "-" { p = $6 }
+    q == i && $2 == i && $6 != "-" { print $6; exit }
+    (q == i ? ($4 == i || $5 == i) : $4 == q) && $1 == "plan" && $3 != "dropped" && $6 != "-" { p = $6 }
     END { if (p != "") print p }' | sed -n 1p)"
   if [ -n "$br" ]; then
     local wt; wt="$(yay_worktree_of "$br" "$repo")"

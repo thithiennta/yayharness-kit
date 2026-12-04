@@ -212,6 +212,22 @@ test_run_builds_an_item_whose_code_is_in_another_repo_there() { # P-12
   assert_eq "done	-" "$(_rrow R-1)" "its PR is in the code repo, naming alpha:R-1"
 }
 
+test_run_gate_reads_the_plan_still_to_build() { # P-12
+  _rrepo
+  _rplan 6 R-1 done; _rplan 7 R-1 draft
+  "$YAYH" fm set "$YAY_REPO/docs/plans/p-6.md" accepted "2026-12-04 me"
+  "$YAYH" session run build --sprint=1 --yes >/dev/null
+  assert_not_contains "$("$YAYH" session run --tick)" "/yay:implement P-7" "a split item's second plan isn't accepted"
+  assert_eq "waiting	accept P-7: yayh plan accept P-7" "$(_rrow R-1)"
+  rm "$YAY_REPO/docs/plans/p-7.md"
+  git -C "$YAY_REPO" worktree add -q "$YAY_REPO/.claude/worktrees/p7" -b feat/p-7-p
+  _rplan 7 R-1 ready "$YAY_REPO/.claude/worktrees/p7"
+  "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	accept P-7: yayh plan accept P-7" "$(_rrow R-1)" "a plan only in its worktree isn't accepted either"
+  assert_fails "$YAYH" plan accept P-7                          # this fixture plan has no Verify: the ready gate still holds
+  assert_contains "$("$YAYH" plan accept P-7 2>&1)" "Verify"   # but it was found in the worktree
+}
+
 test_run_is_one_per_machine_and_stop_skip_continue_work() { # P-11
   local out; _rrepo
   "$YAYH" session run brainstorm --sprint=1 --yes >/dev/null

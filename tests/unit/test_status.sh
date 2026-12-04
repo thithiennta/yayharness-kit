@@ -116,6 +116,7 @@ test_next_follows_each_chain() {
 _pr_stub() { # <dir> -> a gh whose `pr view <n> --json … --jq …` reads $dir/pr-<n>.json
   cat > "$1/gh" <<EOS
 #!/usr/bin/env bash
+[ "\$1 \$2" = "auth status" ] && exit 0
 [ "\$1 \$2" = "pr view" ] || exit 1
 n="\$3"; while [ "\$#" -gt 0 ]; do [ "\$1" = --jq ] && exec jq -r "\$2" "$1/pr-\$n.json"; shift; done
 EOS
@@ -144,6 +145,16 @@ test_a_finished_plan_with_an_open_pr_waits_on_review() {
   assert_contains "$(PATH="$d:$PATH" "$YAYH" roadmap queue R-2)" "R-2	done	P-9"
   rm -rf "$YAY_HOME/cache/pr"; printf 'not json' > "$d/pr-41.json"
   assert_contains "$(PATH="$d:$PATH" "$YAYH" roadmap queue R-2)" "R-2	done	P-9" "a state gh can't read counts as done"
+}
+
+test_next_on_a_split_item_builds_its_next_plan_before_pointing_at_a_pr() {
+  # P-12
+  export YAY_REPO YAY_HOME; YAY_REPO="$(_srepo)"; YAY_HOME="$(mktemp -d "$T_TMP/home.XXXXXX")"
+  local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"; _pr_stub "$d"
+  printf -- '---\nid: P-10\ntitle: A\nstatus: done\nroadmap: R-2\npr: 41\n---\n' > "$YAY_REPO/docs/plans/a.md"
+  printf -- '---\nid: P-11\ntitle: B\nstatus: ready\nroadmap: R-2\n---\n' > "$YAY_REPO/docs/plans/b.md"
+  printf '{"state":"OPEN","statusCheckRollup":[],"reviewDecision":"","baseRefName":"main"}' > "$d/pr-41.json"
+  assert_eq "/yay:implement P-11" "$(PATH="$d:$PATH" "$YAYH" next R-2 --today=2026-11-12)"
 }
 
 test_status_before_the_first_sprint_shows_the_next_one() {
