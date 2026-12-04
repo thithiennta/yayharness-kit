@@ -90,7 +90,7 @@ Done means:
   - Unit tests in `test_board_web.sh` for the endpoint: valid id, bad id, unknown repo.
   - Files: `plugins/yay/board/server.js`, `plugins/yay/board/app.js`, `plugins/yay/board/style.css`, `plugins/yay/lib/board.sh`, `tests/unit/test_board_web.sh`
 
-- [ ] T7 **Docs** in `plugins/yay/reference/board.md`, `plugins/yay/CHANGELOG.md` [size: S] [after: T6] [risk: 1]
+- [x] T7 **Docs** in `plugins/yay/reference/board.md`, `plugins/yay/CHANGELOG.md` [size: S] [after: T6] [risk: 1]
   - `reference/board.md`: the run's accept gate, the Accept button, repo: items.
   - `reference/roadmap-extras.md`: the `repo:` field and when to use it.
   - `templates/docs/yay-workflow.md`: accepting a plan, the `review` stage.

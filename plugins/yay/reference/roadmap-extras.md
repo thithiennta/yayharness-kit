@@ -39,6 +39,10 @@ A named item is **unclear** when its title, read with the evidence (bugs, backlo
   - The new file replaces the old one entirely (the old version stays in git history). Say so in the confirm step.
 - **Legacy backlog files** (no `id:` front-matter) are still evidence. Read `docs/backlog/*.md` directly, not only `yayh artifact list backlog`. When one is promoted, give it front-matter first: `yayh fm set <file> id "$(yayh id next BL)"`, then `title`, `status promoted:R-<n>` and `created`.
 
+## Code in another plugin (`- repo:`)
+
+An item whose code lives in another harnessed plugin next to this one (a theme feature built in its blocks plugin) gets `- repo: <that plugin's slug>`. It stays on this roadmap, and its brainstorm stays here. Its plan is written in that plugin with `roadmap: <this slug>:R-<n>`, and its branch and PR are there. `yayh roadmap check` errors when the slug isn't a harnessed plugin checked out next to this repo, and `yayh roadmap repo R-<n>` prints where the code lives. Use it only when every task of the item is in the other plugin; work that spans both is two items with a `depends:`.
+
 ## Multi-agent (`--multi-agent`)
 
 One read-only owner agent per plugin researches its repo; the owners then read each other's briefs, answer each other's integration asks and propose joint work; one synthesis agent schedules every plugin into the same sprints. The workflow script is `${CLAUDE_PLUGIN_ROOT}/workflows/roadmap-portfolio.js`.
