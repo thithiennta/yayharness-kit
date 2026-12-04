@@ -71,12 +71,32 @@ function track(p) {
   return p.finally(() => { if (--loads === 0) $("bar").hidden = true; });
 }
 
-async function onCard(it, label, fn) {
-  busy.set(key(it), label); render();
-  try { await track(fn()); } catch (err) { toast(err.message); }
-  await refresh(true);
-  busy.delete(key(it)); render();
+// An item's action shows on it while it runs, then a tick with what happened while the board catches up.
+// `quick` (an action that changes nothing on the board) clears the tick after a moment without a fresh read.
+async function onCard(it, label, fn, done, quick) {
+  const k = key(it);
+  busy.set(k, { label, t0: Date.now() }); render();
+  try {
+    const r = await track(fn());
+    if (done) { busy.set(k, { label: typeof done === "function" ? done(r) : done, ok: true }); render(); }
+  } catch (err) { toast(err.message); }
+  const shown = new Promise((ok) => setTimeout(ok, 1200));
+  if (quick) { await shown; refresh(); } else await Promise.all([refresh(true), shown]);
+  busy.delete(k); render();
 }
+const busyView = (it) => {
+  const b = busy.get(key(it));
+  return b ? `<span class="bz${b.ok ? " ok" : ""}" data-k="${esc(key(it))}" role="status">${b.ok ? ic.pass : spin}<span class="bz-l">${esc(b.label)}</span></span>` : "";
+};
+// Every second: a step that takes long says so, and a tooltip whose anchor re-rendered goes away.
+setInterval(() => {
+  busy.forEach((b, k) => {
+    const s = Math.round((Date.now() - b.t0) / 1000);
+    if (b.ok || s < 8) return;
+    document.querySelectorAll(`.bz[data-k="${CSS.escape(k)}"]`).forEach((el) => { el.classList.add("slow"); el.querySelector(".bz-l").textContent = `${b.label} ${s}s`; });
+  });
+  if (tipAt && !tipAt.isConnected) hideTip();
+}, 1000);
 
 async function onButton(b, label, fn) {
   const was = b.innerHTML; b.disabled = true; b.innerHTML = spin + label;
@@ -229,7 +249,7 @@ function railRow(it, g) {
   const age = g === "needs" || it._q ? ago(it.session === "stalled" ? it.active : it.since) : "";
   return `<div class="rrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${isMine(it) ? YOU : ""}${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note ? `<span class="r-why">${esc(note)}</span>` : ""}</span>
-    ${b ? `<span class="c-busy">${spin}</span>` : (a ? `<button class="act ${a[0]}" data-do="${a[2]}" title="${esc(a[1].replace(/<svg[\s\S]*?<\/svg>/, ""))}">${a[1]}</button>` : "") + peek(it, a)}
+    ${b ? busyView(it) : (a ? `<button class="act ${a[0]}" data-do="${a[2]}" title="${esc(a[1].replace(/<svg[\s\S]*?<\/svg>/, ""))}">${a[1]}</button>` : "") + peek(it, a)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
@@ -265,7 +285,7 @@ function itemRow(it) {
   const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
   return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
     ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
-    ${STEP[col(it)] ? `<span class="i-stage st-${col(it)}">${STEP[col(it)]}</span>` : ""}${b ? spin : ""}${prLink(it)}${isMine(it) ? YOU : takenBy(it) ? avatar(takenBy(it)) : ""}${b ? "" : peek(it)}
+    ${STEP[col(it)] ? `<span class="i-stage st-${col(it)}">${STEP[col(it)]}</span>` : ""}${busyView(it)}${prLink(it)}${isMine(it) ? YOU : takenBy(it) ? avatar(takenBy(it)) : ""}${b ? "" : peek(it)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
@@ -413,7 +433,7 @@ function card(it) {
     <div class="c-title">${esc(it.title)}</div>
     ${it.session === "waiting" && it.ask && it.ask !== "-" ? `<div class="c-ask" title="${esc(it.ask)}">${esc(it.ask)}</div>` : ""}
     ${meta ? `<div class="c-row">${meta}</div>` : ""}
-    ${b ? `<div class="c-busy">${spin}${esc(b)}</div>` : a || live(it) ? `<div class="c-act">${a ? `<button class="act ${a[0]}" data-do="${a[2]}">${a[1]}</button>` : ""}${peek(it, a)}</div>` : ""}
+    ${b ? `<div class="c-busy">${busyView(it)}</div>` : a || live(it) ? `<div class="c-act">${a ? `<button class="act ${a[0]}" data-do="${a[2]}">${a[1]}</button>` : ""}${peek(it, a)}</div>` : ""}
   </article>`;
 }
 function renderColumns() {
@@ -522,7 +542,7 @@ function drawer() {
     <h2 class="dr-title">${esc(it.title)}</h2>
     ${meta ? `<p class="dr-meta">${meta}</p>` : ""}
     ${w ? `<p class="dr-why${URGENT.test(it.session) || failing(it) ? " hot" : ""}">${dot(dotOf(it))}${esc(w)}</p>` : ""}
-    <div class="dr-acts">${b ? spin + esc(b) : (a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : "") + (live(it) && (!a || a[2] !== "jump") ? `<button class="btn" data-do="jump">${ic.jump}Open session</button>` : "")}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
+    <div class="dr-acts">${b ? busyView(it) : (a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : "") + (live(it) && (!a || a[2] !== "jump") ? `<button class="btn" data-do="jump">${ic.jump}Open session</button>` : "")}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
     <ol class="steps">${steps}</ol>
   </div>`;
 }
@@ -550,6 +570,36 @@ function closeItem() {
 }
 const hashItem = () => { const m = location.hash.match(/^#item=(.+)$/); return m ? decodeURIComponent(m[1]) : ""; };
 addEventListener("popstate", () => { shown = hashItem(); drawerRender(); });
+
+// Tooltips are the page's own: they show at once once one is up, follow the theme and work from the
+// keyboard. Markup keeps plain `title` attributes; the first hover moves each to data-tip.
+let tipAt = null, tipT = 0, tipGone = 0;
+function showTip(el) {
+  if (el.title) { el.dataset.tip = el.title; el.removeAttribute("title"); }
+  const t = $("tip"), text = el.dataset.tip;
+  if (!text) return;
+  tipAt = el; t.textContent = text; t.hidden = false; el.setAttribute("aria-describedby", "tip");
+  const r = el.getBoundingClientRect(), up = r.top - t.offsetHeight - 8 >= 0;
+  t.style.left = Math.max(8, Math.min(r.left + r.width / 2 - t.offsetWidth / 2, innerWidth - t.offsetWidth - 8)) + "px";
+  t.style.top = (up ? r.top - t.offsetHeight - 6 : r.bottom + 6) + "px";
+  t.dataset.side = up ? "top" : "bottom";
+}
+function hideTip() {
+  clearTimeout(tipT);
+  if (!tipAt) return;
+  tipAt.removeAttribute("aria-describedby"); tipAt = null; $("tip").hidden = true; tipGone = performance.now();
+}
+document.addEventListener("pointerover", (e) => {
+  if (e.pointerType !== "mouse") return;
+  const el = e.target.closest("[title],[data-tip]");
+  if (el === tipAt) return;
+  hideTip();
+  if (el) { el.dataset.tip = el.title || el.dataset.tip; el.removeAttribute("title"); tipT = setTimeout(() => showTip(el), performance.now() - tipGone < 400 ? 0 : 350); }
+});
+document.addEventListener("focusin", (e) => { const el = e.target.closest("[title],[data-tip]"); if (el && el.matches(":focus-visible")) showTip(el); });
+document.addEventListener("focusout", hideTip);
+document.addEventListener("pointerdown", hideTip);
+addEventListener("scroll", hideTip, true);
 
 function toast(msg, link, ms) {
   const t = $("toast"); t.textContent = msg;
@@ -643,7 +693,8 @@ function sessionDo(op, it, force, replace) {
     else if (REMOTE) toast(`Started ${it.id} on your Mac${data.remoteControl ? ": it shows up in the Claude app" : ""}`);
     else if (r.shown) toast(`${op === "start" ? "Started" : "Opened"} ${it.id} in iTerm2`);
     else toast(r.attach ? `Claude runs in tmux. To see it, run in iTerm2: ${r.attach}` : `Claude is on ${it.id}`, null, 15000);
-  });
+    return r;
+  }, (r) => (op === "stop" ? "Stopped" : r && r.shown ? "Open in iTerm2" : op === "jump" ? "Session found" : "Started"), op === "jump");
 }
 
 function onClick(e) {
