@@ -4,7 +4,6 @@ const COLS = [["todo", "To do"], ["bs", "Brainstorm"], ["plan", "Plan"], ["build
 // a plan not started (implement), work in progress, a PR.
 const STAGE = { todo: "todo", brainstorm: "todo", decide: "bs", plan: "bs", implement: "plan", draft: "plan", ready: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done", shipped: "done" };
 // What's already there, on an item's line: only while it's under way.
-const STEP = { bs: "Brainstormed", plan: "Planned", build: "Building", review: "In review" };
 const FILL = { todo: 0, bs: 0.25, plan: 0.5, build: 0.75, review: 0.9, done: 1 };
 const DAYS = { S: 1, M: 1.5, L: 2.5 };
 const $ = (id) => document.getElementById(id);
@@ -12,9 +11,6 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const fmt = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const ic = {
   pr: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V6.5A2 2 0 0 0 10 4.5H7.5M9 3 7.5 4.5 9 6"/></svg>',
-  merged: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="8" r="1.5"/><path d="M4 5v6M4 5a5 3 0 0 0 6.5 3"/></svg>',
-  closed: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V8.5M10 3l4 4M14 3l-4 4"/></svg>',
-  draft: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 3.5v.5M12 6.5v1M12 9.5v1"/></svg>',
   pass: '<svg class="ci" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>',
   fail: '<svg class="ci" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
   pending: '<svg class="ci" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/><path d="M8 5.5V8l1.8 1.2"/></svg>',
@@ -23,7 +19,6 @@ const ic = {
   reply: '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h11v6h-6l-3 2.5v-2.5h-2z"/></svg>',
   dots: '<svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".9" fill="currentColor"/><circle cx="8" cy="8" r=".9" fill="currentColor"/><circle cx="12.5" cy="8" r=".9" fill="currentColor"/></svg>',
   later: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>',
-  tag: '<svg viewBox="0 0 16 16"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r=".9" fill="currentColor"/></svg>',
   stop: '<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>',
   drop: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>',
 };
@@ -150,6 +145,8 @@ const taken = (it) => !!takenBy(it) && !live(it);
 // Yours: you claimed it, your open PR names it, or a session on this machine works on it.
 const isMine = (it) => it.mine === "yes" || it.mine === "pr" || live(it);
 const YOU = `<span class="you" title="You're on it">You</span>`;
+// Who is on it, the same everywhere: You, else whoever took it or owns it.
+const who = (it) => isMine(it) ? YOU : takenBy(it) ? avatar(takenBy(it)) : it.owner && it.owner !== "-" ? avatar(it.owner) : "";
 const takenWhy = (it) => (it.claim && it.claim !== "-" ? `claimed by @${takenBy(it)}` : `PR #${it.pr} by @${takenBy(it)}`);
 
 // The item's next step, from `yayh next`: what pressing it runs. "" when there's nothing to start.
@@ -185,10 +182,16 @@ const startable = (it) => (action(it) || [])[2] === "start" && !live(it);
 
 const PRS = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" };
 const CIS = { pass: "Checks passing", fail: "Checks failing", pending: "Checks running" };
-const prBits = (it) => it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") + (it.more && it.more !== "-" ? `<span class="prmore" title="More open pull requests name this item">+${esc(it.more)} PR</span>` : "") : "";
-const prBadge = (n, st) => `<span class="prb ${esc(st)}" title="Pull request ${PRS[st] ? PRS[st].toLowerCase() : ""}">${ic[st] || ic.pr}${n === null ? PRS[st] : "#" + esc(n)}</span>`;
-const ciBadge = (c) => `<span class="cib ${c}" title="${CIS[c]}">${ic[c]}</span>`;
-const prLink = (it) => it.pr && it.pr !== "-" ? `<span class="pr-n${failing(it) ? " fail" : ""}" title="Pull request ${esc(it.prstate)}${CIS[it.ci] ? ", " + CIS[it.ci].toLowerCase() : ""}">#${esc(it.pr)}</span>` + (it.more && it.more !== "-" ? `<span class="prmore" title="More open pull requests name this item">+${esc(it.more)}</span>` : "") : "";
+// The item's PR, the same everywhere: #n with its checks (✓ ✗ ●), purple once merged, grey as a draft.
+const prChip = (it) => {
+  if (!it.pr || it.pr === "-") return "";
+  const st = PRS[it.prstate] ? it.prstate : "open", c = CIS[it.ci] && /^(open|draft)$/.test(st) ? it.ci : "";
+  return `<span class="prc ${esc(st)}${c ? " ci-" + c : ""}" title="${esc(`Pull request #${it.pr}: ${PRS[st].toLowerCase()}${c ? ", " + CIS[c].toLowerCase() : ""}`)}">${c ? ic[c] : ""}#${esc(it.pr)}</span>`
+    + (it.more && it.more !== "-" ? `<span class="prmore" title="More open pull requests name this item">+${esc(it.more)}</span>` : "");
+};
+// Where the item is, in grey: the columns' words. Colour is only for what it needs (its dot and why).
+const stageTag = (it) => (/^(todo|done)$/.test(col(it)) ? "" : `<span class="stg">${COLS.find(([k]) => k === col(it))[1]}</span>`);
+const facts = (it, long) => [it.size && it.size !== "-" ? (long ? "Size " : "") + esc(it.size) : "", it.target && it.target !== "-" ? `v${esc(it.target)}` : ""].filter(Boolean).join(" · ");
 
 const SESS = { running: "Claude working", waiting: "Needs your answer", idle: "Your turn", open: "Session open", stalled: "No activity" };
 const ago = (iso) => {
@@ -219,8 +222,11 @@ function why(it) {
   if (stacked(it)) return `Base PR merged: PR #${it.pr} still targets ${it.base}`;
   if (failing(it)) return `Checks failing on PR #${it.pr}`;
   if (taken(it)) return `Taken: ${takenWhy(it)}`;
-  return SESS[it.session] || "";
+  if (SESS[it.session]) return SESS[it.session];
+  return col(it) === "review" && /^(open|draft)$/.test(it.prstate) ? `PR #${it.pr} waits for review` : "";
 }
+// Why, in its dot's colour: red when it needs you, amber when a PR waits.
+const whyLine = (it, cls) => { const w = why(it); return w ? `<span class="why w-${dotOf(it)}${cls ? " " + cls : ""}" title="${esc(w)}">${esc(w)}</span>` : ""; };
 
 // One item from each plugin in turn, so "Start next N" moves every plugin, not the first one.
 function fair(list) {
@@ -247,10 +253,10 @@ function railGroups() {
 function railRow(it, g) {
   const b = busy.get(key(it));
   const a = it._q ? ["", "Remove", "unqueue"] : g === "ready" || g === "needs" || g === "working" ? action(it) : null;
-  const note = it._q ? `#${it._q} in the queue: starts when a slot frees up` : g === "waiting" && !taken(it) ? `PR #${it.pr} waits for review` : why(it);
+  const note = it._q ? `<span class="why">#${it._q} in the queue: starts when a slot frees up</span>` : whyLine(it);
   const age = g === "needs" || it._q ? ago(it.session === "stalled" ? it.active : it.since) : "";
   return `<div class="rrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${isMine(it) ? YOU : ""}${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note ? `<span class="r-why">${esc(note)}</span>` : ""}</span>
+    ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${prChip(it)}${who(it)}${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note}</span>
     ${b ? busyView(it) : (a ? `<button class="act ${a[0]}" data-do="${a[2]}" title="${esc(a[1].replace(/<svg[\s\S]*?<\/svg>/, ""))}">${a[1]}</button>` : "") + peek(it, a)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
@@ -283,11 +289,11 @@ function target(items) {
 }
 
 function itemRow(it) {
-  const b = busy.get(key(it)), urgent = asks(it) || failing(it) || stacked(it), w = why(it);
-  const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
-  return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
-    ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
-    ${STEP[col(it)] ? `<span class="i-stage st-${col(it)}">${STEP[col(it)]}</span>` : ""}${busyView(it)}${prLink(it)}${isMine(it) ? YOU : takenBy(it) ? avatar(takenBy(it)) : ""}${b ? "" : peek(it)}
+  const b = busy.get(key(it)), k = dotOf(it);
+  const tip = [it.id, it.title, facts(it, true), why(it)].filter(Boolean).join(" · ");
+  return `<div class="irow${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
+    ${dot(k)}<span class="i-id">${esc(it.id)}</span><span class="i-main"><span class="i-title">${esc(it.title)}</span>${k === "need" || k === "review" ? whyLine(it) : ""}</span>
+    ${stageTag(it)}${busyView(it)}${prChip(it)}${who(it)}${b ? "" : peek(it)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
@@ -421,19 +427,12 @@ function inScope(it) {
   return it.sprint === want;
 }
 function card(it) {
-  const a = action(it), k = col(it), sess = SESS[it.session], b = busy.get(key(it));
-  const meta = [
-    it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
-    it.target && it.target !== "-" ? `<span class="ver" title="Target version">${ic.tag}v${esc(it.target)}</span>` : "",
-    prBits(it),
-    sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
-    taken(it) ? `<span class="pill taken" title="${esc(takenWhy(it))}">Taken by @${esc(takenBy(it))}</span>` : "",
-    isMine(it) ? YOU : it.owner && it.owner !== "-" ? avatar(it.owner) : "",
-  ].join("");
+  const a = action(it), k = col(it), b = busy.get(key(it)), f = facts(it);
+  const meta = (f ? `<span class="facts" title="Size · target version">${f}</span>` : "") + prChip(it) + who(it);
   return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
+    <div class="c-top">${dot(dotOf(it))}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
     <div class="c-title">${esc(it.title)}</div>
-    ${it.session === "waiting" && it.ask && it.ask !== "-" ? `<div class="c-ask" title="${esc(it.ask)}">${esc(it.ask)}</div>` : ""}
+    ${whyLine(it, "c-why")}
     ${meta ? `<div class="c-row">${meta}</div>` : ""}
     ${b ? `<div class="c-busy">${busyView(it)}</div>` : a || live(it) ? `<div class="c-act">${a ? `<button class="act ${a[0]}" data-do="${a[2]}">${a[1]}</button>` : ""}${peek(it, a)}</div>` : ""}
   </article>`;
@@ -511,7 +510,7 @@ function render() {
 }
 
 function legend() {
-  $("legend").innerHTML = DOTS.map(([k, l]) => `<li>${dot(k)}${l}</li>`).join("") + `<li>${YOU}you're on it</li><li class="lg-note">hover an item for its size, version and state</li>`;
+  $("legend").innerHTML = DOTS.map(([k, l]) => `<li>${dot(k)}${l}</li>`).join("") + `<li>${YOU}you're on it</li>`;
 }
 
 // An item's brief, brainstorm, bug and plans: kind:id:url from the server, url - until it's on GitHub.
@@ -538,12 +537,12 @@ function drawer() {
     return `<li class="step ${st} st-${k}"><i aria-hidden="true"></i><span>${esc(names[k] || name)}</span>${f ? `<span class="s-files">${f}</span>` : ""}</li>`;
   }).join("");
   const a = action(it), w = why(it), b = busy.get(key(it));
-  const meta = [it.size !== "-" && it.size ? `Size ${esc(it.size)}` : "", it.target !== "-" && it.target ? `v${esc(it.target)}` : "", spOf(it) === "later" ? "Later" : spOf(it) && spOf(it) !== "-" ? `Sprint ${esc(spOf(it))}` : "", isMine(it) ? "You're on it" : takenBy(it) ? `Taken: ${esc(takenWhy(it))}` : it.owner && it.owner !== "-" ? `@${esc(it.owner)}` : ""].filter(Boolean).join(" · ");
+  const meta = [facts(it, true), spOf(it) === "later" ? "Later" : spOf(it) && spOf(it) !== "-" ? `Sprint ${esc(spOf(it))}` : ""].filter(Boolean).join(" · ") + prChip(it) + who(it);
   return `<div class="dr-in" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     <div class="dr-head"><span>${esc(repo(it.repo).name)}</span><b>${esc(it.id)}</b><button class="dr-x" data-do="close" aria-label="Close">×</button></div>
     <h2 class="dr-title">${esc(it.title)}</h2>
     ${meta ? `<p class="dr-meta">${meta}</p>` : ""}
-    ${w ? `<p class="dr-why${asks(it) || failing(it) ? " hot" : ""}">${dot(dotOf(it))}${esc(w)}</p>` : ""}
+    ${w ? `<p class="dr-why">${dot(dotOf(it))}${whyLine(it)}</p>` : ""}
     <div class="dr-acts">${b ? busyView(it) : (a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : "") + (live(it) && (!a || a[2] !== "jump") ? `<button class="btn" data-do="jump">${ic.jump}Open session</button>` : "")}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
     <ol class="steps">${steps}</ol>
   </div>`;
