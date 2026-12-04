@@ -98,14 +98,14 @@ Done means:
   - Files: `plugins/yay/reference/board.md`, `plugins/yay/reference/roadmap-extras.md`, `plugins/yay/templates/docs/yay-workflow.md`, `plugins/yay/CHANGELOG.md`
 
 ## Verify
-- `bash tests/run.sh unit` → exit 0
-- Accepting a plan sets `accepted:` and refuses done or broken plans (unit)
-- `repo:` items: the queue finds the plan in the peer repo; an unknown slug errors (unit)
-- A qualified PR tag maps to the home item on the board (unit)
-- `review` stage and PR states, and `yayh next` on a done plan with an open PR (unit)
-- The run waits on an unaccepted plan and starts it once accepted; a repo: item launches in the code repo (unit)
-- `/api/plan/accept` validates its input (unit)
-- `plugins/yay/bin/yayh plan check docs/plans/plan-acceptance-items-in-another-repo-and-pr-stages.md` → exit 0
+- ✅ `bash tests/run.sh unit` → exit 0
+- ✅ Accepting a plan sets `accepted:` and refuses done or broken plans (unit) — proof: `./tests/run.sh` test_artifact.sh test_plan_accept_stamps_once_and_keeps_the_ready_gate → ok
+- ✅ `repo:` items: the queue finds the plan in the peer repo; an unknown slug errors (unit) — proof: `./tests/run.sh` test_roadmap.sh test_queue_finds_the_plan_of_an_item_whose_code_is_in_another_repo → ok
+- ✅ A qualified PR tag maps to the home item on the board (unit) — proof: `./tests/run.sh` test_flow.sh test_pr_open_and_plan_done_for_another_plugins_item, test_board.sh test_board_prs_keep_another_plugins_items_apart + test_board_shows_the_pr_an_item_has_in_the_plugin_its_code_lives_in → ok
+- ✅ `review` stage and PR states, and `yayh next` on a done plan with an open PR (unit) — proof: `./tests/run.sh` test_status.sh test_a_finished_plan_with_an_open_pr_waits_on_review → ok
+- ✅ The run waits on an unaccepted plan and starts it once accepted; a repo: item launches in the code repo (unit) — proof: `./tests/run.sh` test_run.sh test_run_items_takes_each_item_through_every_step + test_run_builds_an_item_whose_code_is_in_another_repo_there → ok
+- ✅ `/api/plan/accept` validates its input (unit) — proof: `./tests/run.sh` test_board_web.sh test_board_web_accepts_a_plan_through_yayh → ok
+- ✅ `plugins/yay/bin/yayh plan check docs/plans/plan-acceptance-items-in-another-repo-and-pr-stages.md` → exit 0
 - Manual, on Brandy: add `- repo: brandy-blocks` to R-13 on a roadmap branch.
   - `yayh roadmap queue R-13` gives `review` with P-3.
   - `yayh next R-13` prints the `gh pr view 208` command.
