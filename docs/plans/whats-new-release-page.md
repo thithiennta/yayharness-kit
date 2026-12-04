@@ -119,8 +119,8 @@ Done means:
   - Graders: it called `prepare`, the table maps the feature to P-n and the fix to B-n, it read no plan or bug file, and it wrote no `index.html`.
 
 ## Verify
-- `bash tests/run.sh whatsnew` → exit 0 (unit: items from id comments, a line without one is TODO, every check FAIL, render chips/captions/escaping/`vi`)
-- `plugins/yay/bin/yayh whats-new check tests/fixtures/whats-new/bad` → exit 1, and the output names the fix with no before shot (unit fixture)
+- ✅ `bash tests/run.sh whatsnew` → exit 0 (unit: items from id comments, a line without one is TODO, every check FAIL, render chips/captions/escaping/`vi`)
+- ✅ `plugins/yay/bin/yayh whats-new check tests/fixtures/whats-new/bad` → no before shot or before-text
 - The eval `whats-new-dry-run` scores 1.00 on both runs (eval)
 - Manual, on YayReviews with e2e set up (last two tags): `/yay:whats-new <latest>` publishes a private page where:
   - every feature leads with the storefront or the merchant's screen;

@@ -231,7 +231,7 @@ yay_whatsnew_run() {
   f="$(printf '%s' "$fails" | sort -u | grep -c . || true)"
 
   _yay_ui_log_scan "$out" "$folder" | { grep -E '^(FAIL|WARN)' || true; }
-  grep -F "/$folder/" "$out/debug.log" 2>/dev/null | grep -qE 'PHP (Fatal|Parse) error' && fatal=1
+  grep -F "/$folder/" "$out/debug.log" 2>/dev/null | grep -E 'PHP (Fatal|Parse) error' >/dev/null && fatal=1
   _wn_shoot --sheet "$dir/img" "$dir/sheet.jpg" || printf 'WARN\tsheet\tno contact sheet (see %s)\n' "$log"
   [ -n "$keep" ] || (cd "$site" && "$wpenv" stop >/dev/null 2>&1) || true
   printf 'shots\t%s taken, %s failed\t%s/sheet.jpg\n' "$((n - f))" "$f" "$dir"
