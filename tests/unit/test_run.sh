@@ -149,7 +149,7 @@ _rpr() { # <state> <ci conclusion|-> <review> <merge state>: PR #30's state, rea
 }
 
 test_run_items_takes_each_item_through_every_step() { # P-11, P-13
-  local out; _rrepo; _rone
+  local out; _rrepo; _rone; export YAY_BOARD_ME=me
   "$YAYH" session run items --sprint=1 --yes >/dev/null
   assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-1	$R	/yay:brainstorm --from=R-1"
   _rbs 3 R-1 open; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
@@ -177,7 +177,7 @@ test_run_items_takes_each_item_through_every_step() { # P-11, P-13
 }
 
 test_run_follows_up_a_pr_and_stops_at_a_person() { # P-13
-  local out; _rrepo; _rone; PATH="$(_rghpr):$PATH"
+  local out; _rrepo; _rone; PATH="$(_rghpr):$PATH"; export YAY_BOARD_ME=me
   _rplan 3 R-1 done; "$YAYH" fm set "$YAY_REPO/docs/plans/p-3.md" pr 30
   _rpr OPEN FAILURE "" BLOCKED
   "$YAYH" session run items --sprint=1 --yes >/dev/null
@@ -197,6 +197,10 @@ test_run_follows_up_a_pr_and_stops_at_a_person() { # P-13
   assert_eq "rebase" "$(awk -F '\t' '$2 == "R-1" { print $7 }' "$YAY_HOME/run.tsv")"
   _rpr OPEN SUCCESS "" DIRTY; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
   assert_eq "waiting	its PR conflicts with the base (PR #30)" "$(_rrow R-1)"
+  sed -i.bak 's/"login":"me"/"login":"bob"/' "$T_TMP/pr-30.json"; rm -rf "$YAY_HOME/cache/orch"
+  _rpr OPEN FAILURE "" BLOCKED; sed -i.bak 's/"login":"me"/"login":"bob"/' "$T_TMP/pr-30.json"; _rsess R-1 idle
+  assert_not_contains "$("$YAYH" session run --tick)" "started" "never a follow-up on a teammate's branch"
+  assert_eq "skipped	PR #30 is @bob's" "$(_rrow R-1)"
 }
 
 test_run_items_run_side_by_side_within_the_slots() { # P-13
