@@ -30,7 +30,7 @@ Done means:
 - `depends:` across repos already exists (`<plugin>:R-<n>`, `reference/roadmap-extras.md:59`) and is unchanged.
 
 ## Tasks
-- [ ] T1 **`yayh plan accept`** [size: S]
+- [x] T1 **`yayh plan accept`** [size: S]
   - The plan template gets an empty `accepted:` line after `status:`.
   - New `yay_plan_accept <P-n>` next to `yay_plan_ready`:
     - It refuses a plan that isn't `draft` or `ready`, and a plan that `yay_plan_check` errors on (the same gate as `yay_plan_ready`).

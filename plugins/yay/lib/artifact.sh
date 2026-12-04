@@ -294,6 +294,27 @@ yay_plan_ready() {
   printf 'ready\t%s\n' "$rel"
 }
 
+# yay_plan_accept <P-n> -> a person accepts the plan: status ready (when draft) and accepted: <date> <login>,
+# once. The same gate as plan ready. A run builds only accepted plans; no commit, like artifact decide.
+yay_plan_accept() {
+  local rel root f out who
+  root="$(yay_repo_root)"
+  rel="$(yay_artifact_resolve "$1")" || yay_die "no plan '$1'"
+  f="$root/$rel"
+  case "$(yay_fm_get "$f" id 2>/dev/null)" in P-*) ;; *) yay_die "plan accept takes a plan (P-<n>)" ;; esac
+  case "$(yay_fm_get "$f" status 2>/dev/null)" in draft|ready) ;; *) yay_die "$rel is not draft or ready" ;; esac
+  if yay_plan_accepted "$f"; then printf 'accepted\t%s\t%s\n' "$rel" "$(yay_fm_get "$f" accepted)"; return 0; fi
+  if ! out="$(yay_plan_check "$rel" 2>&1)"; then printf '%s\n' "$out"; return 1; fi
+  who="$(_yay_board_me 2>/dev/null || true)"
+  [ -n "$who" ] || who="$(git -C "$root" config user.name 2>/dev/null | tr -cd 'A-Za-z0-9._-')"
+  yay_fm_set "$f" status ready >/dev/null
+  yay_fm_set "$f" accepted "$(yay_today)${who:+ $who}" >/dev/null
+  printf 'accepted\t%s\t%s\n' "$rel" "$(yay_fm_get "$f" accepted)"
+}
+
+# yay_plan_accepted <file> -> exit 0 when a person accepted the plan.
+yay_plan_accepted() { [ -n "$(yay_fm_get "$1" accepted 2>/dev/null || true)" ]; }
+
 # ---------- context, decide, brainstorm check ----------
 
 # _yay_md_sections <file> <heading>... -> those "## <heading>" sections, HTML comments dropped.

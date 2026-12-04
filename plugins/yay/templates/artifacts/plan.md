@@ -2,6 +2,7 @@
 id: {{id}}
 title: {{title}}
 status: draft
+accepted:
 from: {{from}}
 roadmap: {{roadmap}}
 design:

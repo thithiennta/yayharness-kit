@@ -394,6 +394,42 @@ PY
   assert_fails "$YAYH" plan ready P-1
 }
 
+test_plan_accept_stamps_once_and_keeps_the_ready_gate() {
+  # P-12
+  export YAY_REPO YAY_BOARD_ME=tester; YAY_REPO="$(_arepo)"
+  local p out; p="$("$YAYH" artifact new plan "Gift wrap")"
+  python3 - "$YAY_REPO/$p" <<'PY'
+import sys; p = sys.argv[1]; s = open(p).read()
+s = s[:s.index("## Goal")] + """## Goal
+A gift wrap checkbox.
+
+## Tasks
+- [ ] T1 Add the checkbox - `includes/Wrap.php` (new) [size: S]
+
+## Verify
+- Ticking it adds the wrap (unit)
+
+## Risks
+Roll back: deactivate.
+"""
+open(p, "w").write(s)
+PY
+  assert_eq "" "$("$YAYH" fm get "$YAY_REPO/$p" accepted)"
+  out="$("$YAYH" plan accept P-1)"; assert_eq 0 "$?"
+  assert_contains "$out" "accepted	$p	$(date +%Y-%m-%d) tester"
+  assert_eq "ready" "$("$YAYH" fm get "$YAY_REPO/$p" status)"
+  YAY_BOARD_ME=other "$YAYH" plan accept P-1 >/dev/null
+  assert_eq "$(date +%Y-%m-%d) tester" "$("$YAYH" fm get "$YAY_REPO/$p" accepted)"   # the first stamp stays
+  local q; q="$("$YAYH" artifact new plan "Broken")"
+  assert_exit 1 "$YAYH" plan accept P-2                       # plan check errors block it
+  assert_eq "" "$("$YAYH" fm get "$YAY_REPO/$q" accepted)"
+  "$YAYH" fm set "$YAY_REPO/$p" status done
+  "$YAYH" fm set "$YAY_REPO/$p" accepted ""
+  assert_fails "$YAYH" plan accept P-1                        # done: nothing to accept
+  "$YAYH" artifact new brainstorm "Idea" >/dev/null
+  assert_fails "$YAYH" plan accept BS-1
+}
+
 test_plan_check_open_note_parked_on_purpose() {
   export YAY_REPO; YAY_REPO="$(_arepo)"
   local p; p="$("$YAYH" artifact new plan "Gift wrap")"

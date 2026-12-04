@@ -175,6 +175,8 @@ Artifacts (brainstorms, plans, bugs, backlog)
   plan tick <plan> <T<n>> [--undo] tick a task's checkbox
   plan check <plan>                structure errors and warnings (exit 1 on errors)
   plan ready <plan>                plan check, then status ready unless it found an error (exit 1)
+  plan accept <plan>               a person accepts it: plan ready's gate, then accepted: <date> <login>
+                                   (yayh session run builds only accepted plans)
   plan done <plan> [--no-commit]   status done, the roadmap item's built date when it's its last open plan,
                                    commit "docs(plan): P-<n> complete"
   brainstorm check <BS-n>          sections, a direction, discarded ideas, no task list (exit 1 on errors)
@@ -501,8 +503,9 @@ case "$cmd" in
       check) [ $# -eq 1 ] || yay_die "usage: yayh plan check <plan>"; yay_plan_check "$1" ;;
       risk) [ $# -ge 1 ] && [ $# -le 2 ] || yay_die "usage: yayh plan risk <plan> [T<n>]"; yay_plan_risk "$@" ;;
       ready) [ $# -eq 1 ] || yay_die "usage: yayh plan ready <plan>"; yay_plan_ready "$1" ;;
+      accept) [ $# -eq 1 ] || yay_die "usage: yayh plan accept <plan>"; yay_plan_accept "$1" ;;
       done) [ $# -ge 1 ] || yay_die "usage: yayh plan done <plan> [--no-commit]"; yay_plan_done "$@" ;;
-      *) yay_die "usage: yayh plan tasks|tick|check|ready|done|risk" ;;
+      *) yay_die "usage: yayh plan tasks|tick|check|ready|accept|done|risk" ;;
     esac ;;
   brainstorm)
     sub="${1:-}"; shift || true
