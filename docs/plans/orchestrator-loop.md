@@ -7,7 +7,7 @@ roadmap:
 design:
 type: feat
 branch: feat/p-13-orchestrator-loop-rule-table-parallel-items-a
-pr:
+pr: 129
 editions: [free, pro]
 created: 2026-12-04
 ---
