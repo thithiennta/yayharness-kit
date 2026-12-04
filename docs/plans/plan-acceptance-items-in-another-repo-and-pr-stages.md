@@ -41,7 +41,7 @@ Done means:
   - Unit tests: accepting a draft, a ready plan, a done plan (refused), a plan with check errors (refused), and running it twice (keeps the first stamp).
   - Files: `plugins/yay/lib/artifact.sh`, `plugins/yay/templates/artifacts/plan.md`, `plugins/yay/bin/yayh`, `tests/unit/test_artifact.sh`
 
-- [ ] T2 **`repo:` on roadmap items** [size: M] [after: T1]
+- [x] T2 **`repo:` on roadmap items** [size: M] [after: T1]
   - `yay_roadmap_check` accepts `- repo: <slug>` when `yay_roadmap_peers` lists that slug as harnessed (`yes`). Otherwise it errors: "R-<n> repo: <slug> is not a harnessed plugin next to this repo".
   - The peer lookup moves out of `_yay_session_repo` (`lib/session.sh:14`) into `yay_peer_repo <slug|dir>` in `lib/roadmap.sh`. `_yay_session_repo` calls it.
   - New `yay_roadmap_code_repo <R-n>` prints the item's code repo path: its `repo:` peer, else this repo.

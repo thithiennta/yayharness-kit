@@ -19,10 +19,11 @@ _yay_st_arts() {
 $(yay_worktree_roots)
 EOT
   [ -n "$files" ] || return 0
-  printf '%s' "$files" | tr '\n' '\0' | xargs -0 awk '
+  printf '%s' "$files" | tr '\n' '\0' | xargs -0 awk -v own="$(yay_plugin_slug)" '
     function nz(v) { return v == "" ? "-" : v }
     function emit() {
       if (id == "") return
+      if (index(rm, own ":R-") == 1) rm = substr(rm, length(own) + 2)
       printf "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%d\t%s\t%s\n", kind, id, nz(st), nz(rm), nz(fr), nz(br), nz(pr), nz(sev), td, tt, nz(ti), path
     }
     FNR == 1 {
