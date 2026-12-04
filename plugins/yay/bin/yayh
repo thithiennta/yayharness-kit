@@ -37,6 +37,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/cleanup.sh"
 . "$YAY_LIB_DIR/board.sh"
 . "$YAY_LIB_DIR/session.sh"
+. "$YAY_LIB_DIR/orchestrate.sh"
 . "$YAY_LIB_DIR/run.sh"
 
 usage() {
@@ -91,6 +92,9 @@ Where am I (all work in flight, every worktree)
   session unqueue|drain|slots      take one out / start what fits now / "slots working max"
   session max [<n>]                how many sessions may work at once on this machine (default 3; saved in
                                    ~/.yay; YAY_MAX_SESSIONS overrides it)
+  session rule <stage> <pr> <session> [tries] | session rules
+                                   the orchestrator's next action for an item in that state: "action auto|gate|advice
+                                   why", from reference/orchestration.md (rules: the whole table, TSV)
   session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note, since, active, slug (TSV)
   session run brainstorm|plan|build|items --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]
                                    run the sprint's (or target's) items one at a time, each in its board session:

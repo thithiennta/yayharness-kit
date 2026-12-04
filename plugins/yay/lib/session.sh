@@ -183,6 +183,8 @@ yay_session() {
   case "$sub" in
     list) yay_board_sessions; return ;;
     run) yay_run_sprint "$@"; return ;;
+    rule) [ $# -ge 3 ] || yay_die "usage: yayh session rule <stage> <pr> <session> [tries]"; yay_orch_rule "$@"; return ;;
+    rules) yay_orch_rules; return ;;
     drain) yay_session_drain; return ;;
     slots) _yay_session_need_tmux; printf 'slots\t%s\t%s\n' "$(_yay_session_working)" "$(_yay_session_max)"; return ;;
     max)

@@ -51,7 +51,7 @@ Done means:
 - Sizing concurrency from usage windows (acko's admission): `session max` stays the cap; see Risks.
 
 ## Tasks
-- [ ] T1 **The rule table** in `plugins/yay/reference/orchestration.md` (new), `plugins/yay/lib/orchestrate.sh` (new) [size: M] [tier: deep] [risk: 2]
+- [x] T1 **The rule table** in `plugins/yay/reference/orchestration.md` (new), `plugins/yay/lib/orchestrate.sh` (new) [size: M] [tier: deep] [risk: 2]
   - `reference/orchestration.md` (new) holds the gate table above. Each row is a state, an action, auto or gate, and its proof (BS-8, `asking.md`, the P-11 Retarget decision). The table is what people read and change.
   - `lib/orchestrate.sh` (new) has `yay_orch_rule <stage> <pr state> <session state> <attempts>`, which prints `action<TAB>auto|gate<TAB>reason`.
   - The actions are:
@@ -71,7 +71,8 @@ Done means:
     - `advise` (no rule)
     - `wait`
     - `done`
-  - The shell function is the one source the loop uses. A unit test reads the table in `orchestration.md` and checks that every row matches `yay_orch_rule`, so the two can't drift.
+  - `yay_orch_rule` reads the table in `orchestration.md` itself (first matching row), so the two can't drift and changing a row changes the loop. A unit test checks every row is well formed and reachable, and the approved gates. (Changed while building: the plan had the table copied into shell code.)
+  - Two more states than planned: stage `accept` (P-12's gate) and session `stuck`/`free`; action `gate:answer` for a session that asks something.
   - Files: `plugins/yay/reference/orchestration.md` (new), `plugins/yay/lib/orchestrate.sh` (new), `plugins/yay/bin/yayh`, `tests/unit/test_orchestrate.sh` (new)
 
 - [ ] T2 **PR follow-up step** in `plugins/yay/skills/implement/SKILL.md`, `plugins/yay/lib/flow.sh` [size: M] [after: T1] [risk: 2]
