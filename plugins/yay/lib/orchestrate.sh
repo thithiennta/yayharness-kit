@@ -102,7 +102,7 @@ yay_orch_advise() {
 yay_orch_advice() {
   local out; out="$(_yay_orch_advice_file "$1" "$2" out)"
   if [ ! -f "$out" ]; then
-    if tmux list-windows -t "=$YAY_RUN_SESSION" -F '#{window_name}' 2>/dev/null | grep -qx "advise-$2"; then echo asking; else echo none; fi
+    if tmux list-windows -t "=$YAY_RUN_SESSION" -F '#{window_name}' 2>/dev/null | awk -v w="advise-$2" '$0 == w { f = 1 } END { exit !f }'; then echo asking; else echo none; fi
     return 0
   fi
   awk -v acts=" $YAY_ORCH_ACTIONS " '

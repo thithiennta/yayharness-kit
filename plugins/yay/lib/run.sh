@@ -249,7 +249,7 @@ _yay_orch_blocked() {
   | while IFS="$YAY_TAB" read -r o oart; do
       [ -n "$oart" ] && [ "$oart" != - ] || continue
       other="$(_yay_orch_files "$(YAY_REPO="$repo" yay_roadmap_code_repo "$o" 2>/dev/null || echo "$repo")" "$oart")"
-      d="$(printf '%s\n' "$mine" | grep -Fx -f <(printf '%s\n' "$other") | head -1 || true)"
+      d="$(printf '%s\n' "$other" | awk 'NR == FNR { o[$0] = 1; next } ($0 in o) && !f { print; f = 1 }' - <(printf '%s\n' "$mine"))"
       [ -z "$d" ] || { printf 'shares %s with %s\n' "$d" "$o"; break; }
     done
 }
