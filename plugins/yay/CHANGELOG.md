@@ -3,6 +3,7 @@
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
 ## Unreleased (0.32.0)
+- **The board shows what is live at a glance.** A working item's blue dot sends out a ring, a red needs-you dot beats with a ring (and so do the red counts), and an item whose status just changed (Claude asked, finished, a PR opened) flashes twice where it shows. Legend and sprint dots stay still, and none of it moves with reduced motion on. Comes with the plugin update.
 - **The whole board follows one small design system.**
   - **Colour:** only for status (red needs you, amber a PR waits, blue working, green done). Links, warnings and slow steps are neutral, and filtering by a plugin no longer turns the bar red.
   - **Buttons:** one set in two sizes (32 and 28px): primary, outlined, ghost, and red only for Answer. The amber "Write the plan" button is gone.

@@ -286,3 +286,20 @@ svg.g{color:var(--sub)}
 .pcard.pc-done{opacity:.7}
 @media(max-width:760px){.needs{margin:12px 16px 0}}
 @media(max-width:600px){.i-main .why{white-space:normal}}
+/* Motion that says something is live: a working dot breathes out a ring, a needs-you dot pings,
+   and an item whose status just changed flashes once. Legend dots stay still. */
+.d-work,.d-need{position:relative}
+.d-work::after,.d-need::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;pointer-events:none}
+.d-work::after{animation:ring 1.8s cubic-bezier(.2,.6,.4,1) infinite}
+.d-need::after{animation:ring 1.6s cubic-bezier(.2,.6,.4,1) infinite}
+.d-need{animation:beat 1.6s ease-in-out infinite}
+@keyframes ring{0%{transform:scale(1);opacity:.55}80%,100%{transform:scale(2.6);opacity:0}}
+@keyframes beat{0%,60%,100%{transform:scale(1)}20%{transform:scale(1.18)}}
+.legend .dot,.legend .dot::after,.chunk .ch-head .dot::after{animation:none}
+.legend .dot::after,.ch-head .dot::after{display:none}
+.r-tabs .hot .n,.needs.t-need .chip .n{animation:beat 1.6s ease-in-out infinite}
+.flash{animation:flash 1.4s ease-out 2}
+.card.flash{animation:flashc 1.4s ease-out 2}
+@keyframes flash{from{background:color-mix(in srgb,var(--s-plan) 16%,transparent)}to{background:transparent}}
+@keyframes flashc{from{box-shadow:0 0 0 3px color-mix(in srgb,var(--s-plan) 35%,transparent)}to{box-shadow:0 0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){.dot,.dot::after,.flash,.card.flash,.r-tabs .hot .n,.needs .chip .n{animation:none!important}}

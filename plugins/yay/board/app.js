@@ -213,6 +213,16 @@ function dotOf(it) {
   return current(it) && startable(it) ? "ready" : "todo";
 }
 const dot = (k) => `<i class="dot d-${k}" aria-hidden="true"></i>`;
+// An item whose status just changed (Claude asked, finished, a PR opened) flashes once where it shows.
+const seenDot = new Map(), changedAt = new Map();
+function noteChanges() {
+  for (const it of data.items) {
+    const k = key(it), d = dotOf(it);
+    if (seenDot.has(k) && seenDot.get(k) !== d) changedAt.set(k, Date.now());
+    seenDot.set(k, d);
+  }
+}
+const flash = (it) => (Date.now() - (changedAt.get(key(it)) || 0) < 4000 ? " flash" : "");
 
 // Its open PR still targets a branch that merged: it must move to the base before it merges.
 const stacked = (it) => !!it.base && it.base !== "-" && /^(open|draft)$/.test(it.prstate);
@@ -258,7 +268,7 @@ function railRow(it, g) {
   const a = it._q ? ["", "Remove", "unqueue"] : g === "ready" || g === "needs" || g === "working" ? action(it) : null;
   const note = it._q ? `<span class="why">#${it._q} in the queue: starts when a slot frees up</span>` : whyLine(it);
   const age = g === "needs" || it._q ? ago(it.session === "stalled" ? it.active : it.since) : "";
-  return `<div class="rrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+  return `<div class="rrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}${flash(it)}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${prChip(it)}${who(it)}${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note}</span>
     ${b ? busyView(it) : (a ? actBtn(a) : "") + peek(it, a)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
@@ -294,7 +304,7 @@ function target(items) {
 function itemRow(it) {
   const b = busy.get(key(it)), k = dotOf(it);
   const tip = [it.id, it.title, facts(it, true), why(it)].filter(Boolean).join(" · ");
-  return `<div class="irow${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
+  return `<div class="irow${b ? " busy" : ""}${flash(it)}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
     ${dot(k)}<span class="i-id">${esc(it.id)}</span><span class="i-main"><span class="i-title">${esc(it.title)}</span>${k === "need" || k === "review" ? whyLine(it) : ""}</span>
     ${stageTag(it)}${busyView(it)}${prChip(it)}${who(it)}${b ? "" : peek(it)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
@@ -432,7 +442,7 @@ function inScope(it) {
 function card(it) {
   const a = action(it), k = col(it), b = busy.get(key(it)), f = facts(it);
   const meta = (f ? `<span class="facts" title="Size · target version">${f}</span>` : "") + prChip(it) + who(it);
-  return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+  return `<article class="card${b ? " busy" : ""}${flash(it)}${it.session === "waiting" ? " wait" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     <div class="c-top">${dot(dotOf(it))}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
     <div class="c-title">${esc(it.title)}</div>
     ${whyLine(it, "c-why")}
@@ -488,6 +498,7 @@ function notify(groups) {
 }
 
 function render() {
+  noteChanges();
   const groups = railGroups();
   const attention = groups[0][2].length;
   document.title = attention ? `(${attention}) Yay board` : "Yay board";
