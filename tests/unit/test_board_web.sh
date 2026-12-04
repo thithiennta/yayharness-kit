@@ -69,6 +69,13 @@ test_board_web_runs_a_sprint_through_yayh() { # P-11
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"id":"R-2"}' "$B/api/run/skip")" 'isn'
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -X POST "$B/api/run/stop")" '"ok":true'
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -X POST "$B/api/run/continue")" '"ok":true'
+  # P-13: the run's journal, newest last, at most 50 lines.
+  mkdir -p "$YAY_HOME/runs"
+  for n in $(seq 1 55); do printf '2026-12-04T10:%02d:00Z\tR-2\tbrainstorm\t-\tfree\tbrainstorm\tauto\tline %s\n' "$((n % 60))" "$n"; done > "$YAY_HOME/runs/alpha.log"
+  out="$(curl -s -H "X-Yay-Token: $TOK" "$B/api/run/log")"
+  assert_contains "$out" '{"time":"2026-12-04T10:55:00Z","id":"R-2","stage":"brainstorm","pr":"-","session":"free","action":"brainstorm","kind":"auto","reason":"line 55"}'
+  assert_not_contains "$out" '"line 5"' "only the last 50"
+  assert_eq 401 "$(_code "$B/api/run/log")" "the token is needed"
   _web_stop
 }
 

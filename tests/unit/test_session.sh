@@ -13,6 +13,7 @@ case "\$1" in
   kill-window) n="\${3#*:=}"; awk -F '\t' -v n="\$n" '\$2 != n' "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
   move-window) n="\${3#*:=}"; t="\${5%:}"; awk -F '\t' -v OFS='\t' -v n="\$n" -v t="\$t" '\$2 == n { \$1 = t } { print }' "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
   list-panes) printf '%%1\n' ;;
+  capture-pane) cat "$T_TMP/pane" 2>/dev/null ;;
   has-session) [ -f "\$W" ] && awk -F '\t' -v s="\${3#=}" '\$1 == s { f = 1 } END { exit !f }' "\$W"; exit ;;
   kill-session) awk -F '\t' -v s="\${3#=}" '\$1 != s' "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
 esac
