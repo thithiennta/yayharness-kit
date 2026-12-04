@@ -67,7 +67,7 @@ Done means:
     - each fix's `bug:` is the notes line, and its `how:` is `TODO`.
     - headings and alt texts are `TODO` too (`## TODO {#p-4} [Pro]`): they need merchant words.
   - It prints the item table: kind, id, tier, title, number of shots.
-- [ ] T4 **Run: every shot in one call**, `yayh whats-new run <v> [--only=<id,…>] [--no-before] [--keep-site]` in `plugins/yay/lib/whatsnew.sh` (new, from T2), plus `plugins/yay/templates/whats-new/shoot.mjs` (new) [size: M] [after: T3] [tier: deep]
+- [x] T4 **Run: every shot in one call**, `yayh whats-new run <v> [--only=<id,…>] [--no-before] [--keep-site]` in `plugins/yay/lib/whatsnew.sh` (new, from T2), plus `plugins/yay/templates/whats-new/shoot.mjs` (new) [size: M] [after: T3] [tier: deep]
   - Order:
     1. refuse while `shots.tsv` has a `TODO`;
     2. the `previous` zip, `site --fresh`, then shoot the `before` rows (skipped with `--no-before` or when there are none);
@@ -77,7 +77,7 @@ Done means:
     6. stop the site unless `--keep-site`.
   - `shoot.mjs`, one browser per phase:
     - It logs in once per role and goes to `path`.
-    - It runs `steps`, a short inline list: `click=<css>;fill=<css>:<text>;wait=<css>`.
+    - It runs `steps`, a short inline list: `click=<css>;fill=<css>:<text>;wait=<css>;goto=<path>;press=<key>` (`fill` splits at the first `:`, so its CSS can't contain one).
     - It draws a red 3 px overlay box around `mark`, then saves a JPEG cropped to `crop` (plus 24 px padding), or the viewport when there's no `crop`.
     - FAIL when a selector matches nothing, when the page shows error text (the regex at `templates/release/themes-page.spec.ts:8`), or on HTTP ≥ 400.
   - The contact sheet: in the same browser, a thumbnail grid (id and phase under each, before/after next to each other) saved as `sheet.jpg`.

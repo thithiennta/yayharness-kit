@@ -167,3 +167,73 @@ yay_whatsnew_prepare() {
   done <<<"$items"
   printf 'files\t%s/shots.tsv\t%s/page.md\n' "$dir" "$dir"
 }
+
+# _wn_shoot <args...>: templates/whats-new/shoot.mjs from the e2e folder (for its Playwright);
+# stdout is its FAIL/WARN lines, stderr goes to $log. Returns its exit code.
+_wn_shoot() {
+  local e2e tmp rc=0
+  e2e="$(yay_repo_root)/$(yay_e2e_dir)"; tmp="$e2e/.yay-release/whats-new"
+  rm -rf "$tmp"; mkdir -p "$tmp"; cp "$YAY_KIT_ROOT/templates/whats-new/shoot.mjs" "$tmp/"
+  (cd "$e2e" && node "$tmp/shoot.mjs" "$@" 2>>"$log") || rc=$?
+  rm -rf "$tmp"; rmdir "$e2e/.yay-release" 2>/dev/null || true
+  return $rc
+}
+
+# yay_whatsnew_run <v> [--only=<id,…>] [--no-before] [--keep-site]: every shot of shots.tsv on the
+# release site (the previous zip for the before rows, then <v> in place), the log scan and sheet.jpg.
+# Prints only FAIL/WARN lines and a summary. Exit 1 on a FAIL, 3 when the site can't run.
+yay_whatsnew_run() {
+  local v="" only="" nobefore="" keep="" a dir out log rows bad prev zip phase res rc
+  local site wpenv url folder main n=0 f fails="" fatal=0
+  for a in "$@"; do
+    case "$a" in
+      --only=*) only="${a#--only=}" ;; --no-before) nobefore=1 ;; --keep-site) keep=1 ;;
+      -*) yay_die "usage: yayh whats-new run <version> [--only=<id,…>] [--no-before] [--keep-site]" ;;
+      *) v="$a" ;;
+    esac
+  done
+  [ -n "$v" ] || yay_die "usage: yayh whats-new run <version> [--only=<id,…>] [--no-before] [--keep-site]"
+  dir="$(_wn_dir "$v")"
+  [ -f "$dir/shots.tsv" ] && [ -f "$dir/page.md" ] || yay_die "no shots.tsv and page.md in $dir: run yayh whats-new prepare $v first"
+  rows="$(awk -F'\t' -v only=",$only," 'NR > 1 && NF && (only == ",," || index(only, "," $1 ","))' "$dir/shots.tsv")"
+  [ -n "$rows" ] || yay_die "no rows in shots.tsv${only:+ for $only}"
+  bad="$(printf '%s\n' "$rows" | awk -F'\t' '{ for (i = 1; i <= 7; i++) if (index($i, "TODO")) { printf "%s%s-%s", (k++ ? ", " : ""), $1, $2; break } }')"
+  [ -z "$bad" ] || yay_die "shots.tsv still has TODO in: $bad"
+  bad="$(printf '%s\n' "$rows" | awk -F'\t' '$2 !~ /^(before|after|setting)$/ || $3 !~ /^(admin|customer|guest)$/ { printf "%s%s-%s", (k++ ? ", " : ""), $1, $2 }')"
+  [ -z "$bad" ] || yay_die "shots.tsv has a phase other than before|after|setting or an as other than admin|customer|guest in: $bad"
+  [ -z "$nobefore" ] || rows="$(printf '%s\n' "$rows" | awk -F'\t' '$2 != "before"')"
+  [ -n "$rows" ] || yay_die "no rows to shoot without the before rows"
+  out="$dir/site"; log="$out/shoot.log"; mkdir -p "$out" "$dir/img"; : > "$log"
+
+  for phase in before after; do
+    if [ "$phase" = before ]; then
+      printf '%s\n' "$rows" | awk -F'\t' '$2 == "before"' > "$out/rows.tsv"
+      [ -s "$out/rows.tsv" ] || continue
+      prev="$(yay_fm_get "$dir/page.md" previous 2>/dev/null || true)"
+      case "$prev" in ""|TODO) yay_die "page.md has no previous: version for the before rows (or use --no-before)" ;; esac
+      zip="$(yay_whatsnew_zip "$prev")" || { printf 'FAIL\tzip\tno zip for %s (--no-before shows the fixes as text)\n' "$prev"; return 1; }
+      _wn_site_up "$zip" "$out" --fresh || return $?
+    else
+      printf '%s\n' "$rows" | awk -F'\t' '$2 != "before"' > "$out/rows.tsv"
+      [ -s "$out/rows.tsv" ] || continue
+      zip="$(yay_whatsnew_zip "$v")" || { printf 'FAIL\tzip\tno zip for %s\n' "$v"; return 1; }
+      _wn_site_up "$zip" "$out" || return $?
+    fi
+    rc=0; res="$(_wn_shoot "$url" "$out/rows.tsv" "$dir/img")" || rc=$?
+    [ -z "$res" ] || printf '%s\n' "$res"
+    if [ "$rc" -ne 0 ] && ! grep -q '^FAIL' <<<"$res"; then
+      res="$(printf 'FAIL\tshoot\tshoot.mjs stopped (see %s)' "$log")"; printf '%s\n' "$res"
+    fi
+    fails="$fails$(printf '%s\n' "$res" | awk -F'\t' '$1 == "FAIL" { print $2 }')"$'\n'
+    n=$((n + $(grep -c . "$out/rows.tsv")))
+  done
+  rm -f "$out/rows.tsv"
+  f="$(printf '%s' "$fails" | sort -u | grep -c . || true)"
+
+  _yay_ui_log_scan "$out" "$folder" | { grep -E '^(FAIL|WARN)' || true; }
+  grep -F "/$folder/" "$out/debug.log" 2>/dev/null | grep -qE 'PHP (Fatal|Parse) error' && fatal=1
+  _wn_shoot --sheet "$dir/img" "$dir/sheet.jpg" || printf 'WARN\tsheet\tno contact sheet (see %s)\n' "$log"
+  [ -n "$keep" ] || (cd "$site" && "$wpenv" stop >/dev/null 2>&1) || true
+  printf 'shots\t%s taken, %s failed\t%s/sheet.jpg\n' "$((n - f))" "$f" "$dir"
+  [ "$f" -eq 0 ] && [ "$fatal" -eq 0 ]
+}

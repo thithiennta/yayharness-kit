@@ -66,3 +66,28 @@ test_prepare_writes_shots_and_draft() {
   echo keep >> "$d/page.md"; "$YAYH" whats-new prepare 1.3.0 >/dev/null
   assert_contains "$(tail -1 "$d/page.md")" keep
 }
+
+test_run_refuses_todo_rows() {
+  export YAY_REPO; YAY_REPO="$(_wrepo)"
+  "$YAYH" whats-new prepare 1.3.0 >/dev/null
+  local s="$YAY_REPO/release/whats-new/1.3.0/shots.tsv" out
+  assert_exit 1 "$YAYH" whats-new run 1.3.0
+  out="$("$YAYH" whats-new run 1.3.0 2>&1 || true)"
+  assert_contains "$out" "P-4-after"; assert_contains "$out" "B-7-before"
+  awk -F'\t' -v OFS='\t' '$1 == "B-7" { $3 = "customer"; $4 = "/my-account/"; $5 = "-"; $6 = "-"; $7 = "-" } 1' "$s" > "$s.new" && mv "$s.new" "$s"
+  out="$("$YAYH" whats-new run 1.3.0 --only=P-5,B-7 2>&1 || true)"
+  assert_contains "$out" "P-5-after"; assert_not_contains "$out" "P-4"; assert_not_contains "$out" "B-7"
+  out="$("$YAYH" whats-new run 1.3.0 --only=P-4 2>&1 || true)"
+  assert_not_contains "$out" "P-5"; assert_not_contains "$out" "B-7"
+}
+
+test_run_skips_without_e2e() {
+  export YAY_REPO; YAY_REPO="$(_wrepo)"
+  "$YAYH" whats-new prepare 1.3.0 >/dev/null
+  local s="$YAY_REPO/release/whats-new/1.3.0/shots.tsv" z
+  z="$YAY_REPO/release/whats-new/zips/fixture-plugin-$("$YAYH" config get editions | grep -v -x -E 'free|lite' | sed -n 1p)-1.2.3.zip"
+  mkdir -p "$(dirname "$z")"; : > "$z"
+  awk -F'\t' -v OFS='\t' '$1 == "B-7" { $3 = "customer"; $4 = "/my-account/"; $5 = "-"; $6 = "-"; $7 = "-" } 1' "$s" > "$s.new" && mv "$s.new" "$s"
+  assert_exit 3 "$YAYH" whats-new run 1.3.0 --only=B-7
+  assert_contains "$("$YAYH" whats-new run 1.3.0 --only=B-7 || true)" "$(printf 'SKIP\twhats-new')"
+}
