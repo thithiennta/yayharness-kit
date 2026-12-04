@@ -20,7 +20,7 @@ if wp plugin is-active woocommerce; then
 		[ -z "$blk" ] || wp config set WP_HTTP_BLOCK_EXTERNAL false --raw
 		wp plugin install wordpress-importer --activate || wp plugin activate wordpress-importer
 		wp import wp-content/plugins/woocommerce/sample-data/sample_products.xml --authors=skip
-		[ -z "$blk" ] || wp config set WP_HTTP_BLOCK_EXTERNAL "$([ "$blk" = 1 ] && echo true || echo false)" --raw
+		[ -z "$blk" ] || wp config set WP_HTTP_BLOCK_EXTERNAL "$(case "$blk" in 1|true) echo true ;; *) echo false ;; esac)" --raw
 	fi
 	cid="$(wp user get customer --field=ID)"
 	if [ "$(wp wc shop_order list --customer="$cid" --user=admin --format=count)" = "0" ]; then
