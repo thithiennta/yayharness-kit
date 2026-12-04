@@ -1,7 +1,7 @@
 ---
 id: P-14
 title: Release page with storefront, setting and before/after shots (/yay:whats-new)
-status: in-progress
+status: done
 from: BS-9
 roadmap:
 design:
