@@ -342,7 +342,8 @@ Versions, changelog, build
   whats-new prev <version>         the release before it
   whats-new zip <version> [edition=e]
                                    that version's zip: the bundle's, the built one, or built from its tag
-  whats-new site <zip> [--fresh]   the release site with the zip, the showcase theme and a sample store
+  whats-new site <zip> [--fresh] [--setup=<file>]
+                                   the release site with the zip, the showcase theme, a sample store and setup.sh
   whats-new stop                   stop that site
   whats-new prepare <version> [--lang=en|vi]
                                    release/whats-new/<v>/shots.tsv and a draft page.md (TODO where the agent

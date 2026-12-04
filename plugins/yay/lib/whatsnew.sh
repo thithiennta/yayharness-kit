@@ -98,15 +98,17 @@ _wn_site_up() {
   fi
   ( wp() { _yay_ui_cli wp "$@"; }
     # shellcheck source=../templates/whats-new/seed.sh
-    . "$YAY_KIT_ROOT/templates/whats-new/seed.sh" ) >"$out/seed.log" 2>&1 \
-    || printf 'WARN\tseed\tthe seed did not finish (see %s)\n' "$out/seed.log"
+    . "$YAY_KIT_ROOT/templates/whats-new/seed.sh"
+    # shellcheck disable=SC1090
+    [ ! -f "${YAY_WN_SETUP:-}" ] || . "$YAY_WN_SETUP" ) >"$out/seed.log" 2>&1 \
+    || printf 'WARN\tseed\tthe seed or setup.sh did not finish (see %s)\n' "$out/seed.log"
   return 0
 }
 
-# yay_whatsnew_site <zip> [--fresh]: start the site for a look around; prints its url.
+# yay_whatsnew_site <zip> [--fresh] [--setup=<file>]: start the site for a look around; prints its url.
 yay_whatsnew_site() {
   local zip="" fresh="" a site wpenv url folder main out
-  for a in "$@"; do case "$a" in --fresh) fresh=1 ;; -*) yay_die "usage: yayh whats-new site <zip> [--fresh]" ;; *) zip="$a" ;; esac; done
+  for a in "$@"; do case "$a" in --fresh) fresh=1 ;; --setup=*) export YAY_WN_SETUP="${a#--setup=}" ;; -*) yay_die "usage: yayh whats-new site <zip> [--fresh] [--setup=<file>]" ;; *) zip="$a" ;; esac; done
   [ -f "$zip" ] || yay_die "usage: yayh whats-new site <zip> [--fresh]"
   out="$(_wn_dir site)"; mkdir -p "$out"
   _wn_site_up "$zip" "$out" "$fresh" || return $?
@@ -170,6 +172,8 @@ yay_whatsnew_prepare() {
     [ -z "$fixes" ] || printf '\n## Fixed\n%s\n' "$fixes" >> "$page"
     [ -f "$dir/shots.tsv" ] || mv "$shots" "$dir/shots.tsv"
     [ -f "$dir/page.md" ] || mv "$page" "$dir/page.md"
+    [ -f "$dir/setup.sh" ] || printf '%s\n' '# The sample data and settings these shots need, as wp commands (wp = WP-CLI on the site).' \
+      '# Runs after the seed on both versions, so keep it safe to repeat.' > "$dir/setup.sh"
     rm -f "$shots" "$page"
   fi
   printf 'kind\tid\ttier\tshots\ttitle\n'
@@ -215,6 +219,7 @@ yay_whatsnew_run() {
   [ -z "$nobefore" ] || rows="$(printf '%s\n' "$rows" | awk -F'\t' '$2 != "before"')"
   [ -n "$rows" ] || yay_die "no rows to shoot without the before rows"
   out="$dir/site"; log="$out/shoot.log"; mkdir -p "$out" "$dir/img"; : > "$log"
+  export YAY_WN_SETUP="$dir/setup.sh"
 
   for phase in before after; do
     if [ "$phase" = before ]; then
