@@ -131,7 +131,9 @@ const isDone = (it) => col(it) === "done";
 const live = (it) => it.session && it.session !== "-";
 const URGENT = /^(waiting|stalled|idle)$/;
 // A session waiting on you; one that finished with its PR open leaves the PR to review, not a turn to take.
-const asks = (it) => URGENT.test(it.session) && !(it.session === "idle" && col(it) === "review");
+// The gate a live run waits on for the item (P-13), or nothing.
+const runGate = (it) => (data.run && data.run.live && data.run.repo === it.repo && data.run.items.find((x) => x.id === it.id && x.state === "waiting")) || null;
+const asks = (it) => (URGENT.test(it.session) && !(it.session === "idle" && col(it) === "review")) || !!runGate(it);
 const failing = (it) => it.ci === "fail" && /^(open|draft)$/.test(it.prstate) && !isDone(it);
 // The roadmap files' order (its priority); items not on the roadmap (plans, bugs) after it.
 const rankOf = (it) => (/^[0-9]+$/.test(it.rank) ? Number(it.rank) : Infinity);
@@ -232,6 +234,8 @@ const stacked = (it) => !!it.base && it.base !== "-" && /^(open|draft)$/.test(it
 
 // Why an item is where it is, in a few words.
 function why(it) {
+  const g = runGate(it);
+  if (g) return g.reason;
   if (it.session === "waiting") return it.ask && it.ask !== "-" ? it.ask : "Asked for a permission or a choice";
   if (it.session === "stalled") return `No activity for ${ago(it.active)}`;
   if (it.session === "idle") return asks(it) ? "Your turn: Claude finished" : `Claude finished: PR #${it.pr} waits for review`;
@@ -336,10 +340,19 @@ function runStrip(r) {
     if (!cur && Date.now() - Date.parse(x.started) > 864e5) return "";
     return `<div class="notice">${dot(cur ? "todo" : "done")}<span>${esc(what)}: ${cur ? `stopped at ${esc(cur.id)}` : "finished"} · ${done} done${skipped ? `, ${skipped} skipped` : ""}</span>${cur ? `<button class="btn sm" data-do="runcontinue">${ic.play}Continue</button>` : ""}</div>`;
   }
-  const wait = cur && cur.state === "waiting";
-  const it = cur && find(r.slug, cur.id);
-  return `<div class="notice${wait ? " t-need" : ""}"${cur ? ` data-repo="${esc(r.slug)}" data-id="${esc(cur.id)}"` : ""}>${dot(wait ? "need" : "work")}<span>${wait ? `Waiting for you at ${esc(cur.id)}: ${esc(cur.reason)}` : `${esc(what)} · ${done}/${x.items.length} done${cur ? ` · ${esc(cur.id)} ${cur.state === "running" ? "running" : "next"}` : ""}`}</span>
-    ${wait && /^accept P-[0-9]+/.test(cur.reason) ? `<button class="btn sm urgent" data-do="runaccept" data-plan="${esc(cur.reason.split(/[ :]/)[1])}">Accept plan</button>` : wait && it && live(it) ? `<button class="btn sm urgent" data-do="jump">${ic.jump}Answer</button>` : ""}${wait ? `<button class="btn sm ghost" data-do="runskip">Skip</button>` : ""}<button class="btn sm ghost" data-do="runstop">${ic.stop}Stop</button></div>`;
+  const work = x.items.filter((i) => i.state === "running").length, waits = x.items.filter((i) => i.state === "waiting");
+  const head = `<div class="notice${waits.length ? " t-need" : ""}">${dot(waits.length ? "need" : "work")}<span>${esc(what)} · ${done}/${x.items.length} done${work ? ` · ${work} working` : ""}${waits.length ? ` · ${waits.length} waiting for you` : ""}</span><button class="btn sm ghost" data-do="runlog">Log</button><button class="btn sm ghost" data-do="runstop">${ic.stop}Stop</button></div>`;
+  return head + waits.map((w) => gateRow(r, w)).join("");
+}
+// One gate of the run: its reason (the advisor's recommendation included) and the button that settles it.
+function gateRow(r, w) {
+  const it = find(r.slug, w.id), pr = (w.reason.match(/\(PR #([0-9]+)\)$/) || [])[1];
+  const b = /^accept P-[0-9]+/.test(w.reason) ? `<button class="btn sm urgent" data-do="runaccept" data-plan="${esc(w.reason.split(/[ :]/)[1])}">Accept plan</button>`
+    : /^its base PR merged/.test(w.reason) && it ? `<button class="btn sm urgent" data-do="retarget">${ic.pr}Retarget</button>`
+    : pr && it ? `<button class="btn sm urgent" data-do="pr">${ic.pr}Open PR</button>`
+    : it && live(it) ? `<button class="btn sm urgent" data-do="jump">${ic.jump}Answer</button>` : "";
+  const [why, rec] = w.reason.split(" · Recommended: ");
+  return `<div class="notice t-need" data-repo="${esc(r.slug)}" data-id="${esc(w.id)}">${dot("need")}<span><b>${esc(w.id)}</b> ${esc(why)}${rec ? `<br><i>Recommended: ${esc(rec)}</i>` : ""}</span>${b}<button class="btn sm ghost" data-do="runskip">Skip</button></div>`;
 }
 // The checkout's base branch lacks commits that are on GitHub (a merged roadmap PR, say): the board reads it.
 function behindLine(r) {
@@ -366,6 +379,12 @@ async function runAsk(r, n, mode) {
       try { await api.run({ ...body, yes: true }); toast(`Run started: ${RUN[mode][0].toLowerCase()}`); } catch (err) { toast(err.message); }
       refresh(true);
     });
+}
+// The run's journal: what it decided for each item and why.
+async function runLogView() {
+  let l;
+  try { l = (await call("GET", "/api/run/log")).log; } catch (err) { return toast(err.message); }
+  ask("What the run decided", l.length ? `<ol class="run-list">${l.map((e) => `<li><b>${esc(e.id)}</b> ${esc(e.time.slice(11, 16))} ${esc(e.action)}${e.kind === "auto" ? "" : ` <i>(${esc(e.kind)})</i>`}: ${esc(e.reason)}</li>`).join("")}</ol>` : "<p>Nothing decided yet.</p>", "Close", () => {});
 }
 async function runDo(op, id) {
   try { await api.runOp(op, id); toast(op === "stop" ? "Run stopped: the sessions stay open" : op === "continue" ? "The run goes on" : "Skipped: the run goes on"); } catch (err) { toast(err.message); }
@@ -737,6 +756,7 @@ function onClick(e) {
   if (b.dataset.do === "pull") return onButton(b, "Pulling…", async () => { try { await api.pull(b.dataset.repo); toast(`Pulled ${repo(b.dataset.repo).name}`); } catch (err) { toast(err.message, null, 9000); } await refresh(true); });
   if (b.dataset.do === "runstop") return ask("Stop the run?", "<p>Nothing new starts. The items' Claude sessions stay open.</p>", "Stop the run", () => runDo("stop"), true);
   if (b.dataset.do === "runcontinue") return runDo("continue");
+  if (b.dataset.do === "runlog") return runLogView();
   if (b.dataset.do === "runaccept") return acceptPlan(b.closest("[data-repo]")?.dataset.repo, b.dataset.plan, b.closest("[data-id]")?.dataset.id);
   if (b.dataset.do === "runskip") return runDo("skip", b.closest("[data-id]")?.dataset.id);
   if (b.dataset.do === "fill") {

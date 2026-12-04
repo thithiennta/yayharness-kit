@@ -136,7 +136,7 @@ Done means:
   - Unit test: one line per decision, and filtering by id.
   - Files: `plugins/yay/lib/run.sh`, `plugins/yay/lib/orchestrate.sh`, `tests/unit/test_run.sh`
 
-- [ ] T7 **Board** in `plugins/yay/board/server.js`, `plugins/yay/board/app.js` [size: M] [after: T6]
+- [x] T7 **Board** in `plugins/yay/board/server.js`, `plugins/yay/board/app.js` [size: M] [after: T6]
   - The run strip lists every working and waiting item, not only one.
   - Each gate goes to Needs you as a card: its reason, its proof link (brainstorm, plan, PR or saved pane) and its buttons:
     - direction → **Answer** (its session);
@@ -147,6 +147,7 @@ Done means:
   - Advice shows as "Recommended: … (advisor)".
   - `GET /api/run/log` returns the last 50 journal lines for a drawer tab.
   - Unit tests for the endpoint.
+  - Changed while building: the strip counts working items and gives each waiting item its own row (gate rows) rather than listing every working one; the journal opens from a **Log** button on the strip instead of a drawer tab; a run's gate also makes the item count as needing you in the rail, with the gate's reason as its why line.
   - Files: `plugins/yay/board/server.js`, `plugins/yay/board/app.js`, `plugins/yay/board/style.css`, `tests/unit/test_board_web.sh`
 
 - [ ] T8 **Docs** in `plugins/yay/reference/board.md`, `plugins/yay/CHANGELOG.md` [size: S] [after: T7] [risk: 1]

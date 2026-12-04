@@ -146,6 +146,12 @@ async function run(body) {
     skips: out.filter((l) => l[0] === "skip").map(([, id, reason]) => ({ id, reason })), chains: out.filter((l) => l[0] === "chain").map(([, id, dep]) => ({ id, dep })) };
 }
 
+// The run's last 50 decisions (yayh session run --log), newest last.
+async function runLog() {
+  const rows = tsv(await yayh(["session", "run", "--log"]).catch(() => ""));
+  return { log: rows.slice(-50).map(([time, id, stage, pr, session, action, kind, reason]) => ({ time, id, stage, pr, session, action, kind, reason })) };
+}
+
 async function runOp(op, body) {
   const id = String((body && body.id) || "");
   if (op === "skip" && !ID.test(id)) throw Object.assign(new Error("bad item id"), { code: 400 });
@@ -194,6 +200,7 @@ async function sessions() {
 const ROUTES = {
   "GET /api/board": (q) => board(q),
   "GET /api/sessions": () => sessions(),
+  "GET /api/run/log": () => runLog(),
   "POST /api/session/start": (q, b) => session("start", b),
   "POST /api/session/jump": (q, b) => session("jump", b),
   "POST /api/session/stop": (q, b) => session("stop", b),
