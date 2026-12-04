@@ -129,7 +129,7 @@ Done means:
   - Unit tests: a stubbed `claude -p` answering two-way (applied), one-way (gate), and garbage (gate "advisor gave no usable answer").
   - Files: `plugins/yay/lib/orchestrate.sh`, `plugins/yay/lib/model.sh`, `plugins/yay/reference/models.md`, `plugins/yay/reference/config.schema.json`, `tests/unit/test_orchestrate.sh`, `tests/unit/test_model.sh`
 
-- [ ] T6 **Journal** in `plugins/yay/lib/run.sh` [size: S] [after: T3]
+- [x] T6 **Journal** in `plugins/yay/lib/run.sh` [size: S] [after: T3]
   - Every decision the loop makes goes to `~/.yay/runs/<slug>.log`, one line each: `time`, `id`, `stage`, `pr state`, `session state`, `action`, `auto|gate|advice`, `reason`.
   - `yayh session run --log [--id=R-n]` prints it.
   - `--status` adds the last decision per item.

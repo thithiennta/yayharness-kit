@@ -190,9 +190,11 @@ EOT
   done
 }
 
-# _yay_orch_set <id> <state> <reason> [tries step stamp]: an items run's row (columns 6-8 kept when not given).
+# _yay_orch_set <id> <state> <reason> [tries step stamp]: an items run's row (columns 6-8 kept when not given). A
+# change of state or reason is a decision: it goes to the journal with the state the rules read ($_ctx).
 _yay_orch_set() {
-  local f; f="$(_yay_run_file)"
+  local f old; f="$(_yay_run_file)"
+  old="$(awk -F '\t' -v i="$1" '$1 == "item" && $2 == i { print $3 "\t" $4 }' "$f")"
   awk -F '\t' -v OFS='\t' -v i="$1" -v s="$2" -v r="${3:--}" -v t="${4:-}" -v st="${5:-}" -v sp="${6:-}" '
     $1 == "item" && $2 == i && ($3 != "skipped" || s == "skipped") {
       $3 = s; $4 = r; if ($5 == "") $5 = "-"
@@ -200,6 +202,27 @@ _yay_orch_set() {
       if (st != "") $7 = st; else if ($7 == "") $7 = "-"
       if (sp != "") $8 = sp; else if ($8 == "") $8 = "-" }
     { print }' "$f" > "$f.$$" && mv "$f.$$" "$f"
+  [ "$old" = "$2	${3:--}" ] || _yay_orch_journal "$1" "$2" "${3:--}"
+}
+
+# _yay_orch_journal <id> <state> <reason>: one line in $YAY_HOME/runs/<slug>.log: time id stage pr session action
+# kind reason (the rule's why when the reason is -).
+_yay_orch_journal() {
+  local slug j c="${_ctx:-}"
+  slug="$(awk -F '\t' 'NR == 1 { print $2 }' "$(_yay_run_file)")"; j="$(yay_home)/runs/$slug.log"
+  [ -n "$c" ] || c="-	-	-	$2	-	-"
+  mkdir -p "$(dirname "$j")"
+  printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$(printf '%s' "$c" | cut -f1-5)" "$([ "$3" != - ] && echo "$3" || printf '%s' "$c" | cut -f6)" >> "$j"
+}
+
+# _yay_orch_log [--id=<R-n>] -> the run's journal (all of it, or one item's lines).
+_yay_orch_log() {
+  local id="" a slug f
+  for a in "$@"; do case "$a" in --id=?*) id="${a#--id=}" ;; *) yay_die "usage: yayh session run --log [--id=<R-n>]" ;; esac; done
+  f="$(_yay_run_file)"; [ -f "$f" ] || yay_die "no run yet"
+  slug="$(awk -F '\t' 'NR == 1 { print $2 }' "$f")"
+  [ -f "$(yay_home)/runs/$slug.log" ] || return 0
+  awk -F '\t' -v i="$id" 'i == "" || $2 == i' "$(yay_home)/runs/$slug.log"
 }
 
 # _yay_orch_prio <stage> -> the closest to merge goes first.
@@ -301,6 +324,7 @@ _yay_orch_tick() {
   | sort -t "$YAY_TAB" -k1,1n -k2,2n)"
   printf '%s\n' "$plan" | while IFS="$YAY_TAB" read -r _ _ id act kind why st art pr sess note tries step cur; do
     [ -n "$id" ] || continue
+    _ctx="$st	$pr	$sess	$act	$kind	$why"
     case "$act" in
       gone) _yay_orch_set "$id" waiting "it is no longer on the roadmap" "$tries" ;;
       done) _yay_orch_set "$id" done - ;;
@@ -353,6 +377,7 @@ _yay_orch_advise_step() {
     none) _yay_orch_set "$id" waiting "the advisor gave no usable answer: open its session and see" "$tries"; return 0 ;;
   esac
   act="${a%%	*}"; a="${a#*	}"; door="${a%%	*}"; awhy="${a#*	}"
+  _ctx="$(printf '%s' "${_ctx:-}" | cut -f1-3)	$act	advice	$awhy ($door)"
   if [ "$door" = one-way ] || [ "${act#gate:}" != "$act" ] || [ "$act" = advise ]; then
     _yay_orch_set "$id" waiting "$why · Recommended: $act (advisor): $awhy" "$tries"; return 0
   fi
@@ -375,14 +400,19 @@ _yay_run_spawn() {
 }
 
 # yay_run_sprint <brainstorm|plan|build|items> --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]
-#   | --status | --stop | --skip | --continue | --loop | --tick
+#   | --status | --log [--id=] | --stop | --skip | --continue | --loop | --tick
 yay_run_sprint() {
   local mode="${1:-}" a scope="" repo_arg="" yes="" repo slug sel f id
   local usage="usage: yayh session run brainstorm|plan|build|items --sprint=<n>|--target=<v> [--repo=<slug>] [--yes] | --status | --stop | --skip | --continue"
   f="$(_yay_run_file)"
   case "$mode" in
+    --log|--log=*) shift; _yay_orch_log "$@"; return ;;
     --status)
       [ ! -f "$f" ] || cat "$f"
+      # The last decision on each item of an items run.
+      [ ! -f "$f" ] || awk -F '\t' 'NR == 1 { print $2 }' "$f" | while read -r a; do
+        [ ! -f "$(yay_home)/runs/$a.log" ] || awk -F '\t' -v OFS='\t' '{ l[$2] = $1 OFS $6 OFS $8; if (!(($2) in o)) { o[$2] = ++n; ids[n] = $2 } } END { for (k = 1; k <= n; k++) print "last", ids[k], l[ids[k]] }' "$(yay_home)/runs/$a.log"
+      done
       printf 'live\t%s\n' "$(_yay_run_live && echo yes || echo no)"; return ;;
     --loop) _yay_run_loop; return ;;
     --tick) ( _yay_run_lock; yay_run_tick ) || true; return ;;

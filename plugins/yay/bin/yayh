@@ -102,11 +102,14 @@ Where am I (all work in flight, every worktree)
                                    order; prints item, skip (a teammate's claim or PR, a session open here) and
                                    chain lines (TSV); --yes starts the loop in tmux session yay-run (one per machine).
                                    It waits for you when an item asks or stops short; an item depending on one with
-                                   an open PR builds on that PR's branch
-  session run --status             ~/.yay/run.tsv (run slug repo mode scope started; item id state reason from),
-                                   then live yes|no
-  session run --stop|--skip|--continue
-                                   end the loop (the item sessions stay) / skip the current item / restart the loop
+                                   an open PR builds on that PR's branch. items is the orchestrator: every item at
+                                   once (up to session max), each step chosen by reference/orchestration.md, until its
+                                   PR is ready to merge; it stops only at gates
+  session run --status             ~/.yay/run.tsv (run slug repo mode scope started; item id state reason from
+                                   [tries step stamp artifact advised]), last id time action reason per item, live yes|no
+  session run --log [--id=<R-n>]   the run's journal: time id stage pr session action kind(auto|gate|advice) reason
+  session run --stop|--skip[=<id>]|--continue
+                                   end the loop (the item sessions stay) / skip a waiting item / restart the loop
   session run --loop|--tick        internal: the loop, one pass of it
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)

@@ -238,6 +238,20 @@ test_run_retries_a_stalled_step_once_then_stops_with_its_pane() { # P-13
   assert_eq "0" "$(awk -F '\t' '$2 == "R-1" { print $6 }' "$YAY_HOME/run.tsv")"
 }
 
+test_run_journals_each_decision_once() { # P-13
+  local log; _rrepo; _rone
+  "$YAYH" session run items --sprint=1 --yes >/dev/null
+  "$YAYH" session run --tick >/dev/null; "$YAYH" session run --tick >/dev/null
+  _rbs 3 R-1 open; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null; "$YAYH" session run --tick >/dev/null
+  log="$("$YAYH" session run --log)"
+  assert_eq "R-1	brainstorm	-	free	brainstorm	auto	choosing the skill is a two-way door
+R-1	decide	-	free	gate:pick-direction	gate	pick a direction in its brainstorm" "$(printf '%s\n' "$log" | cut -f2-)" "one line per decision, none for a tick that changed nothing"
+  assert_eq "" "$("$YAYH" session run --log --id=R-9)"
+  assert_eq 2 "$("$YAYH" session run --log --id=R-1 | grep -c .)"
+  assert_contains "$("$YAYH" session run --status)" "last	R-1	" 
+  assert_contains "$("$YAYH" session run --status | grep '^last')" "gate:pick-direction	pick a direction in its brainstorm"
+}
+
 test_run_stacks_an_item_on_its_dependencys_open_pr() { # P-11
   local out; _rrepo
   cat > "$YAY_REPO/docs/roadmap.md" <<'EOT'
