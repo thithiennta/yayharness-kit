@@ -78,9 +78,14 @@ yay_whatsnew_zip() {
 # _wn_site_up <zip> <out> [--fresh]: the release site with <zip> active, the showcase theme
 # and the seed. Sets the caller's site, wpenv, url, folder and main. Returns like _yay_ui_site_up.
 _wn_site_up() {
-  local zip="$1" out="$2" fresh="${3:-}" t
+  local zip="$1" out="$2" fresh="${3:-}" t p ps=""
   t="$(yay_config_get release.showcaseTheme 2>/dev/null || echo brandy)"
-  [ "$(yay_kind)" = theme ] || export YAY_UI_THEMES="https://downloads.wordpress.org/theme/$t.zip"
+  if [ "$(yay_kind)" != theme ]; then
+    export YAY_UI_THEMES="https://downloads.wordpress.org/theme/$t.zip"
+    p="$(yay_config_get release.showcasePlugins 2>/dev/null || { [ "$t" != brandy ] || echo brandy-blocks; })"
+    for p in $p; do ps="$ps${ps:+,}https://downloads.wordpress.org/plugin/$p.zip"; done
+    export YAY_UI_PLUGINS="$ps"
+  fi
   _yay_ui_site_up "$zip" "$out" whats-new --playwright "$([ -n "$fresh" ] || echo --keep-active)" || return $?
   if [ -n "$fresh" ]; then (cd "$site" && "$wpenv" clean development >"$out/wp-env-clean.log" 2>&1) || true; fi
   if [ "$(yay_kind)" = theme ]; then _yay_ui_cli wp theme activate "$folder" >/dev/null || true

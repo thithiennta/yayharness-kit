@@ -299,6 +299,7 @@ _yay_ui_site_up() {
     c.port = Number(process.env.PORT); c.testsEnvironment = false;
     c.config = Object.assign({ WP_MEMORY_LIMIT: "256M" }, c.config, { WP_DEBUG: true, WP_DEBUG_LOG: true, WP_DEBUG_DISPLAY: false });
     if (process.env.YAY_UI_THEMES) c.themes = c.themes.concat(process.env.YAY_UI_THEMES.split(","));
+    if (process.env.YAY_UI_PLUGINS) c.plugins = c.plugins.concat(process.env.YAY_UI_PLUGINS.split(","));
     fs.writeFileSync(process.env.SITE + "/.wp-env.json", JSON.stringify(c, null, 2));
   ' || { printf 'FAIL\t%s\tcannot write the release site config from %s\n' "$label" "$e2e/.wp-env.json"; return 1; }
 

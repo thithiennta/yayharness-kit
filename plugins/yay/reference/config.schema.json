@@ -370,6 +370,11 @@
         "showcaseTheme": {
           "type": "string",
           "description": "wordpress.org theme slug the /yay:whats-new shots are taken on, default brandy"
+        },
+        "showcasePlugins": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "wordpress.org plugin slugs the showcase theme needs, default [\"brandy-blocks\"] with brandy"
         }
       }
     },
