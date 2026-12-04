@@ -4,7 +4,7 @@
 
 ## Unreleased (0.32.0)
 - **A sprint run now keeps every item moving and stops only where a person decides** (P-13, from BS-8). `yayh session run items` (**Run → Finish each item**) used to take one item at a time until its PR opened. Now it works on every item at once, up to `yayh session max`. It picks each step from a rule table you can read and change (`reference/orchestration.md`, `yayh session rules`), and follows each PR until it is ready to merge:
-  - **By itself:** failing checks and bot comments get a follow-up step (new `/yay:implement P-<n> --pr`), a clean rebase too, and a stalled step one more try.
+  - **By itself:** failing checks and bot comments get a follow-up step (new `/yay:implement P-<n> --pr`), a moved base is merged in when that is clean (never a rebase or force-push), and a stalled step gets one more try.
   - **It stops at:** a brainstorm's direction, accepting a plan, a person's review comments, a conflict, retargeting, the merge, and a step that failed twice (its session's last lines saved in `~/.yay/runs/`). Other items keep going meanwhile.
   - **At a fork no rule covers,** a one-shot advisor on a stronger model (new model step `advise`, `deep`; change it with `models.steps.advise`) answers: a cheap-to-undo answer is applied, any other becomes the gate's recommendation.
   - Every decision goes to a journal (`yayh session run --log`, **Log** on the board). Each gate shows on the plugin card with its button and **Skip** (`--skip=<id>`), and in Needs you.
