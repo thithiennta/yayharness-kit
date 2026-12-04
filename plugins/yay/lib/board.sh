@@ -127,6 +127,21 @@ _yay_board_prs() {
        (if .state == "OPEN" then ([(.body // "") | scan("<!--\\s*yay:[^>]*-->") | scan("[A-Za-z0-9_-]+:R-[0-9]+")] | unique | if length == 0 then "-" else join(",") end) else "-" end)] | @tsv') 2>/dev/null
 }
 
+# _yay_board_other_prs <repo> -> the open PRs of the plugins its items keep their code in (- repo:) that name
+# one of its items (<this slug>:R-<n>), as _yay_board_prs rows with number <n>@<that slug> and those items.
+_yay_board_other_prs() {
+  local home r p
+  home="$(yay_plugin_slug "$1")"
+  YAY_REPO="$1" yay_roadmap_parse 2>/dev/null | awk -F '\t' '$1 == "K" && $3 == "repo" { print $4 }' | sort -u | while IFS= read -r r; do
+    p="$(YAY_REPO="$1" yay_peer_repo "$r" 2>/dev/null)" || continue
+    _yay_board_prs "$p" | awk -F '\t' -v OFS='\t' -v h="$home" -v s="$r" '
+      { k = split($8, L, ","); ids = ""
+        for (j = 1; j <= k; j++) if (index(L[j], h ":") == 1) ids = ids (ids == "" ? "" : ",") substr(L[j], length(h) + 2)
+        if (ids == "") next
+        $2 = $2 "@" s; $6 = ids; $8 = "-"; print }'
+  done
+}
+
 # Claims: starting an item pushes an empty branch yay/claim/<id>/<login> to origin, so every teammate's
 # board shows who took it before any plan or PR exists. YAY_BOARD_CLAIM=0 turns it off.
 
@@ -229,7 +244,7 @@ yay_board_data() {
         YAY_REPO="$repo" _yay_board_items $today_arg > "$key.tsv.$$" && mv "$key.tsv.$$" "$key.tsv" && printf '%s\n' "$fp" > "$key.fp"
       fi
       if [ -z "${YAY_BOARD_NO_GH:-}" ] && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.gh.tsv")" -ge 120 ]; }; then
-        _yay_board_prs "$repo" > "$key.gh.tsv.$$" && mv "$key.gh.tsv.$$" "$key.gh.tsv"
+        { _yay_board_prs "$repo"; _yay_board_other_prs "$repo"; } > "$key.gh.tsv.$$" && mv "$key.gh.tsv.$$" "$key.gh.tsv"
       fi
       if git -C "$repo" remote get-url origin >/dev/null 2>&1 && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.behind")" -ge 120 ]; }; then
         _yay_board_behind "$repo" > "$key.behind.$$" && mv "$key.behind.$$" "$key.behind"
@@ -278,9 +293,11 @@ EOT
         # Built in a worktree: the checkout keeps the old stage until the PR merges; its open PR says review.
         st = $3; nx = $6
         if ((p in pst) && pst[p] ~ /^(open|draft)$/ && st ~ /^(todo|brainstorm|decide|plan|implement|draft|ready)$/) { st = "in-review"; nx = "gh pr view " p }
-        print slug, $1, $2, st, $4, $5, nx, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11),
+        # A PR in the plugin the item keeps its code in: <n>@<that slug>.
+        pn = p; pr2 = "-"; if ((j = index(p, "@")) > 0) { pn = substr(p, 1, j - 1); pr2 = substr(p, j + 1); if (nx == "gh pr view " p) nx = "gh pr view " pn }
+        print slug, $1, $2, st, $4, $5, nx, pn, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11),
           # An open PR stacked on a branch whose own PR merged: it still targets that branch.
-          ((p in pst) && pst[p] ~ /^(open|draft)$/ && bs[p] != "" && bs[p] != basebr && (bs[p] in gone) && !(bs[p] in live) ? bs[p] : "-")
+          ((p in pst) && pst[p] ~ /^(open|draft)$/ && bs[p] != "" && bs[p] != basebr && (bs[p] in gone) && !(bs[p] in live) ? bs[p] : "-"), pr2
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"

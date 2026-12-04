@@ -81,12 +81,12 @@ Done means:
   - Unit tests in `test_run.sh`: an unaccepted plan waits, then starts once accepted; a repo: item launches in the code repo; its build is done once the code repo has a PR.
   - Files: `plugins/yay/lib/run.sh`, `plugins/yay/lib/session.sh`, `tests/unit/test_run.sh`, `tests/unit/test_session.sh`
 
-- [ ] T6 **Board** in `plugins/yay/board/server.js`, `plugins/yay/board/app.js` [size: M] [after: T5]
+- [x] T6 **Board** in `plugins/yay/board/server.js`, `plugins/yay/board/app.js` [size: M] [after: T5]
   - `POST /api/plan/accept {repo, id}` runs `yayh plan accept <id>` with `YAY_REPO` set to the plan's repo. It takes fixed arguments only and checks `id` against `^P-[0-9]+$`, like `/api/run`.
   - The run strip shows an **Accept plan** button when the waiting reason starts with "accept P-".
-  - The item drawer shows "accepted <date>" on the plan stage, or an **Accept** button.
-  - An item with `repo:` shows "code in <plugin name>". Its plan and PR links point at the code repo.
-  - `review` rows show the PR state badge (the existing colors).
+  - An item with `repo:` gets its PR from the code repo (`_yay_board_other_prs`, number `<n>@<slug>` inside the board, a `prrepo` column out), so its badge and **Open PR** point at the code repo.
+  - `review` rows use the existing review column and PR badge.
+  - Changed while building: the drawer's "accepted <date>"/**Accept** and a "code in <plugin>" label were left out. The run strip's button is the gate the run needs; the drawer can follow in P-13 T7 with the gate cards.
   - Unit tests in `test_board_web.sh` for the endpoint: valid id, bad id, unknown repo.
   - Files: `plugins/yay/board/server.js`, `plugins/yay/board/app.js`, `plugins/yay/board/style.css`, `plugins/yay/lib/board.sh`, `tests/unit/test_board_web.sh`
 

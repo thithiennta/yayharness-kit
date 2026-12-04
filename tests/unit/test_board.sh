@@ -184,6 +184,25 @@ EOS
   assert_contains "$out" "feat/p-4-own	209	-	me	open	R-1	dev	-"
 }
 
+test_board_shows_the_pr_an_item_has_in_the_plugin_its_code_lives_in() {
+  # P-12
+  local p d out; p="$(_bpeers)"; export YAY_REPO="$p/alpha" YAY_BOARD_ME=me
+  awk '{ print } /^### R-2 Gift wrap$/ { print "- repo: beta" }' "$p/alpha/docs/roadmap.md" > "$T_TMP/rm.md" && cp "$T_TMP/rm.md" "$p/alpha/docs/roadmap.md"
+  d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  printf '[{"number":5,"headRefName":"feat/p-3-wrap","baseRefName":"main","author":{"login":"me"},"state":"OPEN","isDraft":false,"body":"<!-- yay: alpha:R-2 P-3 -->"}]' > "$d/prs.json"
+  cat > "$d/gh" <<EOS
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "auth status") exit 0 ;;
+  "pr list") while [ "\$#" -gt 0 ]; do [ "\$1" = --jq ] && exec jq -r "\$2" "$d/prs.json"; shift; done ;;
+esac
+EOS
+  chmod +x "$d/gh"
+  out="$(PATH="$d:$PATH" "$YAYH" board data --today=2026-11-30)"
+  assert_eq "5 open beta" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-2" { print $8, $13, $24 }')" "beta's PR #5, not alpha's"
+  assert_eq "-" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-1" { print $24 }')" "alpha's own items keep PRs from alpha"
+}
+
 test_board_data_links_each_items_files_on_github_once_pushed() {
   local p a out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
   mkdir -p "$a/docs/briefs" "$a/docs/brainstorms"
@@ -233,8 +252,8 @@ esac
 EOT
   chmod +x "$d/gh"; PATH="$d:$PATH"
   out="$("$YAYH" board data --today=2026-11-30)"
-  assert_eq "feat/p-0-first" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-1" { print $NF }')" "its base branch merged"
-  assert_eq "-" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-2" { print $NF }')"
+  assert_eq "feat/p-0-first" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-1" { print $23 }')" "its base branch merged"
+  assert_eq "-" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-2" { print $23 }')"
   assert_exit 1 "$YAYH" board retarget alpha 12
   assert_contains "$("$YAYH" board retarget alpha 12 2>&1)" "feat/p-0-first is not merged yet"
   assert_eq "" "$(cat "$T_TMP/gh.edits" 2>/dev/null)" "nothing changed"

@@ -238,6 +238,7 @@ Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
   roadmap list [--status=s] [--sprint=n|later] [--target=x.y.z]
                                    id, status, size, section, title (TSV)
   roadmap get <R-n> <key>          one bullet's value
+  roadmap repo <R-n>               where the item's plan, branch and PR live: its - repo: plugin, else this repo
   roadmap set <R-n> <key> <value>  replace or add a bullet (status and target are validated;
                                    target none removes it)
   roadmap add "<title>" [sprint=n|later] [size=S|M|L] [target=x.y.z] [why=…] [acceptance=…] [key=value…]
@@ -585,6 +586,7 @@ case "$cmd" in
       evidence) yay_roadmap_evidence ;;
       list) yay_roadmap_list "$@" ;;
       get) [ $# -eq 2 ] || yay_die "usage: yayh roadmap get <R-n> <key>"; yay_roadmap_get "$1" "$2" ;;
+      repo) [ $# -eq 1 ] || yay_die "usage: yayh roadmap repo <R-n>"; yay_roadmap_code_repo "$1" ;;
       set) [ $# -eq 3 ] || yay_die "usage: yayh roadmap set <R-n> <key> <value>"; yay_roadmap_set "$1" "$2" "$3" ;;
       add) [ $# -ge 1 ] || yay_die "usage: yayh roadmap add \"<title>\" [sprint=n|later] [key=value...]"; yay_roadmap_add "$@" ;;
       move) [ $# -eq 2 ] || yay_die "usage: yayh roadmap move <R-n> <n|later>"; yay_roadmap_move "$1" "$2" ;;

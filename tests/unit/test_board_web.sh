@@ -159,6 +159,20 @@ test_board_web_retargets_through_yayh() { # P-11
   _web_stop
 }
 
+test_board_web_accepts_a_plan_through_yayh() {
+  # P-12
+  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
+  local p B a; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"
+  printf -- '---\nid: P-9\ntitle: Wrap\nstatus: ready\nroadmap: R-2\naccepted:\ncreated: 2026-12-04\n---\n## Goal\nWrap.\n\n## Tasks\n- [ ] T1 Wrap - `inc/Wrap.php` (new) [size: S]\n\n## Verify\n- Wraps (unit)\n\n## Risks\nRoll back: revert.\n' > "$a/docs/plans/wrap.md"
+  _web "$(cd "$a" && pwd -P)"; B="http://127.0.0.1:$PORT"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"P-9;rm"}' "$B/api/plan/accept")" "bad plan id"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"P-9","item":"x"}' "$B/api/plan/accept")" "bad item id"
+  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"gamma","id":"P-9"}' "$B/api/plan/accept")" "unknown plugin"
+  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"P-9","item":"R-2"}' "$B/api/plan/accept")" '"ok":true'
+  assert_contains "$(cat "$a/docs/plans/wrap.md")" "accepted: $(date +%Y-%m-%d)"
+  _web_stop
+}
+
 test_board_web_pulls_through_yayh() {
   command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
   local p B; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"

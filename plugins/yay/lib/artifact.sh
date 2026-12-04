@@ -309,7 +309,7 @@ yay_plan_accept() {
   case "$(yay_fm_get "$f" id 2>/dev/null)" in P-*) ;; *) yay_die "plan accept takes a plan (P-<n>)" ;; esac
   case "$(yay_fm_get "$f" status 2>/dev/null)" in draft|ready) ;; *) yay_die "$rel is not draft or ready" ;; esac
   if yay_plan_accepted "$f"; then printf 'accepted\t%s\t%s\n' "$rel" "$(yay_fm_get "$f" accepted)"; return 0; fi
-  if ! out="$(yay_plan_check "$rel" 2>&1)"; then printf '%s\n' "$out"; return 1; fi
+  if ! out="$(yay_plan_check "$rel" 2>&1)"; then printf '%s\n' "$out" >&2; return 1; fi
   who="$(_yay_board_me 2>/dev/null || true)"
   [ -n "$who" ] || who="$(git -C "$root" config user.name 2>/dev/null | tr -cd 'A-Za-z0-9._-')"
   yay_fm_set "$f" status ready >/dev/null
