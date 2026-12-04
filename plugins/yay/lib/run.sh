@@ -88,7 +88,7 @@ _yay_run_select() {
       pr="$(printf '%s\n' "$prs" | awk -F '\t' -v i="$id" -v me="$me" '($5 == "open" || $5 == "draft") && $4 != me && index("," $6 ",", "," i ",") { print "@" $4 " has PR #" $2 " open on it"; exit }')"
       if [ -n "$who" ]; then printf 'skip\t%s\tclaimed by %s\n' "$id" "$who"
       elif [ -n "$pr" ]; then printf 'skip\t%s\t%s\n' "$id" "$pr"
-      elif _yay_session_window "$slug/$id"; then printf 'skip\t%s\tits session is open here\n' "$id"
+      elif [ "$mode" != items ] && _yay_session_window "$slug/$id"; then printf 'skip\t%s\tits session is open here: yayh session stop %s\n' "$id" "$id"
       else printf 'item\t%s\t%s\t%s\n' "$id" "$stage" "$title"; fi
       # Chains: dependencies not built yet, and ones with an open PR to build on.
       { printf '%s,%s\n' "$after" "$waits" | tr ',' '\n' | sed 's|/.*||'
@@ -303,7 +303,9 @@ _yay_orch_decide() {
   if [ "$stamp" != "$cur" ]; then
     case "${stamp%%|*}|$pr" in "$st|checks-pending"|"$st|checks-failing"|"$st|bot-comments"|"$st|behind"|"$st|unknown") ;; *) tries=0 ;; esac
   fi
-  if ! _yay_session_window "$slug/$id"; then sess=gone; fi
+  if ! _yay_session_window "$slug/$id"; then sess=gone
+  # A window no hook reported on yet: yours when the run didn't start it.
+  elif [ -z "$x" ] && [ "$step" = - ]; then sess=idle; fi
   if [ "$sess" = stalled ]; then
     # Quiet hooks aren't proof: a long test run prints but calls no tool. Stalled only when its pane didn't change.
     x="$(tmux capture-pane -p -t "$(_yay_session_of "$slug/$id" 2>/dev/null):=$slug/$id" 2>/dev/null || true)"
@@ -476,7 +478,7 @@ yay_run_sprint() {
   [ -z "$sel" ] || printf '%s\n' "$sel"
   case "
 $sel" in *"
-item	"*) ;; *) yay_die "nothing to $mode in ${scope#--}" ;; esac
+item	"*) ;; *) yay_die "nothing to $mode in ${scope#--}$([ -z "$sel" ] || echo ": every item is skipped above")" ;; esac
   [ -n "$yes" ] || return 0
   _yay_session_need_tmux; _yay_run_lock
   ! _yay_run_live || yay_die "a run is already going (yayh session run --status, yayh session run --stop)"
