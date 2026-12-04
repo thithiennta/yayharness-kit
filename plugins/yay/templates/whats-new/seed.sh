@@ -1,6 +1,8 @@
 # shellcheck shell=bash
 # The /yay:whats-new site's sample store. Sourced by lib/whatsnew.sh with wp() pointed at
-# the release site, after every start, so each step must be safe to repeat.
+# the release site, after every start, so each step must be safe to repeat. A failed step is
+# logged and the rest still run.
+set +e
 
 wp rewrite structure '/%postname%/' --hard
 if wp plugin is-active woocommerce; then
@@ -13,7 +15,7 @@ if wp plugin is-active woocommerce; then
 	wp wc tool run install_pages --user=admin >/dev/null
 	wp wc payment_gateway update cod --enabled=true --user=admin >/dev/null
 	if [ "$(wp post list --post_type=product --format=count)" -lt 5 ]; then
-		wp plugin install wordpress-importer --activate
+		wp plugin install wordpress-importer --activate || wp plugin activate wordpress-importer
 		wp import wp-content/plugins/woocommerce/sample-data/sample_products.xml --authors=skip
 	fi
 	cid="$(wp user get customer --field=ID)"

@@ -79,14 +79,15 @@ yay_whatsnew_zip() {
 # and the seed. Sets the caller's site, wpenv, url, folder and main. Returns like _yay_ui_site_up.
 _wn_site_up() {
   local zip="$1" out="$2" fresh="${3:-}" t
+  t="$(yay_config_get release.showcaseTheme 2>/dev/null || echo brandy)"
+  [ "$(yay_kind)" = theme ] || export YAY_UI_THEMES="https://downloads.wordpress.org/theme/$t.zip"
   _yay_ui_site_up "$zip" "$out" whats-new --playwright "$([ -n "$fresh" ] || echo --keep-active)" || return $?
   if [ -n "$fresh" ]; then (cd "$site" && "$wpenv" clean development >"$out/wp-env-clean.log" 2>&1) || true; fi
   if [ "$(yay_kind)" = theme ]; then _yay_ui_cli wp theme activate "$folder" >/dev/null || true
   else
     _yay_ui_cli wp plugin activate "$folder/$main" >/dev/null || { printf 'FAIL\twhats-new\t%s does not activate\n' "$folder"; return 1; }
-    t="$(yay_config_get release.showcaseTheme 2>/dev/null || echo brandy)"
-    if ! _yay_ui_cli wp theme install "$t" --activate >/dev/null; then
-      printf 'WARN\ttheme\t%s could not be installed, using twentytwentyfive\n' "$t"
+    if ! _yay_ui_cli wp theme activate "$t" >/dev/null; then
+      printf 'WARN\ttheme\t%s could not be downloaded, using twentytwentyfive\n' "$t"
       _yay_ui_cli wp theme activate twentytwentyfive >/dev/null || true
     fi
   fi
