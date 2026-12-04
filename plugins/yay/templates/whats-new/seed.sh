@@ -24,7 +24,7 @@ if wp plugin is-active woocommerce; then
 	fi
 	cid="$(wp user get customer --field=ID)"
 	if [ "$(wp wc shop_order list --customer="$cid" --user=admin --format=count)" = "0" ]; then
-		pid="$(wp post list --post_type=product --posts_per_page=1 --field=ID)"
+		pid="$(wp wc product list --type=simple --per_page=1 --field=id --user=admin)"
 		wp wc shop_order create --customer_id="$cid" --status=completed --user=admin \
 			--line_items="[{\"product_id\":$pid,\"quantity\":1}]" >/dev/null
 	fi
