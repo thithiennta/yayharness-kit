@@ -300,7 +300,7 @@ yay_plan_ready() {
 }
 
 # yay_plan_accept <P-n> -> a person accepts the plan: status ready (when draft) and accepted: <date> <login>,
-# once. The same gate as plan ready. A run builds only accepted plans; no commit, like artifact decide.
+# once. The same gate as plan ready; no commit, like artifact decide.
 yay_plan_accept() {
   local rel root f out who
   root="$(yay_repo_root)"

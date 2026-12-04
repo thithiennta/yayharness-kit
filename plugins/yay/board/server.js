@@ -175,8 +175,7 @@ async function openPr(body) {
   return { ok: true };
 }
 
-// A person accepts a plan (yayh plan accept): a run builds only accepted plans. An item that keeps its code in
-// another plugin (- repo:) has its plan there.
+// Accept a plan (yayh plan accept), in the repo its item's code lives in.
 async function accept(body) {
   const r = await knownRepo(body.repo);
   const id = String(body.id || ""), item = String(body.item || "");

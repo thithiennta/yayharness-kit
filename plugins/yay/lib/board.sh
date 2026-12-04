@@ -103,6 +103,13 @@ _yay_board_items() {
   rm -rf "$t"
 }
 
+# A PR's checks as pass|fail|pending|- (jq, for gh --jq): shared by the board and yay_pr_state.
+YAY_JQ_CI='def ci: ((.statusCheckRollup // []) | map(.conclusion // .state // "PENDING")) as $c
+  | if ($c | length) == 0 then "-"
+    elif any($c[]; . == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "CANCELLED" or . == "ACTION_REQUIRED") then "fail"
+    elif all($c[]; . == "SUCCESS" or . == "NEUTRAL" or . == "SKIPPED") then "pass"
+    else "pending" end;'
+
 # _yay_board_prs <repo> -> branch number ci owner state items base other, one per recent PR, open ones first
 # (ci: pass|fail|pending|-; state: open|draft|merged|closed; items: an open PR's R-ids, from the
 # <!-- yay: … --> line `yayh pr open` writes, else the one R-id its "What and why" names, else -;
@@ -115,12 +122,9 @@ _yay_board_prs() {
         else ([$b | gsub("<!--[\\s\\S]*?-->"; "") | (split("## What and why")[1] // "") | (split("\n## ")[0] // "") | scan("\\bR-[0-9]+\\b")] | unique) as $w
           | if ($w | length) == 1 then $w else [] end end
       | if length == 0 then "-" else join(",") end;
-    sort_by(.state != "OPEN") | .[] | ((.statusCheckRollup // []) | map(.conclusion // .state // "PENDING")) as $c
-    | [.headRefName, (.number | tostring),
-       (if ($c | length) == 0 then "-"
-        elif any($c[]; . == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "CANCELLED" or . == "ACTION_REQUIRED") then "fail"
-        elif all($c[]; . == "SUCCESS" or . == "NEUTRAL" or . == "SKIPPED") then "pass"
-        else "pending" end),
+    '"$YAY_JQ_CI"'
+    sort_by(.state != "OPEN") | .[]
+    | [.headRefName, (.number | tostring), ci,
        .author.login,
        (if .state == "OPEN" then (if .isDraft then "draft" else "open" end) else (.state | ascii_downcase) end),
        (if .state == "OPEN" then items else "-" end), .baseRefName,

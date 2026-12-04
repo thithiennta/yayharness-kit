@@ -217,13 +217,9 @@ yay_pr_state() {
   c="$(yay_home)/cache/pr/$(printf '%s' "$repo" | cksum | cut -d' ' -f1)-$n"
   if [ -f "$c" ] && [ "$(yay_file_age "$c")" -lt 120 ]; then cat "$c"; return 0; fi
   command -v gh >/dev/null 2>&1 || { echo unknown; return 0; }
-  out="$(cd "$repo" && gh pr view "$n" --json state,statusCheckRollup,reviewDecision,baseRefName --jq '
-    ((.statusCheckRollup // []) | map(.conclusion // .state // "PENDING")) as $c
-    | if .state == "MERGED" then "merged" elif .state == "CLOSED" then "closed"
-      else ["open",
-        (if ($c | length) == 0 then "-"
-         elif any($c[]; . == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "CANCELLED" or . == "ACTION_REQUIRED") then "fail"
-         elif all($c[]; . == "SUCCESS" or . == "NEUTRAL" or . == "SKIPPED") then "pass" else "pending" end),
+  out="$(cd "$repo" && gh pr view "$n" --json state,statusCheckRollup,reviewDecision,baseRefName --jq "$YAY_JQ_CI"'
+    if .state == "MERGED" then "merged" elif .state == "CLOSED" then "closed"
+      else ["open", ci,
         (if .reviewDecision == "APPROVED" then "approved" elif .reviewDecision == "CHANGES_REQUESTED" then "changes" else "review" end),
         .baseRefName] | join(" ") end' 2>/dev/null)" || { echo unknown; return 0; }
   case "$out" in

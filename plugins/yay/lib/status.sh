@@ -76,7 +76,7 @@ _yay_st_review() {
   st="$(yay_pr_state "$repo" "$n")"
   case "$st" in open*) ;; *) return 0 ;; esac
   slug=""
-  [ "$repo" = "$here" ] || slug="$(git -C "$repo" remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##')"
+  [ "$repo" = "$here" ] || slug="$(YAY_REPO="$repo" _links_repo_url)"
   printf 'gh pr view %s%s\tPR #%s · %s\n' "$n" "${slug:+ --repo $slug}" "$n" "$(yay_pr_state_words "$st")"
 }
 

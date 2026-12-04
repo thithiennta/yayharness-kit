@@ -850,7 +850,7 @@ EOT
 }
 
 # _yay_queue_in_review <arts> <P-n> [<repo>] -> exit 0 when the finished plan's PR is still open: the work
-# waits on review, not done. A state gh can't read counts as done, as before.
+# waits on review, not done. A state gh can't read counts as done.
 _yay_queue_in_review() {
   local n; n="$(printf '%s\n' "$1" | awk -F '\t' -v p="$2" '$1 == "plan" && $2 == p && $6 ~ /^[0-9]+$/ { print $6; exit }')"
   [ -n "$n" ] || return 1
