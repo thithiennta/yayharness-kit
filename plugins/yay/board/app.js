@@ -133,6 +133,8 @@ const col = (it) => STAGE[it.stage] || "todo";
 const isDone = (it) => col(it) === "done";
 const live = (it) => it.session && it.session !== "-";
 const URGENT = /^(waiting|stalled|idle)$/;
+// A session waiting on you; one that finished with its PR open leaves the PR to review, not a turn to take.
+const asks = (it) => URGENT.test(it.session) && !(it.session === "idle" && col(it) === "review");
 const failing = (it) => it.ci === "fail" && /^(open|draft)$/.test(it.prstate) && !isDone(it);
 // The roadmap files' order (its priority); items not on the roadmap (plans, bugs) after it.
 const rankOf = (it) => (/^[0-9]+$/.test(it.rank) ? Number(it.rank) : Infinity);
@@ -199,7 +201,7 @@ const ago = (iso) => {
 const DOTS = [["need", "needs you"], ["review", "review ready"], ["work", "working"], ["ready", "ready"], ["todo", "to do"], ["done", "done"]];
 function dotOf(it) {
   if (isDone(it)) return "done";
-  if (URGENT.test(it.session) || failing(it)) return "need";
+  if (asks(it) || failing(it)) return "need";
   if (/^(running|open)$/.test(it.session) || taken(it) || col(it) === "build") return "work";
   if (col(it) === "review" || /^(open|draft)$/.test(it.prstate)) return "review";
   return current(it) && startable(it) ? "ready" : "todo";
@@ -213,7 +215,7 @@ const stacked = (it) => !!it.base && it.base !== "-" && /^(open|draft)$/.test(it
 function why(it) {
   if (it.session === "waiting") return it.ask && it.ask !== "-" ? it.ask : "Asked for a permission or a choice";
   if (it.session === "stalled") return `No activity for ${ago(it.active)}`;
-  if (it.session === "idle") return "Your turn: Claude finished";
+  if (it.session === "idle") return asks(it) ? "Your turn: Claude finished" : `Claude finished: PR #${it.pr} waits for review`;
   if (stacked(it)) return `Base PR merged: PR #${it.pr} still targets ${it.base}`;
   if (failing(it)) return `Checks failing on PR #${it.pr}`;
   if (taken(it)) return `Taken: ${takenWhy(it)}`;
@@ -235,10 +237,10 @@ function railGroups() {
   const since = (a, b) => (a.since || "").localeCompare(b.since || "");
   const q = (data.queue || []).filter((x) => !plug || x.repo === plug).map((x, n) => ({ ...(find(x.repo, x.id) || { repo: x.repo, id: x.id, title: "", stage: "todo" }), _q: n + 1, since: x.added }));
   return [
-    ["needs", "Needs you", [...items.filter((i) => URGENT.test(i.session)).sort(since), ...items.filter((i) => (failing(i) || stacked(i)) && !URGENT.test(i.session))]],
+    ["needs", "Needs you", [...items.filter((i) => asks(i)).sort(since), ...items.filter((i) => (failing(i) || stacked(i)) && !asks(i))]],
     ["ready", "Ready", fair(items.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))],
     ["working", "Working", [...items.filter((i) => /^(running|open)$/.test(i.session)), ...q]],
-    ["waiting", "Waiting", items.filter((i) => !live(i) && !failing(i) && (taken(i) || (col(i) === "review" && /^(open|draft)$/.test(i.prstate))))],
+    ["waiting", "Waiting", items.filter((i) => (!live(i) || !asks(i) && i.session === "idle") && !failing(i) && (taken(i) || (col(i) === "review" && /^(open|draft)$/.test(i.prstate))))],
   ];
 }
 
@@ -281,7 +283,7 @@ function target(items) {
 }
 
 function itemRow(it) {
-  const b = busy.get(key(it)), urgent = URGENT.test(it.session) || failing(it) || stacked(it), w = why(it);
+  const b = busy.get(key(it)), urgent = asks(it) || failing(it) || stacked(it), w = why(it);
   const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
   return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
     ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
@@ -350,7 +352,7 @@ async function runDo(op, id) {
 
 function plugCard(r, items) {
   const open = items.filter((i) => i.stage !== "shipped");
-  const hot = open.filter((i) => URGENT.test(i.session)).concat(open.filter((i) => (failing(i) || stacked(i)) && !URGENT.test(i.session)));
+  const hot = open.filter((i) => asks(i)).concat(open.filter((i) => (failing(i) || stacked(i)) && !asks(i)));
   const working = open.filter((i) => /^(running|open)$/.test(i.session));
   const next = fair(open.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))[0];
   const left = open.filter((i) => !isDone(i));
@@ -456,7 +458,7 @@ function picker() {
   const sel = (r) => (chosen ? chosen.includes(r.slug) : false);
   const rows = full.repos.map((r) => {
     const its = full.items.filter((i) => i.repo === r.slug && i.stage !== "shipped");
-    const cur = its.filter((i) => i.sprint === r.current && !isDone(i)).length, hot = its.filter((i) => URGENT.test(i.session)).length;
+    const cur = its.filter((i) => i.sprint === r.current && !isDone(i)).length, hot = its.filter((i) => asks(i)).length;
     return `<label class="pk-row"><input type="checkbox" name="plug" value="${esc(r.slug)}"${sel(r) ? " checked" : ""}><b>${esc(r.name)}</b><span>${hot ? `<em>${hot} need${hot === 1 ? "s" : ""} you</em> · ` : ""}${cur} open in sprint ${esc(r.current || "-")}</span></label>`;
   }).join("");
   return `<form class="picker" id="picker"><h2>Which plugins do you want to see?</h2><p>The board shows only these. Change it any time with <b>Plugins</b> at the top.</p>
@@ -541,7 +543,7 @@ function drawer() {
     <div class="dr-head"><span>${esc(repo(it.repo).name)}</span><b>${esc(it.id)}</b><button class="dr-x" data-do="close" aria-label="Close">×</button></div>
     <h2 class="dr-title">${esc(it.title)}</h2>
     ${meta ? `<p class="dr-meta">${meta}</p>` : ""}
-    ${w ? `<p class="dr-why${URGENT.test(it.session) || failing(it) ? " hot" : ""}">${dot(dotOf(it))}${esc(w)}</p>` : ""}
+    ${w ? `<p class="dr-why${asks(it) || failing(it) ? " hot" : ""}">${dot(dotOf(it))}${esc(w)}</p>` : ""}
     <div class="dr-acts">${b ? busyView(it) : (a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : "") + (live(it) && (!a || a[2] !== "jump") ? `<button class="btn" data-do="jump">${ic.jump}Open session</button>` : "")}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
     <ol class="steps">${steps}</ol>
   </div>`;

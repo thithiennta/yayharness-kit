@@ -242,3 +242,19 @@ test_board_shows_a_checkout_behind_origin_and_pulls_it() {
   git -C "$a" switch -q -c feat/x
   assert_contains "$("$YAYH" board pull alpha 2>&1)" "is not on main"
 }
+
+test_board_data_puts_an_item_built_in_a_worktree_in_review() {
+  local p out d; p="$(_bpeers)"; export YAY_REPO="$p/alpha" YAY_BOARD_ME=me
+  d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  cat > "$d/gh" <<EOS
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "auth status") exit 0 ;;
+  "pr list") printf 'feat/p-5-wrap\t31\tpass\tme\topen\tR-2\tmain\nfeat/p-1-coupons\t12\tpass\talice\tdraft\t-\tmain\n' ;;
+esac
+EOS
+  chmod +x "$d/gh"
+  out="$(PATH="$d:$PATH" "$YAYH" board data --today=2026-11-30)"
+  assert_contains "$(printf '%s\n' "$out" | grep '	R-2	')" "	R-2	in-review	S	Gift wrap	gh pr view 31	31	" "the checkout still says todo; its open PR says review"
+  assert_contains "$(printf '%s\n' "$out" | grep '	R-1	')" "	R-1	continue	" "a plan still being built keeps its stage"
+}

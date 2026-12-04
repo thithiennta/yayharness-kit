@@ -273,7 +273,10 @@ EOT
         if (n && !(pst[p] ~ /^(open|draft)$/)) { p = L[1]; more = n - 1 } else for (j = 1; j <= n; j++) if (L[j] != p) more++
         by = (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] != me) ? own[p] : "-"
         o = (p in own) ? own[p] : ($2 in cl) ? cl[$2] : ($2 in mine) ? me : "-"; sub(/,.*/, "", o)
-        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11),
+        # Built in a worktree: the checkout keeps the old stage until the PR merges; its open PR says review.
+        st = $3; nx = $6
+        if ((p in pst) && pst[p] ~ /^(open|draft)$/ && st ~ /^(todo|brainstorm|decide|plan|implement|draft|ready)$/) { st = "in-review"; nx = "gh pr view " p }
+        print slug, $1, $2, st, $4, $5, nx, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11),
           # An open PR stacked on a branch whose own PR merged: it still targets that branch.
           ((p in pst) && pst[p] ~ /^(open|draft)$/ && bs[p] != "" && bs[p] != basebr && (bs[p] in gone) && !(bs[p] in live) ? bs[p] : "-")
       }' "$prs" "$key.tsv"
