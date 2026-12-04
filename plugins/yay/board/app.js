@@ -558,7 +558,7 @@ function drawer() {
     ${meta ? `<p class="dr-meta">${meta}</p>` : ""}
     ${w ? `<p class="dr-why">${dot(dotOf(it))}${whyLine(it)}</p>` : ""}
     <div class="dr-acts">${b ? busyView(it) : (a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : "") + (live(it) && (!a || a[2] !== "jump") ? `<button class="btn" data-do="jump">${ic.jump}Open session</button>` : "")}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
-    <ol class="steps">${steps}</ol>
+    <ol class="steps k-${dotOf(it)}">${steps}</ol>
   </div>`;
 }
 function drawerRender() {
