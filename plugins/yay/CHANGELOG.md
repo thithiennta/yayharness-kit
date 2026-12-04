@@ -3,6 +3,15 @@
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
 ## Unreleased (0.32.0)
+- **The whole board follows one small design system.**
+  - **Colour:** only for status (red needs you, amber a PR waits, blue working, green done). Links, warnings and slow steps are neutral, and filtering by a plugin no longer turns the bar red.
+  - **Buttons:** one set in two sizes (32 and 28px): primary, outlined, ghost, and red only for Answer. The amber "Write the plan" button is gone.
+  - **Notices:** the run strip, the "behind GitHub" line, the next step and the Needs you bar share one notice style.
+  - **Plugin panels:** a status dot instead of the "Needs you"/"Working" badge.
+  - **Type:** five sizes.
+  - **Corners:** three radii.
+
+  Comes with the plugin update.
 - **Every place an item shows tells the same things the same way.** The list row, the card, the rail and the drawer each show:
   - **status dot**: the only colour, red needs you, amber a PR waits;
   - **why line**: under the title, in the dot's colour;
