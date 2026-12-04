@@ -7,7 +7,7 @@ roadmap:
 design:
 type: feat
 branch: feat/p-12-plan-acceptance-items-in-another-repo-and-pr
-pr:
+pr: 127
 editions: [free, pro]
 created: 2026-12-04
 ---
