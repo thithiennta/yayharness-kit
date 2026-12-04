@@ -105,6 +105,7 @@ The whole suite (**Run** above) is for re-baselining by hand, not a release requ
 | 0.32.0 | 1 | 0.96 (20 of 34 cases) | `code-comments-settings-toggle` 0.83, `design-clickable-mockup` 0.83, `design-draws-statechart` 0.83, `implement-pr-follow-up` 0.83, `plan-keeps-screenshot` 0.83 | 2026-12-04; the 20 cases the gate picked (`/yay:implement` (`--pr`), `/yay:plan`, `/yay:design`, `/yay:go`, `models.md`, `roadmap-extras.md`, `config.md` changed). New: `implement-pr-follow-up` 0.83. Lower: `code-comments-settings-toggle` 0.92 → 0.83, `plan-keeps-screenshot` 0.92 → 0.83. Up: `implement-reversible-no-question` 0.75 → 1.00, `implement-roadmap-item` 0.86 → 1.00, `roadmap-vision-asks-first` 0.83 → 1.00. No re-runs. $10.27. |
 | 0.33.0 | 1 | 0.97 (19 of 35 cases) | `design-clickable-mockup` 0.83, `plan-keeps-screenshot` 0.83, `roadmap-status-readonly` 0.80 | 2026-12-04; the 19 cases the gate picked (`reference/artifacts.md` and `/yay:changelog` changed, plus the new case). New: `whats-new-dry-run` 1.00 (its first run timed out after 85 minutes with no turn, a sandbox hang; re-run once). Lower: `roadmap-status-readonly` 1.00 → 0.80. Up: `design-draws-statechart` 0.83 → 1.00. $8.74. |
 | 0.33.1 | 0 | not needed | — | No case covers skill text that changed since its last score. |
+| 0.34.0 | 0 | not needed | — | No case covers skill text that changed since its last score. |
 
 ## Adding a case
 
