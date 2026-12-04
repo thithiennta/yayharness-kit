@@ -103,14 +103,15 @@ _yay_board_items() {
   rm -rf "$t"
 }
 
-# _yay_board_prs <repo> -> branch number ci owner state items, one per recent PR, open ones first
+# _yay_board_prs <repo> -> branch number ci owner state items base other, one per recent PR, open ones first
 # (ci: pass|fail|pending|-; state: open|draft|merged|closed; items: an open PR's R-ids, from the
-# <!-- yay: … --> line `yayh pr open` writes, else the one R-id its "What and why" names, else -).
+# <!-- yay: … --> line `yayh pr open` writes, else the one R-id its "What and why" names, else -;
+# other: another plugin's items it builds, <slug>:R-<n>, from that line, else -).
 _yay_board_prs() {
   (cd "$1" && gh pr list --state all --limit 200 --json number,headRefName,baseRefName,author,statusCheckRollup,isDraft,state,body --jq '
     def items: (.body // "" | gsub("\r"; "")) as $b
       | ([$b | scan("<!--\\s*yay:[^>]*-->")] | join(" ")) as $m
-      | if $m != "" then [$m | scan("\\bR-[0-9]+\\b")] | unique
+      | if $m != "" then [$m | gsub("[A-Za-z0-9_-]+:R-[0-9]+"; "") | scan("\\bR-[0-9]+\\b")] | unique
         else ([$b | gsub("<!--[\\s\\S]*?-->"; "") | (split("## What and why")[1] // "") | (split("\n## ")[0] // "") | scan("\\bR-[0-9]+\\b")] | unique) as $w
           | if ($w | length) == 1 then $w else [] end end
       | if length == 0 then "-" else join(",") end;
@@ -122,7 +123,8 @@ _yay_board_prs() {
         else "pending" end),
        .author.login,
        (if .state == "OPEN" then (if .isDraft then "draft" else "open" end) else (.state | ascii_downcase) end),
-       (if .state == "OPEN" then items else "-" end), .baseRefName] | @tsv') 2>/dev/null
+       (if .state == "OPEN" then items else "-" end), .baseRefName,
+       (if .state == "OPEN" then ([(.body // "") | scan("<!--\\s*yay:[^>]*-->") | scan("[A-Za-z0-9_-]+:R-[0-9]+")] | unique | if length == 0 then "-" else join(",") end) else "-" end)] | @tsv') 2>/dev/null
 }
 
 # Claims: starting an item pushes an empty branch yay/claim/<id>/<login> to origin, so every teammate's

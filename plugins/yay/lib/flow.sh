@@ -189,7 +189,7 @@ yay_pr_open() {
   # A hidden line naming the roadmap item, so teammates' boards show this PR on it.
   local tagged item=""
   [ "$id" = - ] || { rel="$(yay_artifact_resolve "$id" 2>/dev/null)" && item="$(yay_fm_get "$root/$rel" roadmap 2>/dev/null || true)"; }
-  case "$item" in R-[0-9]*) ;; *) item="" ;; esac
+  case "$item" in R-[0-9]*|*:R-[0-9]*) ;; *) item="" ;; esac
   tagged="$(yay_mktemp)"; cat "$body" > "$tagged"
   [ "$id" = - ] || printf '\n<!-- yay: %s -->\n' "$(printf '%s %s' "$item" "$id" | sed 's/^ //')" >> "$tagged"
   git -C "$root" push -q -u origin "$branch" >&2
@@ -220,6 +220,15 @@ yay_plan_done() {
   case "$id" in P-*) ;; *) yay_die "plan done takes a plan" ;; esac
   yay_fm_set "$f" status done >/dev/null; printf 'set\t%s\tstatus done\n' "$rel"
   item="$(yay_fm_get "$f" roadmap 2>/dev/null || true)"
+  # A plan for another plugin's item (<slug>:R-<n>): that plugin's roadmap gets the built date.
+  case "$item" in *:R-[0-9]*)
+    local home; home="$(yay_peer_repo "${item%%:*}" 2>/dev/null || true)"
+    if [ -n "$home" ] && YAY_REPO="$home" yay_roadmap_get "${item#*:}" status >/dev/null 2>&1; then
+      YAY_REPO="$home" yay_roadmap_set "${item#*:}" built "$(yay_today)" >/dev/null
+      printf 'set\t%s\tbuilt %s\t%s\n' "${item#*:}" "$(yay_today)" "$home"
+    fi
+    item="" ;;
+  esac
   if [ -n "$item" ] && yay_roadmap_get "$item" status >/dev/null 2>&1; then
     other=""
     for a in "$root"/docs/plans/*.md; do

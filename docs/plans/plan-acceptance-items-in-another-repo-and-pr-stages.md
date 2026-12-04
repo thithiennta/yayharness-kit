@@ -53,7 +53,7 @@ Done means:
   - Unit tests with two fixture repos side by side: queue stage, a split plan, an unknown slug, and the home slug written with and without the prefix.
   - Files: `plugins/yay/lib/roadmap.sh`, `plugins/yay/lib/session.sh`, `tests/unit/test_roadmap.sh`
 
-- [ ] T3 **Plans, PRs and done for repo: items** in `plugins/yay/lib/artifact.sh`, `plugins/yay/lib/flow.sh`, `plugins/yay/lib/board.sh` [size: M] [after: T2]
+- [x] T3 **Plans, PRs and done for repo: items** in `plugins/yay/lib/artifact.sh`, `plugins/yay/lib/flow.sh`, `plugins/yay/lib/board.sh` [size: M] [after: T2]
   - `yay_artifact_new plan … roadmap=<slug>:R-<n>` is allowed: it checks that the slug is a peer, instead of checking the local roadmap.
   - `yay_pr_open` tags `<!-- yay: <slug>:R-<n> P-<m> -->` when the plan's roadmap is qualified.
   - `_yay_board_prs` reads `R-<n>` ids, plus `<slug>:R-<n>` ids, from the tag. The qualified ones are kept in a new 8th column, so the item's home board can map them.

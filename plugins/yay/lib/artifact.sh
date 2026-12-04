@@ -44,7 +44,9 @@ yay_artifact_new() {
   editions="$(yay_config_get editions 2>/dev/null | paste -sd, - | sed 's/,/, /g')"
   for kv in "$@"; do
     case "$kv" in
-      from=*) from="${kv#from=}" ;; roadmap=*) roadmap="${kv#roadmap=}" ;;
+      from=*) from="${kv#from=}" ;; roadmap=*) roadmap="${kv#roadmap=}"
+        case "$roadmap" in *:R-[0-9]*) [ "${roadmap%%:*}" = "$(yay_plugin_slug)" ] || yay_peer_repo "${roadmap%%:*}" >/dev/null \
+          || yay_die "roadmap=$roadmap: ${roadmap%%:*} is not a harnessed plugin next to this repo" ;; esac ;;
       type=*) ptype="${kv#type=}" ;; severity=*) severity="${kv#severity=}" ;;
       editions=*) editions="${kv#editions=}" ;; lane=*) lane="${kv#lane=}" ;;
       kind=*) bl_kind="${kv#kind=}" ;; affects=*) affects="${kv#affects=}" ;; default=*) default="${kv#default=}" ;;
@@ -260,11 +262,14 @@ EOF
   # The item's brief (reference/briefs.md): every Done when check should become a Verify check.
   local item want have
   item="$(yay_fm_get "$f" roadmap 2>/dev/null || true)"
+  # An item of another plugin (<slug>:R-<n>, its code lives here): its brief is in that plugin's repo.
+  local brepo=""
+  case "$item" in *:R-[0-9]*) brepo="$(yay_peer_repo "${item%%:*}" 2>/dev/null || true)"; item="${item#*:}" ;; esac
   case "$st:$item" in draft:R-*|ready:R-*|in-progress:R-*)
-    if yay_brief_path "$item" >/dev/null 2>&1; then
-      want="$(yay_brief_checks "$item")"
+    if YAY_REPO="${brepo:-${YAY_REPO:-}}" yay_brief_path "$item" >/dev/null 2>&1; then
+      want="$(YAY_REPO="${brepo:-${YAY_REPO:-}}" yay_brief_checks "$item")"
       have="$(awk '/^## Verify/{on=1; next} /^## /{on=0} on && /^[[:space:]]*([-*]|[0-9]+\.)[[:space:]]+[^[:space:]]/{n++} END{print n+0}' "$f")"
-      [ "$have" -ge "$want" ] || _pw "the brief for $item has $want Done when checks but Verify has $have: add a check for each ($(yay_brief_path "$item"))"
+      [ "$have" -ge "$want" ] || _pw "the brief for $item has $want Done when checks but Verify has $have: add a check for each ($(YAY_REPO="${brepo:-${YAY_REPO:-}}" yay_brief_path "$item"))"
     fi ;;
   esac
   if ! awk '/^## Verify/{on=1; next} /^## /{on=0} on && /[^[:space:]]/ && !/^<!--/ && !/^[[:space:]]*([-*]|[0-9]+\.)[[:space:]]*$/{found=1} END{exit !found}' "$f"; then

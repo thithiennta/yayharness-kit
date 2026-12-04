@@ -161,6 +161,29 @@ EOS
   assert_eq "- -" "$(printf '%s\n' "$out" | awk -F '\t' '$3 == "R-2" { print $17, $18 }')" "a teammate's PR isn't yours"
 }
 
+test_board_prs_keep_another_plugins_items_apart() {
+  # P-12
+  local p d out; p="$(_bpeers)"; export YAY_REPO="$p/beta"
+  d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  cat > "$d/prs.json" <<'EOS'
+[
+ {"number":208,"headRefName":"feat/p-3-gradient","baseRefName":"dev","author":{"login":"me"},"state":"OPEN","isDraft":false,"body":"Gradient.\n\n<!-- yay: alpha:R-2 P-3 -->\n"},
+ {"number":209,"headRefName":"feat/p-4-own","baseRefName":"dev","author":{"login":"me"},"state":"OPEN","isDraft":false,"body":"<!-- yay: R-1 P-4 -->"}
+]
+EOS
+  cat > "$d/gh" <<EOS
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "auth status") exit 0 ;;
+  "pr list") while [ "\$#" -gt 0 ]; do [ "\$1" = --jq ] && exec jq -r "\$2" "$d/prs.json"; shift; done ;;
+esac
+EOS
+  chmod +x "$d/gh"
+  out="$(PATH="$d:$PATH" bash -c 'for l in "$KIT"/lib/*.sh; do . "$l"; done; _yay_board_prs "$YAY_REPO"')"
+  assert_contains "$out" "feat/p-3-gradient	208	-	me	open	-	dev	alpha:R-2" "alpha's item is not beta's R-2"
+  assert_contains "$out" "feat/p-4-own	209	-	me	open	R-1	dev	-"
+}
+
 test_board_data_links_each_items_files_on_github_once_pushed() {
   local p a out; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"; export YAY_REPO="$a"
   mkdir -p "$a/docs/briefs" "$a/docs/brainstorms"

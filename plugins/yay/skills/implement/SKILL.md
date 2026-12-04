@@ -21,6 +21,7 @@ A requirement, or an `R-`/`BS-`/`B-<n>` with no plan from it: follow `${CLAUDE_P
 - **Hard questions only, once, now** (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`), with any carried from step 0: only a decision that's expensive to undo or only the user can make, at most 3 in one AskUserQuestion. Decide the rest in the plan's spirit and list it under **Decided** in the PR.
 
 ## 2. Branch (skip with `--continue`)
+A plan whose `roadmap:` is `<slug>:R-<n>` lives in this repo and builds here; the item's roadmap is in that plugin.
 `yayh start <P-n> [--no-worktree] [--base=<b>]` makes the branch and worktree, carries the plan, its source and its notes in, sets the statuses and commits `docs(plan): P-<n> start …`. Work **only** in the printed worktree from here on. A `conflict` line means an id clashes with the base: renumber this branch's artifact (`yayh id next`, its `id:` and every reference) and rename the branch to match. Settle the notes from step 1 here (`yayh backlog settle …`, with the plan edits), and run `yayh run install` once if the worktree needs it.
 
 ## 3. Task loop
