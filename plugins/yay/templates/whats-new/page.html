@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<style>
+:root{--bg:#fff;--fg:#1f1f1f;--muted:#6b6b6b;--rule:#e6e6e6;--soft:#f6f6f4;--pro:#7c3aed}
+@media (prefers-color-scheme: dark){:root{--bg:#171717;--fg:#e9e9e9;--muted:#9b9b9b;--rule:#2f2f2f;--soft:#202020;--pro:#a78bfa}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:880px;margin:0 auto;padding:48px 20px 72px}
+h1{font-size:32px;line-height:1.2;font-weight:700;margin:0 0 10px}
+.lead{font-size:20px;margin:0 0 12px}
+.legend{color:var(--muted);font-size:14px;margin:0 0 18px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 36px}
+.chips a{font-size:14px;text-decoration:none;color:inherit;border:1px solid var(--rule);border-radius:999px;padding:4px 12px}
+.chips a:hover{background:var(--soft)}
+section{margin:0 0 48px}
+h2{font-size:24px;line-height:1.3;margin:0 0 8px}
+h3{font-size:19px;margin:0 0 6px}
+p{margin:0 0 12px}
+.tier{display:inline-block;vertical-align:middle;font-size:12px;font-weight:600;border:1px solid var(--rule);border-radius:999px;padding:1px 9px;margin-left:6px}
+.tier.pro{color:var(--pro);border-color:var(--pro)}
+.legend .tier{margin:0 4px 0 0}
+figure{margin:0}
+img.zoom{display:block;max-width:100%;border:1px solid var(--rule);border-radius:8px;cursor:zoom-in}
+.result img{width:100%}
+.where{display:flex;gap:16px;align-items:flex-start;background:var(--soft);border-radius:8px;padding:12px 14px;margin-top:14px;font-size:15px}
+.where p{flex:1;margin:0}
+.where span,.how span{font-weight:600}
+.where img.small{width:260px}
+.fix{border:1px solid var(--rule);border-radius:10px;padding:18px;margin:0 0 20px}
+.how{color:var(--muted);font-size:15px}
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.ba figcaption{font-size:14px;font-weight:600;margin-top:6px}
+.ba .text p{background:var(--soft);border-radius:8px;padding:12px;margin:0}
+.foot{color:var(--muted);font-size:14px;border-top:1px solid var(--rule);padding-top:14px}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace}
+#lb{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:24px;cursor:zoom-out}
+#lb.on{display:flex}
+#lb img{max-width:100%;max-height:100%;border-radius:6px}
+@media (max-width:600px){.ba{grid-template-columns:1fr}.where{flex-direction:column}.where img.small{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<h1>{{title}}</h1>
+{{body}}
+</main>
+<div id="lb"><img alt=""></div>
+<script>
+const lb = document.getElementById( 'lb' ), big = lb.querySelector( 'img' );
+document.addEventListener( 'click', ( e ) => {
+	if ( e.target.matches( 'img.zoom' ) ) { big.src = e.target.src; big.alt = e.target.alt; lb.classList.add( 'on' ); }
+	else if ( lb.contains( e.target ) ) lb.classList.remove( 'on' );
+} );
+document.addEventListener( 'keydown', ( e ) => { if ( e.key === 'Escape' ) lb.classList.remove( 'on' ); } );
+</script>
+</body>
+</html>

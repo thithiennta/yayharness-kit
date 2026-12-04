@@ -9,6 +9,7 @@ A Claude Code plugin that gives every Yay WordPress plugin the same harness and 
 /yay:harness-init · /yay:harness-update · /yay:knowledge-init · /yay:knowledge-update
 /yay:issue: an urgent off-roadmap request, clarified and posted as a GitHub issue plus a backlog note
 /yay:cleanup: remove local test sites (wp-env, branchpress, leftover Docker volumes) of merged or deleted work
+/yay:whats-new: a release page for merchants: storefront results, where each setting is, Before/After shots of each fix
 ```
 
 ## What's inside
