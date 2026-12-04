@@ -1,0 +1,28 @@
+# shellcheck shell=bash
+# The /yay:whats-new site's sample store. Sourced by lib/whatsnew.sh with wp() pointed at
+# the release site, after every start, so each step must be safe to repeat.
+
+wp rewrite structure '/%postname%/' --hard
+if wp plugin is-active woocommerce; then
+	wp user get customer >/dev/null 2>&1 || wp user create customer customer@example.com \
+		--role=customer --user_pass=password --first_name=Jane --last_name=Smith
+	wp option update woocommerce_coming_soon no
+	wp option update woocommerce_onboarding_profile '{"skipped":true}' --format=json
+	wp option update woocommerce_default_country 'US:CA'
+	wp option update woocommerce_currency 'USD'
+	wp wc tool run install_pages --user=admin >/dev/null
+	wp wc payment_gateway update cod --enabled=true --user=admin >/dev/null
+	if [ "$(wp post list --post_type=product --format=count)" -lt 5 ]; then
+		wp plugin install wordpress-importer --activate
+		wp import wp-content/plugins/woocommerce/sample-data/sample_products.xml --authors=skip
+	fi
+	cid="$(wp user get customer --field=ID)"
+	if [ "$(wp wc shop_order list --customer="$cid" --user=admin --format=count)" = "0" ]; then
+		pid="$(wp post list --post_type=product --posts_per_page=1 --field=ID)"
+		wp wc shop_order create --customer_id="$cid" --status=completed --user=admin \
+			--line_items="[{\"product_id\":$pid,\"quantity\":1}]" >/dev/null
+	fi
+else
+	wp user get customer >/dev/null 2>&1 || wp user create customer customer@example.com \
+		--role=subscriber --user_pass=password
+fi

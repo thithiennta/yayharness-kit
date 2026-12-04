@@ -37,7 +37,7 @@ Done means:
 - [x] T1 **Release notes keep their ids, hidden**, in `plugins/yay/skills/changelog/SKILL.md` (step 6, Don'ts) and `plugins/yay/reference/artifacts.md` (Release notes) [size: S] [risk: 1]
   - Each New/Improved/Fixed line ends with an HTML comment naming the artifacts it came from: `<!-- P-4 -->`, `<!-- B-7 -->`. Rendered markdown doesn't show it. The readme entry gets none. Never drop or edit an existing id comment.
   - `artifacts.md` Release notes: the id comments and an optional `published:` front-matter key.
-- [ ] T2 **Items, zips, site**, in `plugins/yay/lib/whatsnew.sh` (new), `plugins/yay/templates/whats-new/seed.sh` (new), and the `whats-new)` dispatch + help in `plugins/yay/bin/yayh` [size: M] [risk: 1]
+- [x] T2 **Items, zips, site**, in `plugins/yay/lib/whatsnew.sh` (new), `plugins/yay/templates/whats-new/seed.sh` (new), and the `whats-new)` dispatch + help in `plugins/yay/bin/yayh` [size: M] [risk: 1]
   - `yayh whats-new items <v>`: TSV `kind id tier title`, one row per New/Improved/Fixed line of `docs/releases/<v>.md`.
     - The id comes from the line's id comment. A line without one gets `TODO`.
     - The tier is `Pro` when the line has "(Pro)" (changelog step 2 marks it, `skills/changelog/SKILL.md:35`), else `Free & Pro`.
