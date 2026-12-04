@@ -91,3 +91,28 @@ test_run_skips_without_e2e() {
   assert_exit 3 "$YAYH" whats-new run 1.3.0 --only=B-7
   assert_contains "$("$YAYH" whats-new run 1.3.0 --only=B-7 || true)" "$(printf 'SKIP\twhats-new')"
 }
+
+test_check_fails_and_render_writes_the_page() {
+  local fx="$KIT/../../tests/fixtures/whats-new" d out
+  out="$("$YAYH" whats-new check "$fx/bad")"; assert_exit 1 "$YAYH" whats-new check "$fx/bad"
+  assert_contains "$out" "$(printf 'FAIL\tline 7\tTODO left')"
+  assert_contains "$out" "TODO: no result shot"
+  assert_contains "$out" "setting: no settings path"
+  assert_contains "$out" "setting: img/missing.jpg is missing"
+  assert_contains "$out" "setting: empty alt text"
+  assert_contains "$out" "The review form shows for every order: no before shot or before-text"
+  assert_contains "$("$YAYH" whats-new check "$fx/good")" "$(printf 'PASS\tpage\t1 features, 2 fixes')"
+  d="$T_TMP/wn-good"; rm -rf "$d"; cp -R "$fx/good" "$d"
+  assert_eq "$d/index.html" "$("$YAYH" whats-new render "$d")"
+  out="$(cat "$d/index.html")"
+  assert_contains "$out" '<a href="#stars">Star ratings in the email</a><a href="#fixed">Fixed</a>'
+  assert_contains "$out" '<figcaption>Before (1.4.2)</figcaption>'
+  assert_contains "$out" '<figcaption>After (1.5.0)</figcaption>'
+  assert_contains "$out" 'the email &amp; a &lt;simpler&gt; form.'
+  assert_contains "$out" '<span>Where to turn it on:</span> YayReviews → Settings → Emails'
+  assert_contains "$out" '<p>The order total read 10.02.</p>'
+  sed -i.bak 's/^lang: en/lang: vi/' "$d/page.md"; "$YAYH" whats-new render "$d" >/dev/null
+  out="$(cat "$d/index.html")"
+  assert_contains "$out" '<figcaption>Trước (1.4.2)</figcaption>'
+  assert_contains "$out" 'Bật ở đâu'
+}

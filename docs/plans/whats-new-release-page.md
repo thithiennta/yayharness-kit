@@ -82,7 +82,7 @@ Done means:
     - FAIL when a selector matches nothing, when the page shows error text (the regex at `templates/release/themes-page.spec.ts:8`), or on HTTP ≥ 400.
   - The contact sheet: in the same browser, a thumbnail grid (id and phase under each, before/after next to each other) saved as `sheet.jpg`.
   - Output: only the FAIL and WARN lines, plus one summary line.
-- [ ] T5 **Check and render**, `yayh whats-new check|render <v>` in `plugins/yay/lib/whatsnew.sh` (new, from T2), `plugins/yay/templates/whats-new/render.mjs` (new) and `plugins/yay/templates/whats-new/page.html` (new), with tests in `tests/unit/test_whatsnew.sh` (new) and `tests/fixtures/whats-new/` (new) [size: M] [after: T3]
+- [x] T5 **Check and render**, `yayh whats-new check|render <v>` in `plugins/yay/lib/whatsnew.sh` (new, from T2), `plugins/yay/templates/whats-new/render.mjs` (new) and `plugins/yay/templates/whats-new/page.html` (new), with tests in `tests/unit/test_whatsnew.sh` (new) and `tests/fixtures/whats-new/` (new) [size: M] [after: T3]
   - `page.md` format:
     - a feature is `## <heading> [Pro|Free & Pro]`, its text, `result: img/<f> | <alt>`, and an optional `setting: <path> | img/<f> | <alt>`;
     - `## Fixed` holds `### <title>` blocks with `bug:`, `how:`, `before:` or `before-text:`, and `after:` or `after-text:`;

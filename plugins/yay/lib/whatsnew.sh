@@ -237,3 +237,11 @@ yay_whatsnew_run() {
   printf 'shots\t%s taken, %s failed\t%s/sheet.jpg\n' "$((n - f))" "$f" "$dir"
   [ "$f" -eq 0 ] && [ "$fatal" -eq 0 ]
 }
+
+# yay_whatsnew_page check|render <version|dir>: templates/whats-new/render.mjs on <dir>/page.md.
+yay_whatsnew_page() {
+  local mode="$1" d="${2:-}"
+  [ -n "$d" ] || yay_die "usage: yayh whats-new $mode <version|dir>"
+  [ -d "$d" ] || d="$(_wn_dir "$d")"
+  node "$YAY_KIT_ROOT/templates/whats-new/render.mjs" "$mode" "$d"
+}

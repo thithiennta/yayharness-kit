@@ -351,6 +351,9 @@ Versions, changelog, build
                                    every shots.tsv row on the release site (previous zip, then <version> in place)
                                    into img/, then debug.log and sheet.jpg; prints FAIL/WARN lines and a summary
                                    (exit 1 on a FAIL, 3 when it can't run)
+  whats-new check <version|dir>    page.md: no TODO, every feature a result, every fix a before and an after,
+                                   every image there with alt text (FAIL lines; exit 1 on any)
+  whats-new render <version|dir>   check, then index.html (prints its path)
   wporg site <zip> out=<dir> [--keep] [--no-pcp]
                                    WordPress.org runtime checks on that site: Plugin Check (T1), clean activation
                                    (Q11), lifecycle (Q7), debug.log (Q6), runtime requirements (Q10); writes site.tsv
@@ -677,8 +680,9 @@ case "$cmd" in
       site) yay_whatsnew_site "$@" ;;
       stop) yay_release_ui_stop ;;
       prepare) yay_whatsnew_prepare "$@" ;;
+      check|render) yay_whatsnew_page "$sub" "$@" ;;
       run) yay_whatsnew_run "$@" ;;
-      *) yay_die "usage: yayh whats-new items|prev|zip|site|stop|prepare|run" ;;
+      *) yay_die "usage: yayh whats-new items|prev|zip|site|stop|prepare|run|check|render" ;;
     esac ;;
   wporg)
     sub="${1:-}"; shift || true
