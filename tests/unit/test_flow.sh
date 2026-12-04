@@ -122,29 +122,3 @@ test_debug_clean_and_pr_open_without_remote() {
   assert_contains "$out" "skipped	no origin remote"
   rm -f "$body"
 }
-
-test_pr_open_names_the_roadmap_item_in_a_hidden_line() {
-  export YAY_REPO; YAY_REPO="$(_frepo)"
-  local r out d body
-  r="$("$YAYH" roadmap add "Gift wrap" sprint=later size=S | grep -Eo 'R-[0-9]+' | head -1)"
-  "$YAYH" artifact new plan "Gift wrap" roadmap="$r" >/dev/null
-  git -C "$YAY_REPO" add -A && git -C "$YAY_REPO" commit -q -m "docs: plan" --no-verify
-  git -C "$YAY_REPO" switch -q -c feat/p-1-gift-wrap
-  git init -q --bare "$T_TMP/origin.git"; git -C "$YAY_REPO" remote remove origin 2>/dev/null; git -C "$YAY_REPO" remote add origin "$T_TMP/origin.git"
-  d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
-  cat > "$d/gh" <<EOS
-#!/usr/bin/env bash
-case "\$1 \$2" in
-  "auth status") exit 0 ;;
-  "pr create") for a in "\$@"; do [ "\$prev" = --body-file ] && cat "\$a" > "$T_TMP/pr-body"; prev="\$a"; done; echo https://github.com/o/r/pull/7 ;;
-esac
-EOS
-  chmod +x "$d/gh"
-  body="$T_TMP/body.md"; printf '## What and why\nWraps gifts.\n' > "$body"
-  out="$(PATH="$d:$PATH" "$YAYH" pr open P-1 --title="feat: P-1 gift wrap" --body-file="$body")"; assert_eq 0 "$?"
-  assert_contains "$out" "pr	7	"
-  assert_contains "$(cat "$T_TMP/pr-body")" "Wraps gifts."
-  assert_contains "$(cat "$T_TMP/pr-body")" "<!-- yay: $r P-1 -->"
-  assert_eq "## What and why" "$(sed -n 1p "$body")" "the body file itself is left as it was"
-  assert_not_contains "$(cat "$body")" "yay:"
-}

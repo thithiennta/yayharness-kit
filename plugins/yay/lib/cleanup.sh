@@ -19,7 +19,12 @@ _cleanup_bp_bin() {
 _cleanup_docker_ok() { [ "${_CLEANUP_DOCKER:-}" = running ]; }
 
 # Whole days since a file changed.
-_cleanup_age() { printf '%s\n' "$(( $(yay_file_age "$1") / 86400 ))"; }
+_cleanup_age() {
+  local m now
+  m="$(stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null || echo 0)"
+  now="$(date +%s)"
+  printf '%s\n' "$(( (now - m) / 86400 ))"
+}
 
 _cleanup_size() { # human size of a folder, or -
   [ -d "$1" ] || { echo -; return; }
