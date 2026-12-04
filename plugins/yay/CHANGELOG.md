@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.33.0)
+## 0.33.0 (2026-12-04)
 - **New skill `/yay:whats-new`** (P-14, from BS-9). After a release it makes a private page for merchants: each feature leads with its result on the storefront (or the merchant's screen), a small admin shot with a red box shows where its setting is, and each fix says what was wrong with Before/After shots, taken on the previous release and then on this one. Scripts do the work (`yayh whats-new prepare|run|render`: the shot list, every screenshot in one run on the release UI site with a sample store, a contact sheet, the page), so a run is about 8 agent turns. Needs the e2e setup and Docker. New config keys `release.showcaseTheme` (default `brandy`) and `release.showcasePlugins` (default `brandy-blocks` with Brandy). A release can add its own sample data and settings in `release/whats-new/<v>/setup.sh`, run on both versions. The release UI site now gives WP-CLI 256M, which WooCommerce 11.4 needs. `/yay:release --tag-only` offers it next. Comes with the plugin update.
 - **Release notes keep their ids in hidden comments** (P-14). `/yay:changelog` ends each New/Improved/Fixed bullet in `docs/releases/<v>.md` with `<!-- P-4 -->` or `<!-- B-7 -->`, invisible when rendered, so `/yay:whats-new` knows each line's plan or bug without guessing. Older notes have none: `/yay:whats-new` asks for those ids once.
 
