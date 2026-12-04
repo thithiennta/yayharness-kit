@@ -426,11 +426,12 @@ _yay_run_spawn() {
   printf 'started\t%s\n' "$YAY_RUN_SESSION"
 }
 
-# yay_run_sprint <brainstorm|plan|build|items> --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]
+# yay_run_sprint <brainstorm|plan|build|items|add> --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]
+#   (a run of the same plugin and mode already going, or add: the items join it)
 #   | --status | --log [--id=] | --stop | --skip | --continue | --loop | --tick
 yay_run_sprint() {
-  local mode="${1:-}" a scope="" repo_arg="" yes="" repo slug sel f id
-  local usage="usage: yayh session run brainstorm|plan|build|items --sprint=<n>|--target=<v> [--repo=<slug>] [--yes] | --status | --stop | --skip | --continue"
+  local mode="${1:-}" a scope="" repo_arg="" yes="" repo slug sel f id join=""
+  local usage="usage: yayh session run brainstorm|plan|build|items|add --sprint=<n>|--target=<v> [--repo=<slug>] [--yes] | --status | --stop | --skip | --continue"
   f="$(_yay_run_file)"
   case "$mode" in
     --log|--log=*) shift; _yay_orch_log "$@"; return ;;
@@ -467,6 +468,9 @@ yay_run_sprint() {
       ! _yay_run_live || yay_die "the run is still going (yayh session run --status)"
       _yay_run_spawn; return ;;
     brainstorm|plan|build|items) shift ;;
+    add)
+      shift; _yay_run_live && [ -f "$f" ] || yay_die "no run going: start one with yayh session run items --sprint=<n> --yes"
+      mode="$(awk -F '\t' 'NR == 1 { print $4 }' "$f")"; set -- "$@" "--repo=$(awk -F '\t' 'NR == 1 { print $2 }' "$f")" ;;
     *) yay_die "$usage" ;;
   esac
   for a in "$@"; do
@@ -475,13 +479,22 @@ yay_run_sprint() {
   [ -n "$scope" ] || yay_die "$usage"
   repo="$(_yay_session_repo "$repo_arg")"; slug="$(yay_plugin_slug "$repo")"
   sel="$(_yay_run_select "$repo" "$mode" "$scope")"
+  # A run of the same plugin and mode going: these items join it, minus the ones it already has.
+  if [ -f "$f" ] && _yay_run_live && [ "$(awk -F '\t' 'NR == 1 { print $2 "\t" $4 }' "$f")" = "$slug	$mode" ]; then
+    join=1; sel="$(printf '%s\n' "$sel" | awk -F '\t' 'NR == FNR { if ($1 == "item") have[$2] = 1; next } $0 != "" && !($2 in have)' "$f" -)"
+  fi
   [ -z "$sel" ] || printf '%s\n' "$sel"
   case "
 $sel" in *"
 item	"*) ;; *) yay_die "nothing to $mode in ${scope#--}$([ -z "$sel" ] || echo ": every item is skipped above")" ;; esac
   [ -n "$yes" ] || return 0
   _yay_session_need_tmux; _yay_run_lock
-  ! _yay_run_live || yay_die "a run is already going (yayh session run --status, yayh session run --stop)"
+  if [ -n "$join" ] && _yay_run_live; then
+    printf '%s\n' "$sel" | awk -F '\t' -v OFS='\t' '$1 == "item" { print "item", $2, "todo", "-", "-" } $1 == "skip" { print "item", $2, "skipped", $3, "-" }' >> "$f"
+    awk -F '\t' -v OFS='\t' -v n="${scope#--}" 'NR == 1 { k = n; sub(/=.*/, "", k); $5 = (index($5, k "=") == 1 ? $5 "," substr(n, length(k) + 2) : $5 "," n) } { print }' "$f" > "$f.$$" && mv "$f.$$" "$f"
+    printf 'added\t%s\n' "${scope#--}"; return 0
+  fi
+  ! _yay_run_live || yay_die "a run is already going (yayh session run --status, yayh session run --stop); yayh session run add --sprint=<n> adds to it"
   mkdir -p "$(yay_home)"
   { printf 'run\t%s\t%s\t%s\t%s\t%s\n' "$slug" "$repo" "$mode" "${scope#--}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf '%s\n' "$sel" | awk -F '\t' -v OFS='\t' '$1 == "item" { print "item", $2, "todo", "-", "-" } $1 == "skip" { print "item", $2, "skipped", $3, "-" }'

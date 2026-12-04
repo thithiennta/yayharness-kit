@@ -375,7 +375,7 @@ async function runAsk(r, n, mode) {
     <ol class="run-list">${p.items.map((i) => `<li><b>${esc(i.id)}</b> ${esc(i.title)}${chain(i.id)}</li>`).join("")}</ol>
     ${p.skips.length ? `<p>Skipped: ${p.skips.map((s) => `${esc(s.id)} (${esc(s.reason)})`).join(", ")}</p>` : ""}`,
     "Start the run", async () => {
-      try { await api.run({ ...body, yes: true }); toast(`Run started: ${RUN[mode][0].toLowerCase()}`); } catch (err) { toast(err.message); }
+      try { const res = await api.run({ ...body, yes: true }); toast(res.added ? "Added to the run going" : `Run started: ${RUN[mode][0].toLowerCase()}`); } catch (err) { toast(err.message); }
       refresh(true);
     });
 }

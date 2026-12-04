@@ -2,6 +2,9 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.34.0)
+- **Add a sprint to the run going.** `yayh session run add --sprint=<n> --yes` (or `--target=<v>`) adds that sprint's items to the run already going, in its mode, so a second sprint no longer means stopping the first. Starting the same plugin's run in the same mode on another sprint does the same (on the board, **Run → Finish each item** says "Added to the run going"); a run of another plugin or mode still has to wait. Items the run already has aren't added twice. Comes with the plugin update; nothing to run.
+
 ## 0.33.1 (2026-12-04)
 - **A sprint run takes items whose session is already open.** `yayh session run items` used to skip an item with its tmux session open ("its session is open here"), so a sprint whose items all had sessions left open ended with "nothing to items in sprint=3". It now takes them: while the session is yours and idle, the item waits for you ("a session you opened is idle: finish or close it") and goes on by itself once you close it; the run never types into it. The one-step runs (`brainstorm`, `plan`, `build`) still skip such an item, now naming `yayh session stop <id>`, and "nothing to …" says every item was skipped. Comes with the plugin update; nothing to run.
 

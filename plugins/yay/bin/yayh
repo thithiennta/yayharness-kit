@@ -105,7 +105,10 @@ Where am I (all work in flight, every worktree)
                                    It waits for you when an item asks or stops short; an item depending on one with
                                    an open PR builds on that PR's branch. items is the orchestrator: every item at
                                    once (up to session max), each step chosen by reference/orchestration.md, until its
-                                   PR is ready to merge; it stops only at gates
+                                   PR is ready to merge; it stops only at gates. With a run of the same plugin and
+                                   mode going, --yes adds the items it doesn't have yet (prints added scope)
+  session run add --sprint=<n>|--target=<v> [--yes]
+                                   add a sprint's (or target's) items to the run going, in its mode
   session run --status             ~/.yay/run.tsv (run slug repo mode scope started; item id state reason from
                                    [tries step stamp artifact advised]), last id time action reason per item, live yes|no
   session run --log [--id=<R-n>]   the run's journal: time id stage pr session action kind(auto|gate|advice) reason
