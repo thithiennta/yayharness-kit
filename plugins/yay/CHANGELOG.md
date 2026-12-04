@@ -3,6 +3,15 @@
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
 ## Unreleased (0.32.0)
+- **Every place an item shows tells the same things the same way.** The list row, the card, the rail and the drawer each show:
+  - **status dot**: the only colour, red needs you, amber a PR waits;
+  - **why line**: under the title, in the dot's colour;
+  - **stage**: grey, in the columns' words (Brainstorm, Plan, Build, Review);
+  - **PR**: `#n` with its checks (✓ ✗ ●), purple once merged;
+  - **You** or an avatar;
+  - **size · version**.
+
+  Cards gain the dot and the why line; the coloured PR badges, the Claude pill and the blue "You" are gone. Comes with the plugin update.
 - **Open session brings up that item's window.** iTerm2 can't raise one tmux session's window, so for a session that already had a window the board showed whichever iTerm2 window was in front. It now reopens the session in a new window in front and closes its old one; Claude keeps running and the conversation is all there. Comes with the plugin update.
 - **A session asking a question shows the question, not "needs your permission".** Claude Code also sends a permission notice when it asks you something, and it replaced the question on the board and in a run's waiting reason. The question now stays. Comes with the plugin update.
 - **An item built in a worktree shows as in review once its PR is open.** The checkout keeps the item's old stage (its brainstorm and plan live on the PR branch until it merges), so the board showed R-n as To do and "needs you" with a Brainstorm button. Now an open PR naming an item that hasn't started building moves it to Review with **Open PR**, and a session that finished there waits under Waiting ("Claude finished: PR #n waits for review") instead of Needs you. Comes with the plugin update.
