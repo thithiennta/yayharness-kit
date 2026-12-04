@@ -2,8 +2,9 @@
 const COLS = [["todo", "To do"], ["bs", "Brainstorm"], ["plan", "Plan"], ["build", "Build"], ["review", "Review"], ["done", "Done"]];
 // yayh's stage is the next step; the column is what's already there: a brainstorm (decide, plan),
 // a plan not started (implement), work in progress, a PR.
-const STAGE = { todo: "todo", brainstorm: "todo", decide: "bs", plan: "bs", implement: "plan", draft: "plan", ready: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", review: "review", done: "done", shipped: "done" };
+const STAGE = { todo: "todo", brainstorm: "todo", decide: "bs", plan: "bs", implement: "plan", draft: "plan", ready: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done", shipped: "done" };
 // What's already there, on an item's line: only while it's under way.
+const STEP = { bs: "Brainstormed", plan: "Planned", build: "Building", review: "In review" };
 const FILL = { todo: 0, bs: 0.25, plan: 0.5, build: 0.75, review: 0.9, done: 1 };
 const DAYS = { S: 1, M: 1.5, L: 2.5 };
 const $ = (id) => document.getElementById(id);
@@ -11,15 +12,18 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const fmt = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 const ic = {
   pr: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V6.5A2 2 0 0 0 10 4.5H7.5M9 3 7.5 4.5 9 6"/></svg>',
+  merged: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="8" r="1.5"/><path d="M4 5v6M4 5a5 3 0 0 0 6.5 3"/></svg>',
+  closed: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V8.5M10 3l4 4M14 3l-4 4"/></svg>',
+  draft: '<svg viewBox="0 0 16 16"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 3.5v.5M12 6.5v1M12 9.5v1"/></svg>',
   pass: '<svg class="ci" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></svg>',
   fail: '<svg class="ci" viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>',
   pending: '<svg class="ci" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5"/><path d="M8 5.5V8l1.8 1.2"/></svg>',
   play: '<svg viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z"/></svg>',
   jump: '<svg viewBox="0 0 16 16"><path d="M6 3.5h6.5V10M12.5 3.5 4 12"/></svg>',
   reply: '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h11v6h-6l-3 2.5v-2.5h-2z"/></svg>',
-  warn: '<svg class="i-warn" viewBox="0 0 16 16"><path d="M8 2.5 14 13H2z"/><path d="M8 6.5v3M8 11.3v.2"/></svg>',
   dots: '<svg viewBox="0 0 16 16"><circle cx="3.5" cy="8" r=".9" fill="currentColor"/><circle cx="8" cy="8" r=".9" fill="currentColor"/><circle cx="12.5" cy="8" r=".9" fill="currentColor"/></svg>',
   later: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/></svg>',
+  tag: '<svg viewBox="0 0 16 16"><path d="M2.5 2.5h5l6 6-5 5-6-6z"/><circle cx="5.5" cy="5.5" r=".9" fill="currentColor"/></svg>',
   stop: '<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg>',
   drop: '<svg viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>',
 };
@@ -67,32 +71,12 @@ function track(p) {
   return p.finally(() => { if (--loads === 0) $("bar").hidden = true; });
 }
 
-// An item's action shows on it while it runs, then a tick with what happened while the board catches up.
-// `quick` (an action that changes nothing on the board) clears the tick after a moment without a fresh read.
-async function onCard(it, label, fn, done, quick) {
-  const k = key(it);
-  busy.set(k, { label, t0: Date.now() }); render();
-  try {
-    const r = await track(fn());
-    if (done) { busy.set(k, { label: typeof done === "function" ? done(r) : done, ok: true }); render(); }
-  } catch (err) { toast(err.message); }
-  const shown = new Promise((ok) => setTimeout(ok, 1200));
-  if (quick) { await shown; refresh(); } else await Promise.all([refresh(true), shown]);
-  busy.delete(k); render();
+async function onCard(it, label, fn) {
+  busy.set(key(it), label); render();
+  try { await track(fn()); } catch (err) { toast(err.message); }
+  await refresh(true);
+  busy.delete(key(it)); render();
 }
-const busyView = (it) => {
-  const b = busy.get(key(it));
-  return b ? `<span class="bz${b.ok ? " ok" : ""}" data-k="${esc(key(it))}" role="status">${b.ok ? ic.pass : spin}<span class="bz-l">${esc(b.label)}</span></span>` : "";
-};
-// Every second: a step that takes long says so, and a tooltip whose anchor re-rendered goes away.
-setInterval(() => {
-  busy.forEach((b, k) => {
-    const s = Math.round((Date.now() - b.t0) / 1000);
-    if (b.ok || s < 8) return;
-    document.querySelectorAll(`.bz[data-k="${CSS.escape(k)}"]`).forEach((el) => { el.classList.add("slow"); el.querySelector(".bz-l").textContent = `${b.label} ${s}s`; });
-  });
-  if (tipAt && !tipAt.isConnected) hideTip();
-}, 1000);
 
 async function onButton(b, label, fn) {
   const was = b.innerHTML; b.disabled = true; b.innerHTML = spin + label;
@@ -108,11 +92,6 @@ const api = {
   unqueue: (repo, id) => call("POST", "/api/session/unqueue", { repo, id }),
   session: (op, repo, id, opts) => call("POST", "/api/session/" + op, { repo, id, ...(opts || {}) }),
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
-  accept: (repo, id, item) => call("POST", "/api/plan/accept", { repo, id, item }),
-  run: (body) => call("POST", "/api/run", body),
-  retarget: (repo, pr) => call("POST", "/api/pr/retarget", { repo, pr }),
-  pull: (repo) => call("POST", "/api/pull", { repo }),
-  runOp: (op, id) => call("POST", "/api/run/" + op, id ? { id } : {}),
 };
 
 async function call(method, url, body) {
@@ -130,15 +109,6 @@ const col = (it) => STAGE[it.stage] || "todo";
 const isDone = (it) => col(it) === "done";
 const live = (it) => it.session && it.session !== "-";
 const URGENT = /^(waiting|stalled|idle)$/;
-// The run going on this plugin that sprint n can join (same plugin, not one of its sprints yet), or null.
-const runJoin = (r, n) => {
-  const x = data.run && data.run.live && data.run.repo === r.slug ? data.run : null;
-  const m = x && x.scope.match(/^sprint=(.*)$/);
-  return x && !(m && m[1].split(",").includes(n)) ? x : null;
-};
-const runGate = (it) => (data.run && data.run.live && data.run.repo === it.repo && data.run.items.find((x) => x.id === it.id && x.state === "waiting")) || null;
-// A session waiting on you; one that finished with its PR open leaves the PR to review, not a turn to take.
-const asks = (it) => (URGENT.test(it.session) && !(it.session === "idle" && col(it) === "review")) || !!runGate(it);
 const failing = (it) => it.ci === "fail" && /^(open|draft)$/.test(it.prstate) && !isDone(it);
 // The roadmap files' order (its priority); items not on the roadmap (plans, bugs) after it.
 const rankOf = (it) => (/^[0-9]+$/.test(it.rank) ? Number(it.rank) : Infinity);
@@ -154,8 +124,6 @@ const taken = (it) => !!takenBy(it) && !live(it);
 // Yours: you claimed it, your open PR names it, or a session on this machine works on it.
 const isMine = (it) => it.mine === "yes" || it.mine === "pr" || live(it);
 const YOU = `<span class="you" title="You're on it">You</span>`;
-// Who is on it, the same everywhere: You, else whoever took it or owns it.
-const who = (it) => isMine(it) ? YOU : takenBy(it) ? avatar(takenBy(it)) : it.owner && it.owner !== "-" ? avatar(it.owner) : "";
 const takenWhy = (it) => (it.claim && it.claim !== "-" ? `claimed by @${takenBy(it)}` : `PR #${it.pr} by @${takenBy(it)}`);
 
 // The item's next step, from `yayh next`: what pressing it runs. "" when there's nothing to start.
@@ -179,32 +147,21 @@ function step(it) {
 function action(it) {
   if (it.session === "waiting") return ["answer", ic.reply + "Answer Claude", "jump"];
   if (it.session === "running" || it.session === "stalled") return ["", ic.jump + "Open session", "jump"];
-  if (stacked(it) && !live(it)) return ["", ic.pr + "Retarget PR", "retarget"];
   if (/^gh pr view/.test(it.next)) return ["", ic.pr + (isMine(it) ? "Open PR" : "Review PR"), "pr"];
   const s = taken(it) ? "" : step(it);
   if (live(it)) return s ? ["", ic.play + s, "next"] : ["", ic.jump + "Open session", "jump"];
   return s ? ["", ic.play + s, "start"] : null;
 }
 // An item with a session always has a way into it, next to whatever its main button does.
-// Buttons: btn (32px) or btn sm (28px); primary (one per place), plain (outlined), ghost, urgent (Answer only), icon.
-const actBtn = (a, main) => `<button class="btn sm ${a[0] === "answer" ? "urgent" : main ? "primary" : ""}" data-do="${a[2]}" title="${esc(a[1].replace(/<svg[\s\S]*?<\/svg>/, ""))}">${a[1]}</button>`;
-const peek = (it, a) => (live(it) && (!a || a[2] !== "jump") ? `<button class="btn sm ghost icon" data-do="jump" title="Open session" aria-label="Open the session of ${esc(it.id)}">${ic.jump}</button>` : "");
+const peek = (it, a) => (live(it) && (!a || a[2] !== "jump") ? `<button class="act peek" data-do="jump" title="Open session" aria-label="Open the session of ${esc(it.id)}">${ic.jump}</button>` : "");
 const startable = (it) => (action(it) || [])[2] === "start" && !live(it);
 
 const PRS = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed" };
 const CIS = { pass: "Checks passing", fail: "Checks failing", pending: "Checks running" };
-// The item's PR, the same everywhere: #n with its checks (✓ ✗ ●), purple once merged, grey as a draft.
-const prChip = (it) => {
-  if (!it.pr || it.pr === "-") return "";
-  const st = PRS[it.prstate] ? it.prstate : "open", c = CIS[it.ci] && /^(open|draft)$/.test(st) ? it.ci : "";
-  // A click opens it on GitHub (the row's own click opens the drawer, not a link).
-  const web = (docsOf(it).find((d) => d.kind === "web") || {}).url, tag = web ? "a" : "span";
-  return `<${tag} class="prc ${esc(st)}${c ? " ci-" + c : ""}"${web ? ` href="${esc(`${web}/pull/${encodeURIComponent(it.pr)}`)}" target="_blank" rel="noopener"` : ""} title="${esc(`Pull request #${it.pr}: ${PRS[st].toLowerCase()}${c ? ", " + CIS[c].toLowerCase() : ""}${web ? ". Open on GitHub" : ""}`)}">${c ? ic[c] : ""}#${esc(it.pr)}</${tag}>`
-    + (it.more && it.more !== "-" ? `<span class="prmore" title="More open pull requests name this item">+${esc(it.more)}</span>` : "");
-};
-// Where the item is, in grey: the columns' words. Colour is only for what it needs (its dot and why).
-const stageTag = (it) => (/^(todo|done)$/.test(col(it)) ? "" : `<span class="stg">${COLS.find(([k]) => k === col(it))[1]}</span>`);
-const facts = (it, long) => [it.size && it.size !== "-" ? (long ? "Size " : "") + esc(it.size) : "", it.target && it.target !== "-" ? `v${esc(it.target)}` : ""].filter(Boolean).join(" · ");
+const prBits = (it) => it.pr && it.pr !== "-" ? prBadge(it.pr, PRS[it.prstate] ? it.prstate : "open") + (CIS[it.ci] ? ciBadge(it.ci) : "") + (it.more && it.more !== "-" ? `<span class="prmore" title="More open pull requests name this item">+${esc(it.more)} PR</span>` : "") : "";
+const prBadge = (n, st) => `<span class="prb ${esc(st)}" title="Pull request ${PRS[st] ? PRS[st].toLowerCase() : ""}">${ic[st] || ic.pr}${n === null ? PRS[st] : "#" + esc(n)}</span>`;
+const ciBadge = (c) => `<span class="cib ${c}" title="${CIS[c]}">${ic[c]}</span>`;
+const prLink = (it) => it.pr && it.pr !== "-" ? `<span class="pr-n${failing(it) ? " fail" : ""}" title="Pull request ${esc(it.prstate)}${CIS[it.ci] ? ", " + CIS[it.ci].toLowerCase() : ""}">#${esc(it.pr)}</span>` + (it.more && it.more !== "-" ? `<span class="prmore" title="More open pull requests name this item">+${esc(it.more)}</span>` : "") : "";
 
 const SESS = { running: "Claude working", waiting: "Needs your answer", idle: "Your turn", open: "Session open", stalled: "No activity" };
 const ago = (iso) => {
@@ -217,41 +174,22 @@ const ago = (iso) => {
 const DOTS = [["need", "needs you"], ["review", "review ready"], ["work", "working"], ["ready", "ready"], ["todo", "to do"], ["done", "done"]];
 function dotOf(it) {
   if (isDone(it)) return "done";
-  if (asks(it) || failing(it)) return "need";
+  if (URGENT.test(it.session) || failing(it)) return "need";
   if (/^(running|open)$/.test(it.session) || taken(it) || col(it) === "build") return "work";
   if (col(it) === "review" || /^(open|draft)$/.test(it.prstate)) return "review";
   return current(it) && startable(it) ? "ready" : "todo";
 }
 const dot = (k) => `<i class="dot d-${k}" aria-hidden="true"></i>`;
-// An item whose status just changed (Claude asked, finished, a PR opened) flashes once where it shows.
-const seenDot = new Map(), changedAt = new Map();
-function noteChanges() {
-  for (const it of data.items) {
-    const k = key(it), d = dotOf(it);
-    if (seenDot.has(k) && seenDot.get(k) !== d) changedAt.set(k, Date.now());
-    seenDot.set(k, d);
-  }
-}
-const flash = (it) => (Date.now() - (changedAt.get(key(it)) || 0) < 4000 ? " flash" : "");
-
-// Its open PR still targets a branch that merged: it must move to the base before it merges.
-const stacked = (it) => !!it.base && it.base !== "-" && /^(open|draft)$/.test(it.prstate);
 
 // Why an item is where it is, in a few words.
 function why(it) {
-  const g = runGate(it);
-  if (g) return g.reason;
   if (it.session === "waiting") return it.ask && it.ask !== "-" ? it.ask : "Asked for a permission or a choice";
   if (it.session === "stalled") return `No activity for ${ago(it.active)}`;
-  if (it.session === "idle") return asks(it) ? "Your turn: Claude finished" : `Claude finished: PR #${it.pr} waits for review`;
-  if (stacked(it)) return `Base PR merged: PR #${it.pr} still targets ${it.base}`;
+  if (it.session === "idle") return "Your turn: Claude finished";
   if (failing(it)) return `Checks failing on PR #${it.pr}`;
   if (taken(it)) return `Taken: ${takenWhy(it)}`;
-  if (SESS[it.session]) return SESS[it.session];
-  return col(it) === "review" && /^(open|draft)$/.test(it.prstate) ? `PR #${it.pr} waits for review` : "";
+  return SESS[it.session] || "";
 }
-// Why, in its dot's colour: red when it needs you, amber when a PR waits.
-const whyLine = (it, cls) => { const w = why(it); return w ? `<span class="why w-${dotOf(it)}${cls ? " " + cls : ""}" title="${esc(w)}">${esc(w)}</span>` : ""; };
 
 // One item from each plugin in turn, so "Start next N" moves every plugin, not the first one.
 function fair(list) {
@@ -268,21 +206,21 @@ function railGroups() {
   const since = (a, b) => (a.since || "").localeCompare(b.since || "");
   const q = (data.queue || []).filter((x) => !plug || x.repo === plug).map((x, n) => ({ ...(find(x.repo, x.id) || { repo: x.repo, id: x.id, title: "", stage: "todo" }), _q: n + 1, since: x.added }));
   return [
-    ["needs", "Needs you", [...items.filter((i) => asks(i)).sort(since), ...items.filter((i) => (failing(i) || stacked(i)) && !asks(i))]],
+    ["needs", "Needs you", [...items.filter((i) => URGENT.test(i.session)).sort(since), ...items.filter((i) => failing(i) && !URGENT.test(i.session))]],
     ["ready", "Ready", fair(items.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))],
     ["working", "Working", [...items.filter((i) => /^(running|open)$/.test(i.session)), ...q]],
-    ["waiting", "Waiting", items.filter((i) => (!live(i) || !asks(i) && i.session === "idle") && !failing(i) && (taken(i) || (col(i) === "review" && /^(open|draft)$/.test(i.prstate))))],
+    ["waiting", "Waiting", items.filter((i) => !live(i) && !failing(i) && (taken(i) || (col(i) === "review" && /^(open|draft)$/.test(i.prstate))))],
   ];
 }
 
 function railRow(it, g) {
   const b = busy.get(key(it));
   const a = it._q ? ["", "Remove", "unqueue"] : g === "ready" || g === "needs" || g === "working" ? action(it) : null;
-  const note = it._q ? `<span class="why">#${it._q} in the queue: starts when a slot frees up</span>` : whyLine(it);
+  const note = it._q ? `#${it._q} in the queue: starts when a slot frees up` : g === "waiting" && !taken(it) ? `PR #${it.pr} waits for review` : why(it);
   const age = g === "needs" || it._q ? ago(it.session === "stalled" ? it.active : it.since) : "";
-  return `<div class="rrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}${flash(it)}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${prChip(it)}${who(it)}${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note}</span>
-    ${b ? busyView(it) : (a ? actBtn(a) : "") + peek(it, a)}
+  return `<div class="rrow${it.session === "waiting" ? " wait" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+    ${dot(dotOf(it))}<span class="r-main"><span class="r-head"><span class="r-plug">${esc(repo(it.repo).name)}</span><span class="r-id">${esc(it.id)}</span>${isMine(it) ? YOU : ""}${age ? `<span class="r-age">${age}</span>` : ""}</span><span class="r-title">${esc(it.title)}</span>${note ? `<span class="r-why">${esc(note)}</span>` : ""}</span>
+    ${b ? `<span class="c-busy">${spin}</span>` : (a ? `<button class="act ${a[0]}" data-do="${a[2]}" title="${esc(a[1].replace(/<svg[\s\S]*?<\/svg>/, ""))}">${a[1]}</button>` : "") + peek(it, a)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
@@ -295,7 +233,7 @@ function rail(groups) {
   const fill = on === "ready" && list.length && data.slots ? `<button class="btn fill" data-do="fill" data-n="${Math.min(free || 1, list.length)}" title="Start the top items, one per plugin in turn, or queue them when every slot is busy">${ic.play}${free ? `Start next ${Math.min(free, list.length)}` : "Queue the next one"}</button>` : "";
   const empty = { needs: "Nothing needs you right now.", ready: "Nothing ready in this sprint.", working: "No Claude session working.", waiting: "Nothing waiting on others." }[on];
   return `<aside class="rail"><div class="r-tabs" role="tablist">${groups.map(([k, name, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === on}" class="${k === "needs" && l.length ? "hot" : ""}">${name}<span class="n">${l.length}</span></button>`).join("")}</div>
-    ${fill ? `<div class="r-fill">${fill}</div>` : ""}${on === "working" && data.run && data.run.live ? `<p class="r-run">Run: ${esc(RUN[data.run.mode] ? RUN[data.run.mode][1] : data.run.mode)} ${esc(repo(data.run.repo).name)} ${esc(data.run.scope.replace(/^sprint=/, "Sprint ").replace(/^target=/, "v"))}</p>` : ""}
+    ${fill ? `<div class="r-fill">${fill}</div>` : ""}
     <div class="r-list">${list.slice(0, 40).map((i) => railRow(i, on)).join("") || `<p class="r-empty">${empty}</p>`}</div>
     ${list.length > 40 ? `<p class="r-empty">and ${list.length - 40} more</p>` : ""}
     ${data.slots ? `<p class="r-foot" title="Change it with: yayh session max <n>">Up to ${data.slots.max} sessions at once: ${data.slots.max - data.slots.working > 0 ? `${data.slots.max - data.slots.working} free` : "all busy, new ones queue"}</p>` : ""}</aside>`;
@@ -314,97 +252,22 @@ function target(items) {
 }
 
 function itemRow(it) {
-  const b = busy.get(key(it)), k = dotOf(it);
-  const tip = [it.id, it.title, facts(it, true), why(it)].filter(Boolean).join(" · ");
-  return `<div class="irow${b ? " busy" : ""}${flash(it)}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
-    ${dot(k)}<span class="i-id">${esc(it.id)}</span><span class="i-main"><span class="i-title">${esc(it.title)}</span>${k === "need" || k === "review" ? whyLine(it) : ""}</span>
-    ${stageTag(it)}${busyView(it)}${prChip(it)}${who(it)}${b ? "" : peek(it)}
+  const b = busy.get(key(it)), urgent = URGENT.test(it.session) || failing(it), w = why(it);
+  const tip = [it.id, it.title, it.size && it.size !== "-" ? `size ${it.size}` : "", it.target && it.target !== "-" ? `v${it.target}` : "", w].filter(Boolean).join(" · ");
+  return `<div class="irow${urgent ? " hot" : ""}${b ? " busy" : ""}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}" title="${esc(tip)}">
+    ${dot(dotOf(it))}<span class="i-id">${esc(it.id)}</span><span class="i-title">${esc(it.title)}${urgent && w ? `<span class="i-why">${esc(w)}</span>` : ""}</span>
+    ${STEP[col(it)] ? `<span class="i-stage st-${col(it)}">${STEP[col(it)]}</span>` : ""}${b ? spin : ""}${prLink(it)}${isMine(it) ? YOU : takenBy(it) ? avatar(takenBy(it)) : ""}${b ? "" : peek(it)}
     <button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button>
   </div>`;
 }
 
-// Run a sprint one item at a time (yayh session run): which runs a sprint's items allow, and its strip.
-const RUN = { brainstorm: ["Brainstorm the sprint", "Brainstorming"], plan: ["Plan the sprint", "Planning"], build: ["Build the sprint", "Building"], items: ["Finish each item", "Finishing each item of"] };
-function runModes(rows) {
-  const n = { brainstorm: 0, plan: 0, build: 0, items: 0 };
-  for (const i of rows) {
-    if (!/^R-/.test(i.id) || isDone(i) || col(i) === "review") continue;
-    n.items++;
-    const m = (i.next || "").match(/^\/yay:(brainstorm|plan|implement)\b/);
-    if (m) n[m[1] === "implement" ? "build" : m[1]]++;
-  }
-  return Object.fromEntries(Object.entries(n).filter(([, c]) => c));
-}
-function runStrip(r) {
-  const x = data.run;
-  if (!x || x.repo !== r.slug) return "";
-  const done = x.items.filter((i) => i.state === "done").length, skipped = x.items.filter((i) => i.state === "skipped").length;
-  const cur = x.items.find((i) => i.state !== "done" && i.state !== "skipped");
-  const what = `${RUN[x.mode] ? RUN[x.mode][1] : x.mode} ${x.scope.replace(/^sprint=/, "Sprint ").replace(/^target=/, "v")}`;
-  if (!x.live) {
-    if (!cur && Date.now() - Date.parse(x.started) > 864e5) return "";
-    return `<div class="notice">${dot(cur ? "todo" : "done")}<span>${esc(what)}: ${cur ? `stopped at ${esc(cur.id)}` : "finished"} · ${done} done${skipped ? `, ${skipped} skipped` : ""}</span>${cur ? `<button class="btn sm" data-do="runcontinue">${ic.play}Continue</button>` : ""}</div>`;
-  }
-  const work = x.items.filter((i) => i.state === "running").length, waits = x.items.filter((i) => i.state === "waiting");
-  const head = `<div class="notice${waits.length ? " t-need" : ""}">${dot(waits.length ? "need" : "work")}<span>${esc(what)} · ${done}/${x.items.length} done${work ? ` · ${work} working` : ""}${waits.length ? ` · ${waits.length} waiting for you` : ""}</span><button class="btn sm ghost" data-do="runlog">Log</button><button class="btn sm ghost" data-do="runstop">${ic.stop}Stop</button></div>`;
-  return head + waits.map((w) => gateRow(r, w)).join("");
-}
-// One gate of the run: its reason (the advisor's recommendation included) and the button that settles it.
-function gateRow(r, w) {
-  const it = find(r.slug, w.id), pr = (w.reason.match(/\(PR #([0-9]+)\)$/) || [])[1];
-  const b = /^accept P-[0-9]+/.test(w.reason) ? `<button class="btn sm urgent" data-do="runaccept" data-plan="${esc(w.reason.split(/[ :]/)[1])}">Accept plan</button>`
-    : /^its base PR merged/.test(w.reason) && it ? `<button class="btn sm urgent" data-do="retarget">${ic.pr}Retarget</button>`
-    : pr && it ? `<button class="btn sm urgent" data-do="pr">${ic.pr}Open PR</button>`
-    : it && live(it) ? `<button class="btn sm urgent" data-do="jump">${ic.jump}Answer</button>` : "";
-  const [why, rec] = w.reason.split(" · Recommended: ");
-  return `<div class="notice t-need" data-repo="${esc(r.slug)}" data-id="${esc(w.id)}">${dot("need")}<span><b>${esc(w.id)}</b> ${esc(why)}${rec ? `<br><i>Recommended: ${esc(rec)}</i>` : ""}</span>${b}<button class="btn sm ghost" data-do="runskip">Skip</button></div>`;
-}
-// The checkout's base branch lacks commits that are on GitHub (a merged roadmap PR, say): the board reads it.
-function behindLine(r) {
-  const x = (data.behind || {})[r.slug];
-  return x ? `<div class="notice">${ic.warn}<span>${esc(x.base)} is ${x.n} commit${x.n === 1 ? "" : "s"} behind GitHub: the board shows the old files</span><button class="btn sm" data-do="pull" data-repo="${esc(r.slug)}">Pull</button></div>` : "";
-}
-function runMenu(b) {
-  const r = repo(b.dataset.repo), n = b.dataset.sp;
-  const join = runJoin(r, n), modes = runModes(data.items.filter((i) => i.repo === r.slug && spOf(i) === n));
-  if (join) for (const m of Object.keys(modes)) if (m !== join.mode) delete modes[m];
-  menu(b, [`${r.name} · ${n === "later" ? "Later" : "Sprint " + n}`, ...Object.entries(modes).map(([m, c]) => ({ icon: ic.play, label: `${RUN[m][0]} · ${c}`, run: () => runAsk(r, n, m) }))]);
-}
-async function runAsk(r, n, mode) {
-  const body = { repo: r.slug, mode, sprint: n }, join = runJoin(r, n);
-  let p;
-  toast(`Checking ${r.name}'s ${n === "later" ? "Later items" : "Sprint " + n}…`, null, 60000);
-  try { p = await api.run(body); } catch (err) { return toast(err.message); }
-  $("toast").hidden = true;
-  const chain = (id) => p.chains.filter((c) => c.id === id).map((c) => ` <i>builds on ${esc(c.dep)}</i>`).join("");
-  const many = `${p.items.length} item${p.items.length === 1 ? "" : "s"}`;
-  ask(`${join ? "Add to the run" : RUN[mode][0]}: ${r.name}, ${n === "later" ? "Later" : "Sprint " + n}`,
-    `<p>${join ? `${many} join the run going, alongside its other items.` : mode === "items" ? `${many}, all at once up to your session limit, each in its own Claude session, until each PR is ready to merge. It stops only where you decide.` : `${many}, one at a time, each in its own Claude session. When one asks you something or stops short, the run waits for you.`}</p>
-    <ol class="run-list">${p.items.map((i) => `<li><b>${esc(i.id)}</b> ${esc(i.title)}${chain(i.id)}</li>`).join("")}</ol>
-    ${p.skips.length ? `<p>Skipped: ${p.skips.map((s) => `${esc(s.id)} (${esc(s.reason)})`).join(", ")}</p>` : ""}`,
-    join ? "Add to the run" : "Start the run", async () => {
-      try { const res = await api.run({ ...body, yes: true }); toast(res.added ? "Added to the run going" : `Run started: ${RUN[mode][0].toLowerCase()}`); } catch (err) { toast(err.message); }
-      refresh(true);
-    });
-}
-// The run's journal: what it decided for each item and why.
-async function runLogView() {
-  let l;
-  try { l = (await call("GET", "/api/run/log")).log; } catch (err) { return toast(err.message); }
-  ask("What the run decided", l.length ? `<ol class="run-list">${l.map((e) => `<li><b>${esc(e.id)}</b> ${esc(e.time.slice(11, 16))} ${esc(e.action)}${e.kind === "auto" ? "" : ` <i>(${esc(e.kind)})</i>`}: ${esc(e.reason)}</li>`).join("")}</ol>` : "<p>Nothing decided yet.</p>", "Close", () => {});
-}
-async function runDo(op, id) {
-  try { await api.runOp(op, id); toast(op === "stop" ? "Run stopped: the sessions stay open" : op === "continue" ? "The run goes on" : "Skipped: the run goes on"); } catch (err) { toast(err.message); }
-  refresh(true);
-}
-
 function plugCard(r, items) {
   const open = items.filter((i) => i.stage !== "shipped");
-  const hot = open.filter((i) => asks(i)).concat(open.filter((i) => (failing(i) || stacked(i)) && !asks(i)));
+  const hot = open.filter((i) => URGENT.test(i.session)).concat(open.filter((i) => failing(i) && !URGENT.test(i.session)));
   const working = open.filter((i) => /^(running|open)$/.test(i.session));
   const next = fair(open.filter((i) => current(i) && startable(i) && !failing(i) && !queued(i)))[0];
   const left = open.filter((i) => !isDone(i));
-  const state = hot.length ? "need" : working.length ? "work" : left.length ? "" : "done";
+  const state = hot.length ? ["needs", "Needs you"] : working.length ? ["working", "Working"] : left.length ? ["", ""] : ["done", "Done"];
   const t = target(items);
   const top = hot[0] || working[0] || next;
   const ta = top && (failing(top) && !live(top) ? ["", ic.pr + "Open PR", "pr"] : action(top));
@@ -422,25 +285,23 @@ function plugCard(r, items) {
     const name = n === "later" ? "Later" : n === "-" ? "No sprint" : `Sprint ${n}`;
     const sum = n === "later" || n === "-" ? `${all.length} item${all.length === 1 ? "" : "s"}` : done === all.length ? "Done" : `${done}/${all.length} done`;
     const k = n !== "later" && n !== "-" && done === all.length ? "done" : n === r.current ? "work" : ended ? "need" : "todo";
-    const canRun = n !== "-" && (!(data.run && data.run.live) || (runJoin(r, n) && runModes(rows)[data.run.mode])) && Object.keys(runModes(rows)).length;
-    return `<div class="chunk${isOpen ? " open" : ""}"><div class="ch-bar"><button class="ch-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}"${rows.length ? "" : " disabled"}>
-      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${dot(k)}<b>${name}</b><span>${sum}</span>${sp ? `<span class="ch-dates">${fmt(sp.start)} – ${fmt(sp.end)}${n === r.current ? " · now" : ""}</span>` : ""}</button>${canRun ? `<button class="btn sm ghost" data-do="runmenu" data-repo="${esc(r.slug)}" data-sp="${esc(n)}" aria-haspopup="menu" title="Run this sprint one item at a time">${ic.play}Run</button>` : ""}</div>
+    return `<div class="chunk${isOpen ? " open" : ""}"><button class="ch-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}"${rows.length ? "" : " disabled"}>
+      <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${dot(k)}<b>${name}</b><span>${sum}</span>${sp ? `<span class="ch-dates">${fmt(sp.start)} – ${fmt(sp.end)}${n === r.current ? " · now" : ""}</span>` : ""}</button>
       ${isOpen ? `<div class="ch-list">${rows.map(itemRow).join("")}</div>` : ""}</div>`;
   }).join("");
   const cur = r.sprints.find((x) => x.n === r.current);
   const used = items.filter((i) => i.sprint === r.current && /^R-/.test(i.id)).reduce((s, i) => s + (DAYS[i.size] || 0), 0);
-  return `<section class="pcard${state ? " pc-" + state : ""}">
-    <header class="p-head">${state ? dot(state) : ""}<h2>${esc(r.name)}</h2></header>
+  return `<section class="pcard${state[0] ? " " + state[0] : ""}">
+    <header class="p-head"><h2>${esc(r.name)}</h2>${state[1] ? `<span class="p-state">${state[1]}</span>` : ""}</header>
     <p class="p-target">${t ? `Target ${esc(t.v)} <span>${t.done}/${t.total} done</span>` : "No target version"}</p>
     ${cur ? `<p class="p-sprint">Sprint ${esc(cur.n)} · ${fmt(cur.start)} – ${fmt(cur.end)}<span class="cap${used > r.capacity ? " over" : ""}" title="Planned dev-days against capacity"><span class="cap-bar"><i data-w="${Math.min(100, (used / r.capacity) * 100)}"></i></span>${used}/${r.capacity} days</span></p>` : ""}
-    ${behindLine(r)}${runStrip(r)}
-    ${top ? `<div class="notice${hot[0] ? " t-need" : ""}" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}">${dot(dotOf(top))}<span>${line}</span>${busy.get(key(top)) ? busyView(top) : (ta ? actBtn(ta, true) : "") + peek(top, ta)}</div>` : ""}
+    ${top ? `<div class="p-now ${hot[0] ? "hot" : working[0] ? "work" : ""}" data-repo="${esc(top.repo)}" data-id="${esc(top.id)}"><span>${line}</span>${busy.get(key(top)) ? spin : (ta ? `<button class="act ${ta[0] || "go"}" data-do="${ta[2]}">${ta[1]}</button>` : "") + peek(top, ta)}</div>` : ""}
     ${body || `<p class="p-empty">No items</p>`}
   </section>`;
 }
 
 function renderBoard(groups) {
-  const rank = (s) => (s.includes("pcard pc-need") ? 0 : s.includes("pcard pc-work") ? 1 : s.includes("pcard pc-done") ? 3 : 2);
+  const rank = (s) => (s.includes("pcard needs") ? 0 : s.includes("pcard working") ? 1 : s.includes("pcard done") ? 3 : 2);
   const quiet = [];
   const cards = data.repos.filter((r) => !plug || r.slug === plug).map((r) => {
     const items = data.items.filter((i) => i.repo === r.slug && hit(i));
@@ -469,14 +330,21 @@ function inScope(it) {
   return it.sprint === want;
 }
 function card(it) {
-  const a = action(it), k = col(it), b = busy.get(key(it)), f = facts(it);
-  const meta = (f ? `<span class="facts" title="Size · target version">${f}</span>` : "") + prChip(it) + who(it);
-  return `<article class="card${b ? " busy" : ""}${flash(it)}${it.session === "waiting" ? " wait" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
-    <div class="c-top">${dot(dotOf(it))}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
+  const a = action(it), k = col(it), sess = SESS[it.session], b = busy.get(key(it));
+  const meta = [
+    it.size && it.size !== "-" ? `<span class="size" title="Size">${esc(it.size)}</span>` : "",
+    it.target && it.target !== "-" ? `<span class="ver" title="Target version">${ic.tag}v${esc(it.target)}</span>` : "",
+    prBits(it),
+    sess ? `<span class="claude s-${esc(it.session)}"><i></i>${sess}</span>` : "",
+    taken(it) ? `<span class="pill taken" title="${esc(takenWhy(it))}">Taken by @${esc(takenBy(it))}</span>` : "",
+    isMine(it) ? YOU : it.owner && it.owner !== "-" ? avatar(it.owner) : "",
+  ].join("");
+  return `<article class="card${b ? " busy" : ""}${it.session === "waiting" ? " wait" : ""} st-${k}" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
+    <div class="c-top">${glyph(k)}<span class="c-id">${esc(it.id)}</span><button class="more" data-do="menu" aria-label="Actions for ${esc(it.id)}" aria-haspopup="menu">${ic.dots}</button></div>
     <div class="c-title">${esc(it.title)}</div>
-    ${whyLine(it, "c-why")}
+    ${it.session === "waiting" && it.ask && it.ask !== "-" ? `<div class="c-ask" title="${esc(it.ask)}">${esc(it.ask)}</div>` : ""}
     ${meta ? `<div class="c-row">${meta}</div>` : ""}
-    ${b ? `<div class="c-busy">${busyView(it)}</div>` : a || live(it) ? `<div class="c-act">${a ? actBtn(a) : ""}${peek(it, a)}</div>` : ""}
+    ${b ? `<div class="c-busy">${spin}${esc(b)}</div>` : a || live(it) ? `<div class="c-act">${a ? `<button class="act ${a[0]}" data-do="${a[2]}">${a[1]}</button>` : ""}${peek(it, a)}</div>` : ""}
   </article>`;
 }
 function renderColumns() {
@@ -499,7 +367,7 @@ function picker() {
   const sel = (r) => (chosen ? chosen.includes(r.slug) : false);
   const rows = full.repos.map((r) => {
     const its = full.items.filter((i) => i.repo === r.slug && i.stage !== "shipped");
-    const cur = its.filter((i) => i.sprint === r.current && !isDone(i)).length, hot = its.filter((i) => asks(i)).length;
+    const cur = its.filter((i) => i.sprint === r.current && !isDone(i)).length, hot = its.filter((i) => URGENT.test(i.session)).length;
     return `<label class="pk-row"><input type="checkbox" name="plug" value="${esc(r.slug)}"${sel(r) ? " checked" : ""}><b>${esc(r.name)}</b><span>${hot ? `<em>${hot} need${hot === 1 ? "s" : ""} you</em> · ` : ""}${cur} open in sprint ${esc(r.current || "-")}</span></label>`;
   }).join("");
   return `<form class="picker" id="picker"><h2>Which plugins do you want to see?</h2><p>The board shows only these. Change it any time with <b>Plugins</b> at the top.</p>
@@ -510,7 +378,7 @@ function picker() {
 
 function needsStrip(groups) {
   const hot = data.repos.map((r) => [r, groups[0][2].filter((i) => i.repo === r.slug).length]).filter(([, n]) => n);
-  if (plug) return `<span class="nd-label n-plain">Showing</span><button class="chip on" data-plug="${esc(plug)}" title="Show every plugin"><b>${esc(repo(plug).name)}</b><span>×</span></button>`;
+  if (plug) return `<span class="nd-label">Showing</span><button class="chip on" data-plug="${esc(plug)}" title="Show every plugin"><b>${esc(repo(plug).name)}</b><span>×</span></button>`;
   if (!hot.length) return "";
   return `<span class="nd-label">Needs you</span>${hot.map(([r, n]) => `<button class="chip hot" data-plug="${esc(r.slug)}" title="Only this plugin"><b>${esc(r.name)}</b><span class="n">${n}</span></button>`).join("")}`;
 }
@@ -527,7 +395,6 @@ function notify(groups) {
 }
 
 function render() {
-  noteChanges();
   const groups = railGroups();
   const attention = groups[0][2].length;
   document.title = attention ? `(${attention}) Yay board` : "Yay board";
@@ -539,7 +406,7 @@ function render() {
     : mode() === "columns" ? renderColumns() : renderBoard(groups);
   if (out !== render.out) { $("lanes").innerHTML = out; render.out = out; }
   const nd = pickNow ? "" : needsStrip(groups);
-  if (nd !== render.nd) { $("needs").innerHTML = nd; $("needs").hidden = !nd; $("needs").classList.toggle("t-need", !plug); render.nd = nd; }
+  if (nd !== render.nd) { $("needs").innerHTML = nd; $("needs").hidden = !nd; render.nd = nd; }
   const seg = (list, on, attr) => list.map(([k, l]) => `<button role="tab" aria-selected="${on === k}" data-${attr}="${k}">${l}</button>`).join("");
   const o = (innerWidth > 600 ? `<div class="seg" role="tablist" aria-label="Layout">${seg([["board", "Board"], ["columns", "Columns"]], mode(), "layout")}</div>` : "")
     + (mode() === "columns" ? `<div class="seg" role="tablist" aria-label="Sprint">${seg([["current", "Current"], ["next", "Next"], ["later", "Later"], ["all", "All"]], scope, "scope")}</div>` : "");
@@ -553,7 +420,7 @@ function render() {
 }
 
 function legend() {
-  $("legend").innerHTML = DOTS.map(([k, l]) => `<li>${dot(k)}${l}</li>`).join("") + `<li>${YOU}you're on it</li>`;
+  $("legend").innerHTML = DOTS.map(([k, l]) => `<li>${dot(k)}${l}</li>`).join("") + `<li>${YOU}you're on it</li><li class="lg-note">hover an item for its size, version and state</li>`;
 }
 
 // An item's brief, brainstorm, bug and plans: kind:id:url from the server, url - until it's on GitHub.
@@ -580,14 +447,14 @@ function drawer() {
     return `<li class="step ${st} st-${k}"><i aria-hidden="true"></i><span>${esc(names[k] || name)}</span>${f ? `<span class="s-files">${f}</span>` : ""}</li>`;
   }).join("");
   const a = action(it), w = why(it), b = busy.get(key(it));
-  const meta = [facts(it, true), spOf(it) === "later" ? "Later" : spOf(it) && spOf(it) !== "-" ? `Sprint ${esc(spOf(it))}` : ""].filter(Boolean).join(" · ") + prChip(it) + who(it);
+  const meta = [it.size !== "-" && it.size ? `Size ${esc(it.size)}` : "", it.target !== "-" && it.target ? `v${esc(it.target)}` : "", spOf(it) === "later" ? "Later" : spOf(it) && spOf(it) !== "-" ? `Sprint ${esc(spOf(it))}` : "", isMine(it) ? "You're on it" : takenBy(it) ? `Taken: ${esc(takenWhy(it))}` : it.owner && it.owner !== "-" ? `@${esc(it.owner)}` : ""].filter(Boolean).join(" · ");
   return `<div class="dr-in" data-repo="${esc(it.repo)}" data-id="${esc(it.id)}">
     <div class="dr-head"><span>${esc(repo(it.repo).name)}</span><b>${esc(it.id)}</b><button class="dr-x" data-do="close" aria-label="Close">×</button></div>
     <h2 class="dr-title">${esc(it.title)}</h2>
     ${meta ? `<p class="dr-meta">${meta}</p>` : ""}
-    ${w ? `<p class="dr-why">${dot(dotOf(it))}${whyLine(it)}</p>` : ""}
-    <div class="dr-acts">${b ? busyView(it) : (a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : "") + (live(it) && (!a || a[2] !== "jump") ? `<button class="btn" data-do="jump">${ic.jump}Open session</button>` : "")}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
-    <ol class="steps k-${dotOf(it)}">${steps}</ol>
+    ${w ? `<p class="dr-why${URGENT.test(it.session) || failing(it) ? " hot" : ""}">${dot(dotOf(it))}${esc(w)}</p>` : ""}
+    <div class="dr-acts">${b ? spin + esc(b) : (a ? `<button class="btn primary" data-do="${a[2]}">${a[1]}</button>` : "") + (live(it) && (!a || a[2] !== "jump") ? `<button class="btn" data-do="jump">${ic.jump}Open session</button>` : "")}<button class="btn" data-do="menu" aria-haspopup="menu">More ${ic.dots}</button></div>
+    <ol class="steps">${steps}</ol>
   </div>`;
 }
 function drawerRender() {
@@ -614,36 +481,6 @@ function closeItem() {
 }
 const hashItem = () => { const m = location.hash.match(/^#item=(.+)$/); return m ? decodeURIComponent(m[1]) : ""; };
 addEventListener("popstate", () => { shown = hashItem(); drawerRender(); });
-
-// Tooltips are the page's own: they show at once once one is up, follow the theme and work from the
-// keyboard. Markup keeps plain `title` attributes; the first hover moves each to data-tip.
-let tipAt = null, tipT = 0, tipGone = 0;
-function showTip(el) {
-  if (el.title) { el.dataset.tip = el.title; el.removeAttribute("title"); }
-  const t = $("tip"), text = el.dataset.tip;
-  if (!text) return;
-  tipAt = el; t.textContent = text; t.hidden = false; el.setAttribute("aria-describedby", "tip");
-  const r = el.getBoundingClientRect(), up = r.top - t.offsetHeight - 8 >= 0;
-  t.style.left = Math.max(8, Math.min(r.left + r.width / 2 - t.offsetWidth / 2, innerWidth - t.offsetWidth - 8)) + "px";
-  t.style.top = (up ? r.top - t.offsetHeight - 6 : r.bottom + 6) + "px";
-  t.dataset.side = up ? "top" : "bottom";
-}
-function hideTip() {
-  clearTimeout(tipT);
-  if (!tipAt) return;
-  tipAt.removeAttribute("aria-describedby"); tipAt = null; $("tip").hidden = true; tipGone = performance.now();
-}
-document.addEventListener("pointerover", (e) => {
-  if (e.pointerType !== "mouse") return;
-  const el = e.target.closest("[title],[data-tip]");
-  if (el === tipAt) return;
-  hideTip();
-  if (el) { el.dataset.tip = el.title || el.dataset.tip; el.removeAttribute("title"); tipT = setTimeout(() => showTip(el), performance.now() - tipGone < 400 ? 0 : 350); }
-});
-document.addEventListener("focusin", (e) => { const el = e.target.closest("[title],[data-tip]"); if (el && el.matches(":focus-visible")) showTip(el); });
-document.addEventListener("focusout", hideTip);
-document.addEventListener("pointerdown", hideTip);
-addEventListener("scroll", hideTip, true);
 
 function toast(msg, link, ms) {
   const t = $("toast"); t.textContent = msg;
@@ -674,7 +511,7 @@ function menu(anchor, entries) {
   if (anchor.matches(":focus-visible")) m.querySelector("button")?.focus();
 }
 function closeMenu() { $("menu").hidden = true; document.querySelectorAll(".more[aria-expanded=true]").forEach((x) => x.setAttribute("aria-expanded", "false")); }
-document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu],[data-do=runmenu]")) closeMenu(); });
+document.addEventListener("click", (e) => { if (!e.target.closest("#menu,[data-do=menu]")) closeMenu(); });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("menu").hidden || !$("modal").hidden) { closeMenu(); $("modal").hidden = true; } else closeItem();
@@ -683,9 +520,9 @@ document.addEventListener("keydown", (e) => {
 function itemMenu(btn, it) {
   const e = [];
   const a = action(it);
-  if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : a[2] === "retarget" ? retarget(it) : sessionDo(a[2], it)) }, "-");
+  if (a) e.push({ icon: (a[1].match(/^<svg[\s\S]*?<\/svg>/) || [""])[0], label: a[1].replace(/^<svg[\s\S]*?<\/svg>/, ""), run: () => (a[2] === "pr" ? openPr(it) : sessionDo(a[2], it)) }, "-");
   if (live(it) && a && a[2] !== "jump") e.push({ icon: ic.jump, label: "Open session", run: () => sessionDo("jump", it) });
-  if (it.pr && it.pr !== "-" && !(a && a[2] === "pr")) e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
+  if (it.pr && it.pr !== "-") e.push({ icon: ic.pr, label: `Open PR #${it.pr}`, run: () => openPr(it) });
   if (queued(it)) e.push({ icon: ic.later, label: "Remove from the queue", run: () => onCard(it, "Removing…", () => api.unqueue(it.repo, it.id)) });
   else if (startable(it)) e.push({ icon: ic.later, label: "Add to the queue", run: () => onCard(it, "Queueing…", () => queueItems([it])) });
   if (taken(it) && !isDone(it)) e.push({ icon: ic.play, label: `Start anyway (${takenWhy(it)})…`, run: () => ask(`Start ${it.id} anyway?`, `<p>${it.claim && it.claim !== "-" ? `@${esc(it.claim.split(",").join(", @"))} claimed it from their board` : `@${esc(it.prby)} has PR #${esc(it.pr)} open for it`}. Check with them first, or you may do the same work twice.</p>`, "Start anyway", () => sessionDo("start", it, true), true) });
@@ -708,16 +545,8 @@ async function queueItems(list) {
   await refresh(true);
 }
 
-function retarget(it) {
-  return onCard(it, `Moving PR #${it.pr}…`, async () => { const r = await api.retarget(it.repo, it.pr); toast(`PR #${it.pr} now targets ${r.base}: it can merge`); await refresh(true); });
-}
-
-async function acceptPlan(repo, plan, item) {
-  try { await api.accept(repo, plan, item); toast(`${plan} accepted: the run builds it`); await refresh(true); } catch (err) { toast(err.message); }
-}
-
 function openPr(it) {
-  return onCard(it, `Opening PR #${it.pr}…`, async () => { await api.pr(it.prrepo && it.prrepo !== "-" ? it.prrepo : it.repo, it.pr); toast(`Opened PR #${it.pr} in your browser`); });
+  return onCard(it, `Opening PR #${it.pr}…`, async () => { await api.pr(it.repo, it.pr); toast(`Opened PR #${it.pr} in your browser`); });
 }
 
 const SESSION = { start: "Starting Claude…", jump: "Opening session…", stop: "Stopping…" };
@@ -741,8 +570,7 @@ function sessionDo(op, it, force, replace) {
     else if (REMOTE) toast(`Started ${it.id} on your Mac${data.remoteControl ? ": it shows up in the Claude app" : ""}`);
     else if (r.shown) toast(`${op === "start" ? "Started" : "Opened"} ${it.id} in iTerm2`);
     else toast(r.attach ? `Claude runs in tmux. To see it, run in iTerm2: ${r.attach}` : `Claude is on ${it.id}`, null, 15000);
-    return r;
-  }, (r) => (op === "stop" ? "Stopped" : r && r.shown ? "Open in iTerm2" : op === "jump" ? "Session found" : "Started"), op === "jump");
+  });
 }
 
 function onClick(e) {
@@ -758,14 +586,7 @@ function onClick(e) {
   if (b.dataset.tab) { tab = b.dataset.tab; return render(); }
   if (b.dataset.do === "quiet") { showQuiet = !showQuiet; return render(); }
   if (b.dataset.do === "fold") { folds.set(b.dataset.g, b.getAttribute("aria-expanded") !== "true"); return render(); }
-  if (/^(fill|start|jump|next|pr|unqueue|retarget)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
-  if (b.dataset.do === "runmenu") return runMenu(b);
-  if (b.dataset.do === "pull") return onButton(b, "Pulling…", async () => { try { await api.pull(b.dataset.repo); toast(`Pulled ${repo(b.dataset.repo).name}`); } catch (err) { toast(err.message, null, 9000); } await refresh(true); });
-  if (b.dataset.do === "runstop") return ask("Stop the run?", "<p>Nothing new starts. The items' Claude sessions stay open.</p>", "Stop the run", () => runDo("stop"), true);
-  if (b.dataset.do === "runcontinue") return runDo("continue");
-  if (b.dataset.do === "runlog") return runLogView();
-  if (b.dataset.do === "runaccept") return acceptPlan(b.closest("[data-repo]")?.dataset.repo, b.dataset.plan, b.closest("[data-id]")?.dataset.id);
-  if (b.dataset.do === "runskip") return runDo("skip", b.closest("[data-id]")?.dataset.id);
+  if (/^(fill|start|jump|next|pr|unqueue)$/.test(b.dataset.do) && performance.now() < calmUntil) return;
   if (b.dataset.do === "fill") {
     const ready = railGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);
     return onButton(b, "Starting…", () => queueItems(ready));
@@ -775,7 +596,6 @@ function onClick(e) {
   if (d === "menu") return itemMenu(b, it);
   if (d === "unqueue") return onCard(it, "Removing…", () => api.unqueue(it.repo, it.id));
   if (d === "pr") return openPr(it);
-  if (d === "retarget") return retarget(it);
   if (d === "start" || d === "jump" || d === "next") return sessionDo(d, it);
 }
 $("lanes").addEventListener("click", onClick);

@@ -13,9 +13,6 @@ case "\$1" in
   kill-window) n="\${3#*:=}"; awk -F '\t' -v n="\$n" '\$2 != n' "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
   move-window) n="\${3#*:=}"; t="\${5%:}"; awk -F '\t' -v OFS='\t' -v n="\$n" -v t="\$t" '\$2 == n { \$1 = t } { print }' "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
   list-panes) printf '%%1\n' ;;
-  capture-pane) cat "$T_TMP/pane" 2>/dev/null ;;
-  has-session) [ -f "\$W" ] && awk -F '\t' -v s="\${3#=}" '\$1 == s { f = 1 } END { exit !f }' "\$W"; exit ;;
-  kill-session) awk -F '\t' -v s="\${3#=}" '\$1 != s' "\$W" > "\$W.t"; mv "\$W.t" "\$W" ;;
 esac
 exit 0
 EOT
@@ -28,8 +25,6 @@ test_session_start_opens_one_window_and_jumps_after() {
   out="$("$YAYH" session start R-2)"
   assert_contains "$out" "started	alpha/R-2	$(cd "$YAY_REPO" && pwd -P)	/yay:brainstorm --from=R-2"
   assert_contains "$out" "attach	tmux -CC attach -t yay-alpha-R-2" "iTerm2 shows only this item"
-  assert_contains "$(cat "$T_TMP/tmux.log")" "select-pane -t yay-alpha-R-2:=alpha/R-2 -T alpha · R-2 Gift wrap · Brainstorm" "its window says what it works on"
-  assert_contains "$(cat "$T_TMP/tmux.log")" "set-option -p -t yay-alpha-R-2:=alpha/R-2 allow-set-title off"
   assert_contains "$(cat "$T_TMP/tmux.log")" "-e YAY_ITEM=R-2 -e YAY_REPO_SLUG=alpha env -u YAY_REPO -u YAY_BOARD_TOKEN -u YAY_BOARD_YAYH claude /yay:brainstorm\\ --from=R-2 [repo=]"
   assert_not_contains "$(grep '^new-' "$T_TMP/tmux.log")" "repo=/" "the board's YAY_REPO never reaches tmux"
   assert_contains "$("$YAYH" session start R-2)" "jumped	alpha/R-2"

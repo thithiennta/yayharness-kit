@@ -49,10 +49,6 @@ Don't remember a command? Type `/yay:go` followed by what you want in plain word
 
 Do the same for R-2 and R-3. A small item can go straight to `/yay:implement R-2`; it picks the lane (tiny, or a plan) and says which.
 
-A plan is `ready` once its checks pass; a person accepts it with `yayh plan accept P-1` (or **Accept plan** on the board) before a sprint run builds it. Once its PR is open, the item is in **Review** until the PR merges.
-
-To keep a whole sprint moving, `yayh session run items --sprint=<n> --yes` (or **Run → Finish each item** on the board) takes every item through these steps at once and stops only where a person decides: a brainstorm's direction, accepting a plan, a person's review, a conflict and the merge. `yayh session run add --sprint=<m> --yes` adds another sprint's items to the run going.
-
 ## 3. The developer's part
 
 - **Review and merge each PR** into `{{git.baseBranch}}` on GitHub. Nothing merges on its own.
@@ -72,6 +68,14 @@ To keep a whole sprint moving, `yayh session run items --sprint=<n> --yes` (or *
   /yay:issue "what's needed, in your words"   # asks 1-3 questions, shows the draft, posts it → #12 + BL-3
   /yay:fix "#12 …"  or  /yay:implement "#12 …"  # the PR says Closes #12
   ```
+- **Tell the lead or the team:**
+  ```
+  /yay:report idea "your notes, in any order"   # an idea: the problem, the idea, what you need
+  /yay:report done --from=P-1                   # what you finished, in what users will notice
+  /yay:report feature "customers keep asking…"  # a feature pitch: who, what they'd see, why, size
+  /yay:report guide "how to set up gift wrap"   # a how-to with numbered steps (--for=devs allows commands)
+  ```
+  One plain page (a private link) plus paste-ready text, short, with no code or jargon. Kept in `.yay/reports/`, never committed. Add `--lang=vi` for a Vietnamese report, or set `language` once in `.yay/config.json`.
 
 ## 4. Release v1.0.0
 

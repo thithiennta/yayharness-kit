@@ -251,13 +251,13 @@ _yay_ui_wpenv() {
 # _yay_ui_cli <wp-cli args...>: run WP-CLI in the release site ($site, $wpenv from _yay_ui_site_up).
 _yay_ui_cli() { (cd "$site" && "$wpenv" run cli "$@" 2>/dev/null); }
 
-# _yay_ui_site_up <zip> <out> <label> [--playwright] [--keep-active]
+# _yay_ui_site_up <zip> <out> <label> [--playwright]
 # Start the release site with the extracted zip mapped as the plugin (or the theme,
 # plugin.kind), wait for it, deactivate the plugin and clear debug.log. Sets the
 # caller's site, wpenv, url, folder and main. Prints a SKIP or FAIL line under <label> when it can't:
 # returns 3 for a SKIP (no e2e setup, no Docker, no node), 1 for a FAIL.
 _yay_ui_site_up() {
-  local zip="$1" out="$2" label="$3" pw="${4:-}" keep="${5:-}" root e2e port x top need
+  local zip="$1" out="$2" label="$3" pw="${4:-}" root e2e port x top need
   root="$(yay_repo_root)"; e2e="$root/$(yay_e2e_dir)"
   need="wp-env"; [ -z "$pw" ] || need="wp-env and Playwright"
   if [ ! -f "$e2e/.wp-env.json" ] || ! wpenv="$(_yay_ui_wpenv)" || { [ -n "$pw" ] && [ ! -x "$e2e/node_modules/.bin/playwright" ]; }; then
@@ -297,9 +297,7 @@ _yay_ui_site_up() {
     for (const k of ["plugins", "themes"]) c[k] = (c[k] || []).filter(p => !/^\.\.?(\/|$)/.test(p) && !String(p).endsWith("/" + f));
     delete c.lifecycleScripts; delete c.env;
     c.port = Number(process.env.PORT); c.testsEnvironment = false;
-    c.config = Object.assign({ WP_MEMORY_LIMIT: "256M" }, c.config, { WP_DEBUG: true, WP_DEBUG_LOG: true, WP_DEBUG_DISPLAY: false });
-    if (process.env.YAY_UI_THEMES) c.themes = c.themes.concat(process.env.YAY_UI_THEMES.split(","));
-    if (process.env.YAY_UI_PLUGINS) c.plugins = c.plugins.concat(process.env.YAY_UI_PLUGINS.split(","));
+    c.config = Object.assign({}, c.config, { WP_DEBUG: true, WP_DEBUG_LOG: true, WP_DEBUG_DISPLAY: false });
     fs.writeFileSync(process.env.SITE + "/.wp-env.json", JSON.stringify(c, null, 2));
   ' || { printf 'FAIL\t%s\tcannot write the release site config from %s\n' "$label" "$e2e/.wp-env.json"; return 1; }
 
@@ -314,7 +312,7 @@ _yay_ui_site_up() {
     sleep 2
   done
   if [ "$dir" = themes ]; then _yay_ui_cli wp theme activate twentytwentyfive >/dev/null || true
-  elif [ -z "$keep" ]; then _yay_ui_cli wp plugin deactivate "$folder/$main" >/dev/null || true; fi
+  else _yay_ui_cli wp plugin deactivate "$folder/$main" >/dev/null || true; fi
   _yay_ui_cli wp eval 'if ( file_exists( WP_CONTENT_DIR . "/debug.log" ) ) { unlink( WP_CONTENT_DIR . "/debug.log" ); }' >/dev/null || true
   # A stray mu-plugin from an interrupted yayh wporg site run fakes $wp_version.
   _yay_ui_cli wp --skip-plugins --skip-themes eval '@unlink( WPMU_PLUGIN_DIR . "/yay-wporg-q10.php" );' >/dev/null || true

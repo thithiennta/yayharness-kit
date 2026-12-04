@@ -33,11 +33,12 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 | what a roadmap item is, spelled out for the developers: "write a brief/spec for R-5", "describe this feature for the team" | `/yay:roadmap --brief=R-<n> "<their notes>"` (`--brief "<idea>"` when there's no item yet) |
 | options for an idea, "how should we…" | `/yay:brainstorm "<topic>"` (`--from=R-<n>` when it names an item) |
 | a design for a screen, modal or email | `/yay:design "<topic>"` |
+| to share an idea, a summary of what they did, or a feature pitch with the lead or team: "write this up for the lead", "report" | `/yay:report <idea\|done\|feature> "<their notes>"` (`--from=<id\|branch>` when it names one) |
+| a how-to for someone else: "write a guide for support on…", "how do I explain to the team how to…" | `/yay:report guide "<their notes>"` (`--for=devs` when it's for developers) |
 | a plan, "break this down" | `/yay:plan "<topic>"` or `--from=<id>` |
 | something built or changed: "add…", "make…", "rename…", "build R-12" | `/yay:implement "<requirement>"` or `<id>` (it picks the lane: tiny, or a plan). Add `--explore` when they say "from scratch", "explore first" or "end to end", or ask to compare approaches. |
 | an urgent task off the roadmap written up as a GitHub issue: "create an issue", "open an issue for…", "tạo issue" | `/yay:issue "<their words>"` |
 | to know why something breaks: a symptom, an error, a log | `/yay:debug "<symptom>"` |
-| a whole sprint kept moving, "run sprint 4", "finish the sprint for me" | `yayh session run items --sprint=<n>` (show its list, then `--yes` on their OK): every item at once, stopping only at gates |
 | a bug fixed: a `B-<n>`, or a bug whose cause is already clear | `/yay:fix B-<n>`; an unexplained bug goes to `/yay:debug` first |
 | tests for a behaviour, or failing tests explained | `/yay:test "<behaviour>"` / `--triage` |
 | a browser test for a flow | `/yay:e2e "<flow>"` |
@@ -46,8 +47,7 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 | to submit to WordPress.org: "is it ready for wordpress.org", "review it like the plugin team", a review email from plugins@wordpress.org | `/yay:wporg` (`--email` when they paste one); in a theme repo (`plugin.kind` is `theme`) `/yay:wporg-theme` |
 | to submit a theme to the Theme Directory: "review it like the theme team", "Theme Check", a review from themes.trac.wordpress.org | `/yay:wporg-theme` (`--ticket` when they paste one) |
 | what goes in the next release, the changelog | `/yay:changelog --dry-run` |
-| a page showing what a release brings: "what's new page", "release page", "trang giới thiệu bản mới" | `/yay:whats-new <version>` |
-| disk space back from test sites: "clean up test sites", "dọn wp-env", "Docker is too big", "done with this worktree" | `/yay:cleanup` (`--here` for this worktree) |
+| disk space back from test sites: "clean up test sites", "dọn wp-env", "Docker is too big", "done with this worktree" | `/yay:cleanup` (`--here` for this worktree, `--stale` for unused ones) |
 | the docs brought up to date with the code | `/yay:knowledge-update` |
 | the harness updated, "harness is outdated" | `/yay:harness-update` |
 | the machine or repo checked, "is everything installed", a tool or Docker missing | `/yay:setup` (`--check` to only look) |

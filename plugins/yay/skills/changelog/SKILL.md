@@ -47,11 +47,11 @@ Turn commits into words a merchant understands. Two outputs:
    - If the readme has `== Upgrade Notice ==` and the release is breaking or needs action, add a `= <version> =` entry there too.
 6. **Release notes** (unless `--no-notes`). When `docs/releases/<version>.md` already exists, keep what's written and add only the missing items to its sections. Otherwise create `docs/releases/<version>.md` with the front-matter from `${CLAUDE_PLUGIN_ROOT}/reference/artifacts.md` (Release notes) and these sections:
    - a one-line headline
-   - **New**, **Improved** and **Fixed**: one bullet per item, written for merchants, with no commit hashes or internal IDs in the text. End each bullet with a hidden comment naming the artifacts of the commits it came from (their `Plan`, `Fixes` and `Roadmap` columns): `<!-- P-4 -->`, `<!-- B-7 R-12 -->`; none when it has no artifact. `/yay:whats-new` reads them. Never drop or edit an id comment already there.
+   - **New**, **Improved** and **Fixed**: short paragraphs or bullets, written for merchants, with no commit hashes or internal IDs
    - "Before you update", only when action is needed
 7. **Report.** Show the readme entry, marking which lines were kept from the hand-written entry and which were added (from the `merged` line), and the notes' headline. List the commits left out as internal (one line each), so the user can disagree.
 
 ## Don'ts
-- Don't paste commit subjects verbatim. Rewrite them for merchants, and drop the artifact id a summary leads with (`P-4`, `B-7`, `R-12`). The only ids in the release notes are the hidden comments (step 6); the readme entry has none.
+- Don't paste commit subjects verbatim. Rewrite them for merchants, and drop the artifact id a summary leads with (`P-4`, `B-7`, `R-12`).
 - Don't invent changes that aren't in the commits, and don't drop a customer-visible fix because it's small.
 - Don't change the readme's existing style or entries, and never reword or drop a hand-written line in this version's entry (only `--replace` does that).

@@ -79,8 +79,6 @@ EOF
   local wf="$wt/$rel" item st
   [ -f "$wf" ] || yay_die "$rel isn't in $wt (commit it on the base branch, or carry it)"
   YAY_REPO="$wt" yay_fm_set "$wf" branch "$branch" >/dev/null; printf 'set\t%s\tbranch %s\n' "$rel" "$branch"
-  # A stacked branch: `pr open` targets the branch it was made from.
-  [ -z "$base" ] || [ -n "$hotfix" ] || { YAY_REPO="$wt" yay_fm_set "$wf" base "$base" >/dev/null; printf 'set\t%s\tbase %s\n' "$rel" "$base"; }
   if [ "$kind" = plan ]; then
     case "$(yay_fm_get "$wf" status)" in ready|draft) YAY_REPO="$wt" yay_fm_set "$wf" status in-progress >/dev/null; printf 'set\t%s\tstatus in-progress\n' "$rel" ;; esac
     item="$(yay_fm_get "$wf" roadmap 2>/dev/null || true)"
@@ -165,15 +163,7 @@ yay_pr_open() {
   done
   [ -n "$id" ] && [ -n "$title" ] && [ -n "$body" ] || yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>]"
   [ -f "$body" ] || yay_die "no body file $body"
-  root="$(yay_repo_root)"
-  if [ -z "$base" ] && [ "$id" != - ] && rel="$(yay_artifact_resolve "$id" 2>/dev/null)"; then
-    base="$(yay_fm_get "$root/$rel" base 2>/dev/null || true)"
-    # The branch it was stacked on merged and is gone: the PR goes to the base branch.
-    if [ -n "$base" ] && git -C "$root" remote get-url origin >/dev/null 2>&1 && ! git -C "$root" ls-remote --exit-code -q origin "refs/heads/$base" >/dev/null 2>&1; then
-      yay_warn "$base is gone from origin: the PR targets $(yay_base_branch)"; base=""
-    fi
-  fi
-  [ -n "$base" ] || base="$(yay_base_branch)"
+  root="$(yay_repo_root)"; [ -n "$base" ] || base="$(yay_base_branch)"
   branch="$(git -C "$root" branch --show-current)"
   [ -n "$branch" ] && [ "$branch" != "$base" ] || yay_die "on '$branch': open a PR from a work branch, not the base"
   local why=""
@@ -189,7 +179,7 @@ yay_pr_open() {
   # A hidden line naming the roadmap item, so teammates' boards show this PR on it.
   local tagged item=""
   [ "$id" = - ] || { rel="$(yay_artifact_resolve "$id" 2>/dev/null)" && item="$(yay_fm_get "$root/$rel" roadmap 2>/dev/null || true)"; }
-  case "$item" in R-[0-9]*|*:R-[0-9]*) ;; *) item="" ;; esac
+  case "$item" in R-[0-9]*) ;; *) item="" ;; esac
   tagged="$(yay_mktemp)"; cat "$body" > "$tagged"
   [ "$id" = - ] || printf '\n<!-- yay: %s -->\n' "$(printf '%s %s' "$item" "$id" | sed 's/^ //')" >> "$tagged"
   git -C "$root" push -q -u origin "$branch" >&2
@@ -209,62 +199,6 @@ yay_pr_open() {
   git -C "$root" push -q >&2
 }
 
-# yay_pr_state <repo> <n> -> merged | closed | open <ci> <review> <base>, or unknown without gh.
-# ci: pass|fail|pending|-; review: approved|changes|review; base: ok|gone (the branch it targets left origin).
-# Cached in $YAY_HOME/cache/pr/: merged and closed for good, the rest for 2 minutes.
-yay_pr_state() {
-  local repo="$1" n="$2" c out
-  c="$(yay_home)/cache/pr/$(printf '%s' "$repo" | cksum | cut -d' ' -f1)-$n"
-  # merged and closed never change; the rest is read again after 2 minutes.
-  if [ -f "$c" ] && { grep -qx 'merged\|closed' "$c" || [ "$(yay_file_age "$c")" -lt 120 ]; }; then cat "$c"; return 0; fi
-  mkdir -p "$(dirname "$c")"
-  if [ -n "${YAY_BOARD_NO_GH:-}" ] || ! command -v gh >/dev/null 2>&1 || ! yay_gh_logged_in; then echo unknown | tee "$c"; return 0; fi
-  out="$(cd "$repo" && gh pr view "$n" --json state,statusCheckRollup,reviewDecision,baseRefName --jq "$YAY_JQ_CI"'
-    if .state == "MERGED" then "merged" elif .state == "CLOSED" then "closed"
-      else ["open", ci,
-        (if .reviewDecision == "APPROVED" then "approved" elif .reviewDecision == "CHANGES_REQUESTED" then "changes" else "review" end),
-        .baseRefName] | join(" ") end' 2>/dev/null)" || { echo unknown | tee "$c"; return 0; }
-  case "$out" in
-    open\ *)
-      # exit 2: origin answered and has no such branch; anything else (no origin, offline) isn't proof it's gone.
-      local rc=0; git -C "$repo" ls-remote --exit-code -q origin "refs/heads/${out##* }" >/dev/null 2>&1 || rc=$?
-      if [ "$rc" = 2 ]; then out="${out% *} gone"; else out="${out% *} ok"; fi ;;
-    merged|closed) ;;
-    *) out=unknown ;;
-  esac
-  printf '%s\n' "$out" | tee "$c"
-}
-
-# yay_pr_state_words <state> -> what a person reads: "checks failing", "changes requested", "ready to merge"…
-yay_pr_state_words() {
-  case "$1" in
-    merged) echo merged ;; closed) echo closed ;; unknown) echo "state unknown" ;;
-    "open "*" gone") echo "base branch merged: retarget" ;;
-    "open fail "*) echo "checks failing" ;;
-    "open "*" changes "*) echo "changes requested" ;;
-    "open pending "*) echo "checks running" ;;
-    "open "*" approved "*) echo "ready to merge" ;;
-    *) echo "waiting for review" ;;
-  esac
-}
-
-# yay_pr_comments <n> [--since=<ISO time>] [--repo=<dir>] -> author kind where created body, one per comment,
-# review and review comment on the PR, oldest first (kind: bot when GitHub says the author is a bot or the
-# login ends in [bot], else human; where: path:line, review, or -; body: its first line).
-yay_pr_comments() {
-  local n="" since="" dir a
-  for a in "$@"; do case "$a" in --since=*) since="${a#--since=}" ;; --repo=*) dir="${a#--repo=}" ;; *) n="$a" ;; esac; done
-  case "$n" in ''|*[!0-9]*) yay_die "usage: yayh pr comments <number> [--since=<ISO time>]" ;; esac
-  dir="${dir:-$(yay_repo_root)}"
-  local kind='(if .user.type == "Bot" or (.user.login | endswith("[bot]")) then "bot" else "human" end)'
-  local first='((.body // "") | gsub("\r"; "") | split("\n") | map(select(test("\\S"))) | (.[0] // "") | gsub("\t"; " "))'
-  ( cd "$dir" || exit 1
-    gh api --paginate "repos/{owner}/{repo}/issues/$n/comments" --jq ".[] | [.user.login, $kind, \"-\", .created_at, $first] | @tsv"
-    gh api --paginate "repos/{owner}/{repo}/pulls/$n/comments" --jq ".[] | [.user.login, $kind, \"\\(.path):\\(.line // .original_line // 0)\", .created_at, $first] | @tsv"
-    gh api --paginate "repos/{owner}/{repo}/pulls/$n/reviews" --jq ".[] | select(.state == \"CHANGES_REQUESTED\" or (.body // \"\") != \"\") | [.user.login, $kind, \"review\", .submitted_at, (if (.body // \"\") == \"\" then \"changes requested\" else $first end)] | @tsv"
-  ) 2>/dev/null | awk -F '\t' -v s="$since" 's == "" || $4 > s' | sort -t "$YAY_TAB" -k4,4
-}
-
 # yay_plan_done <P-n> [--no-commit] -> status done; when it's the roadmap item's last
 # open plan, the item's built date. Commits "docs(plan): P-<n> complete". TSV set lines.
 yay_plan_done() {
@@ -276,23 +210,6 @@ yay_plan_done() {
   case "$id" in P-*) ;; *) yay_die "plan done takes a plan" ;; esac
   yay_fm_set "$f" status done >/dev/null; printf 'set\t%s\tstatus done\n' "$rel"
   item="$(yay_fm_get "$f" roadmap 2>/dev/null || true)"
-  # A plan for another plugin's item (<slug>:R-<n>): that plugin's roadmap gets the built date.
-  case "$item" in *:R-[0-9]*)
-    local home; home="$(yay_peer_repo "${item%%:*}" 2>/dev/null || true)"
-    if [ -n "$home" ] && YAY_REPO="$home" yay_roadmap_get "${item#*:}" status >/dev/null 2>&1; then
-      other=""
-      for a in "$root"/docs/plans/*.md; do
-        [ "$a" != "$f" ] && [ -f "$a" ] && [ "$(yay_fm_get "$a" roadmap 2>/dev/null || true)" = "$item" ] || continue
-        case "$(yay_fm_get "$a" status 2>/dev/null || true)" in done|dropped) ;; *) other="$other $(yay_fm_get "$a" id)" ;; esac
-      done
-      if [ -z "$other" ]; then
-        YAY_REPO="$home" yay_roadmap_set "${item#*:}" built "$(yay_today)" >/dev/null
-        printf 'set\t%s\tbuilt %s\t%s\n' "${item#*:}" "$(yay_today)" "$home"
-        printf 'uncommitted\t%s\tdocs/roadmap\n' "$home"
-      else printf 'open\t%s\tstill has%s\n' "$item" "$other"; fi
-    fi
-    item="" ;;
-  esac
   if [ -n "$item" ] && yay_roadmap_get "$item" status >/dev/null 2>&1; then
     other=""
     for a in "$root"/docs/plans/*.md; do

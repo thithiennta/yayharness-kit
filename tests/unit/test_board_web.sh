@@ -53,32 +53,6 @@ test_board_web_starts_a_session_through_yayh() {
   _web_stop
 }
 
-test_board_web_runs_a_sprint_through_yayh() { # P-11
-  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
-  local p B out; p="$(_bpeers)"; PATH="$(_tmux_stub):$PATH"; unset TMUX
-  _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"ship","sprint":1}' "$B/api/run")" "bad mode"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":"1;x"}' "$B/api/run")" "bad sprint"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","target":"v1"}' "$B/api/run")" "bad target"
-  out="$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":1}' "$B/api/run")"
-  assert_contains "$out" '{"id":"R-2","title":"Gift wrap"}'
-  assert_not_contains "$(cat "$T_TMP/tmux.log" 2>/dev/null)" "session run --loop" "a preview starts nothing"
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","mode":"brainstorm","sprint":1,"yes":true}' "$B/api/run")" '"ok":true'
-  assert_contains "$(cat "$T_TMP/tmux.log")" "session run --loop"
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board?fresh=1")" '"run":{"repo":"alpha","mode":"brainstorm","scope":"sprint=1"'
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"id":"R-2"}' "$B/api/run/skip")" 'isn'
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -X POST "$B/api/run/stop")" '"ok":true'
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -X POST "$B/api/run/continue")" '"ok":true'
-  # P-13: the run's journal, newest last, at most 50 lines.
-  mkdir -p "$YAY_HOME/runs"
-  for n in $(seq 1 55); do printf '2026-12-04T10:%02d:00Z\tR-2\tbrainstorm\t-\tfree\tbrainstorm\tauto\tline %s\n' "$((n % 60))" "$n"; done > "$YAY_HOME/runs/alpha.log"
-  out="$(curl -s -H "X-Yay-Token: $TOK" "$B/api/run/log")"
-  assert_contains "$out" '{"time":"2026-12-04T10:55:00Z","id":"R-2","stage":"brainstorm","pr":"-","session":"free","action":"brainstorm","kind":"auto","reason":"line 55"}'
-  assert_not_contains "$out" '"line 5"' "only the last 50"
-  assert_eq 401 "$(_code "$B/api/run/log")" "the token is needed"
-  _web_stop
-}
-
 test_board_web_through_tailscale_only_for_this_machines_user() {
   command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
   local p B H=mac.tail1.ts.net; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
@@ -155,37 +129,4 @@ test_board_web_answers_from_the_last_board_and_keeps_it_across_restarts() {
   assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board?repos=all&fresh=1")" "Gift card" "fresh=1 waits for a new read"
   _web_stop
   assert_eq 600 "$(stat -f %Lp "$YAY_HOME/cache/board/web-$PORT.json" 2>/dev/null || stat -c %a "$YAY_HOME/cache/board/web-$PORT.json")"
-}
-
-test_board_web_retargets_through_yayh() { # P-11
-  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
-  local p B; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
-  _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","pr":"12 --base x"}' "$B/api/pr/retarget")" "bad PR"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","pr":"12"}' "$B/api/pr/retarget")" "yayh refuses: gh can't read it"
-  _web_stop
-}
-
-test_board_web_accepts_a_plan_through_yayh() {
-  # P-12
-  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
-  local p B a; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"; a="$p/alpha"
-  printf -- '---\nid: P-9\ntitle: Wrap\nstatus: ready\nroadmap: R-2\naccepted:\ncreated: 2026-12-04\n---\n## Goal\nWrap.\n\n## Tasks\n- [ ] T1 Wrap - `inc/Wrap.php` (new) [size: S]\n\n## Verify\n- Wraps (unit)\n\n## Risks\nRoll back: revert.\n' > "$a/docs/plans/wrap.md"
-  _web "$(cd "$a" && pwd -P)"; B="http://127.0.0.1:$PORT"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"P-9;rm"}' "$B/api/plan/accept")" "bad plan id"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"P-9","item":"x"}' "$B/api/plan/accept")" "bad item id"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"gamma","id":"P-9"}' "$B/api/plan/accept")" "unknown plugin"
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" -d '{"repo":"alpha","id":"P-9","item":"R-2"}' "$B/api/plan/accept")" '"ok":true'
-  assert_contains "$(cat "$a/docs/plans/wrap.md")" "accepted: $(date +%Y-%m-%d)"
-  _web_stop
-}
-
-test_board_web_pulls_through_yayh() {
-  command -v node >/dev/null 2>&1 && command -v curl >/dev/null 2>&1 || { _pass; return; }
-  local p B; p="$(_bpeers)"; PATH="$(_gh_stub 1):$PATH"
-  _web "$(cd "$p/alpha" && pwd -P)"; B="http://127.0.0.1:$PORT"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"../alpha"}' "$B/api/pull")" "bad repo"
-  assert_eq 400 "$(_code -H "X-Yay-Token: $TOK" -d '{"repo":"alpha"}' "$B/api/pull")" "yayh refuses: no origin to pull from"
-  assert_contains "$(curl -s -H "X-Yay-Token: $TOK" "$B/api/board")" '"behind":{}'
-  _web_stop
 }

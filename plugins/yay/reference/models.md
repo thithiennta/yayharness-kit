@@ -21,14 +21,13 @@ Each step that runs a subagent can use a different model and reasoning effort. `
 |---|---|---|
 | `scout` | knowledge-init, knowledge-update, test-init, e2e-init scouts | `veryfast` |
 | `web-research` | `/yay:roadmap --web` research agent | `veryfast` |
-| `reader` | item brief cold reader (`/yay:roadmap --brief`): reads only the finished brief | `veryfast` |
+| `reader` | `/yay:report` cold reader: reads only the finished report, as the lead | `veryfast` |
 | `review` | `yay:bug-reviewer` and `yay:code-reviewer` (implement, fix) | `balanced` |
 | `hypothesis` | `/yay:debug` hypothesis checkers | `balanced` |
 | `portfolio-research` | `/yay:roadmap --multi-agent` owner research | `balanced` |
 | `cowork` | `/yay:roadmap --multi-agent` co-work round | `balanced` |
 | `synthesis` | `/yay:roadmap --multi-agent` final schedule | `deep` |
 | `task` | `/yay:implement` per-task delegation | `inherit` |
-| `advise` | the one-shot advisor of `yayh session run items` at a fork its rules don't settle (`reference/orchestration.md`) | `deep` |
 
 The rule behind the defaults: spend where a mistake spreads downstream (a plan, the review before a PR), and save where a step only gathers facts the main session checks anyway.
 
@@ -38,7 +37,7 @@ These are the built-in defaults. Override any step in `.yay/config.json` (or `.y
   "steps": {
     "scout": "inherit", "web-research": "inherit", "reader": "inherit",
     "review": "inherit", "hypothesis": "inherit",
-    "portfolio-research": "inherit", "cowork": "inherit", "advise": "inherit",
+    "portfolio-research": "inherit", "cowork": "inherit",
     "synthesis": "inherit", "task": "inherit"
   }
 }

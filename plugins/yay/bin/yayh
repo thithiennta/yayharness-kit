@@ -20,7 +20,6 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/release.sh"
 . "$YAY_LIB_DIR/bundle.sh"
 . "$YAY_LIB_DIR/wporg.sh"
-. "$YAY_LIB_DIR/whatsnew.sh"
 . "$YAY_LIB_DIR/roadmap.sh"
 . "$YAY_LIB_DIR/code.sh"
 . "$YAY_LIB_DIR/review.sh"
@@ -31,15 +30,13 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/doctor.sh"
 . "$YAY_LIB_DIR/verify.sh"
 . "$YAY_LIB_DIR/lessons.sh"
-. "$YAY_LIB_DIR/plain.sh"
+. "$YAY_LIB_DIR/report.sh"
 . "$YAY_LIB_DIR/brief.sh"
 . "$YAY_LIB_DIR/links.sh"
 . "$YAY_LIB_DIR/flow.sh"
 . "$YAY_LIB_DIR/cleanup.sh"
 . "$YAY_LIB_DIR/board.sh"
 . "$YAY_LIB_DIR/session.sh"
-. "$YAY_LIB_DIR/orchestrate.sh"
-. "$YAY_LIB_DIR/run.sh"
 
 usage() {
   cat <<'EOF'
@@ -71,12 +68,8 @@ Where am I (all work in flight, every worktree)
   board data [--repos=all|a,b] [--refresh]
                                    this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
                                    size, title, next, pr, ci, owner, session, target, prstate, ask, since, active, claim,
-                                   mine (yes: you claimed it, pr: your open PR names it), prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url), base (the merged branch its open PR still targets) (TSV; PRs,
+                                   mine (yes: you claimed it, pr: your open PR names it), prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url) (TSV; PRs,
                                    CI and claims cached 120 s)
-  board behind                     plugins whose base branch checkout is behind origin: slug, base, commits (TSV;
-                                   fetched by board data every 120 s)
-  board pull <slug>                fast-forward that plugin's base branch checkout from origin (clean checkout only)
-  board retarget <slug> <pr>       move an open PR whose base branch merged onto the repo's base branch
 
   session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] [--replace]
                                    a tmux session yay-<slug>-<id> (window <slug>/<id>) running Claude on the item's
@@ -93,28 +86,7 @@ Where am I (all work in flight, every worktree)
   session unqueue|drain|slots      take one out / start what fits now / "slots working max"
   session max [<n>]                how many sessions may work at once on this machine (default 3; saved in
                                    ~/.yay; YAY_MAX_SESSIONS overrides it)
-  session rule <stage> <pr> <session> [tries] | session rules
-                                   the orchestrator's next action for an item in that state: "action auto|gate|advice
-                                   why", from reference/orchestration.md (rules: the whole table, TSV)
   session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note, since, active, slug (TSV)
-  session run brainstorm|plan|build|items --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]
-                                   run the sprint's (or target's) items one at a time, each in its board session:
-                                   one step each (brainstorm, plan, build) or every step left (items), in depends
-                                   order; prints item, skip (a teammate's claim or PR, a session open here) and
-                                   chain lines (TSV); --yes starts the loop in tmux session yay-run (one per machine).
-                                   It waits for you when an item asks or stops short; an item depending on one with
-                                   an open PR builds on that PR's branch. items is the orchestrator: every item at
-                                   once (up to session max), each step chosen by reference/orchestration.md, until its
-                                   PR is ready to merge; it stops only at gates. With a run of the same plugin and
-                                   mode going, --yes adds the items it doesn't have yet (prints added scope)
-  session run add --sprint=<n>|--target=<v> [--yes]
-                                   add a sprint's (or target's) items to the run going, in its mode
-  session run --status             ~/.yay/run.tsv (run slug repo mode scope started; item id state reason from
-                                   [tries step stamp artifact advised]), last id time action reason per item, live yes|no
-  session run --log [--id=<R-n>]   the run's journal: time id stage pr session action kind(auto|gate|advice) reason
-  session run --stop|--skip[=<id>]|--continue
-                                   end the loop (the item sessions stay) / skip a waiting item / restart the loop
-  session run --loop|--tick        internal: the loop, one pass of it
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
   lessons add "<what>" [kind=hook|review|blocked|env|plan|retry|kit|correction] [from=<id>]
@@ -186,8 +158,6 @@ Artifacts (brainstorms, plans, bugs, backlog)
   plan tick <plan> <T<n>> [--undo] tick a task's checkbox
   plan check <plan>                structure errors and warnings (exit 1 on errors)
   plan ready <plan>                plan check, then status ready unless it found an error (exit 1)
-  plan accept <plan>               a person accepts it: plan ready's gate, then accepted: <date> <login>
-                                   (yayh session run builds only accepted plans)
   plan done <plan> [--no-commit]   status done, the roadmap item's built date when it's its last open plan,
                                    commit "docs(plan): P-<n> complete"
   brainstorm check <BS-n>          sections, a direction, discarded ideas, no task list (exit 1 on errors)
@@ -202,6 +172,17 @@ Artifacts (brainstorms, plans, bugs, backlog)
                                    open notes (all worktrees) that apply to ID: id, kind, from, affects, default, title, path
   backlog settle <BL-n> decided "<answer>" | planned <P-n> | done "<commit or PR>" | dropped "<why>"
                                    close a decision or deferred note (this checkout)
+
+Reports (/yay:report: shared with the lead or team, kept in .yay/reports/, never committed)
+  report new <idea|done|feature|guide> "<title>" [--lang=en|vi] [--for=team|devs]
+                                   a markdown report from the kind's template (language: --lang,
+                                   else language, else en; --for: guides only, devs allows code); prints the path
+  report check <report> [--max-words=N]
+                                   plain-language errors and warnings (exit 1 on errors; limit 300 words, 450 in vi, guides 400/600)
+  report render <report> [--text] [--max-words=N]
+                                   check, then write the plain page next to it (prints the path),
+                                   or print paste-ready text; refuses while check has errors
+  report list                      date, kind, title, path (TSV, newest first)
 
 Item briefs (/yay:roadmap --brief: what one roadmap item is, docs/briefs/R-<n>-<slug>.md; not the release brief)
   brief new <R-n> [--lang=en|vi]   a brief from the template, linked from the item (- brief:); prints the path
@@ -238,7 +219,6 @@ Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
   roadmap list [--status=s] [--sprint=n|later] [--target=x.y.z]
                                    id, status, size, section, title (TSV)
   roadmap get <R-n> <key>          one bullet's value
-  roadmap repo <R-n>               where the item's plan, branch and PR live: its - repo: plugin, else this repo
   roadmap set <R-n> <key> <value>  replace or add a bullet (status and target are validated;
                                    target none removes it)
   roadmap add "<title>" [sprint=n|later] [size=S|M|L] [target=x.y.z] [why=…] [acceptance=…] [key=value…]
@@ -255,7 +235,7 @@ Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
   roadmap close <n> [--dry-run]    close Sprint n: its items (done|open|dropped), planned vs done dev-days,
                                    velocity and the lessons dated in it; writes a Closed: line and the velocity
   roadmap velocity                 dev-days done per closed sprint: last, average of the last 3, count
-  roadmap peers                    sibling plugin folders and the themes next to them (dir, name, slug, harnessed, path)
+  roadmap peers                    sibling plugin folders (dir, name, slug, harnessed, path)
   roadmap queue R-n|P-n...
                                    build order: id, stage, artifact, after, waits, title
 
@@ -316,9 +296,6 @@ Work on a branch (/yay:implement, /yay:fix)
   pr open <P-n|B-n|-> --title="<title>" --body-file=<file> [--draft] [--base=<branch>]
                                    push, open the PR assigned to you, record pr: on the artifact (committed and
                                    pushed). No origin or gh: prints the commands (skipped, command lines)
-  pr comments <n> [--since=<ISO time>]
-                                   the PR's comments, reviews and review comments, oldest first: author
-                                   kind(bot|human) where(path:line|review|-) created body (first line, TSV)
 
 Commands and debugging
   run <name> [version=x] [edition=y]
@@ -351,23 +328,6 @@ Versions, changelog, build
                                    plugins-page check of the built zip in its own wp-env site, with screenshots
                                    (exit 1 on a FAIL, 3 when it can't run)
   release ui-stop                  stop that site
-  whats-new items <version>        kind, id, tier, title per release-notes bullet (id from its <!-- P-4 --> comment, else TODO)
-  whats-new prev <version>         the release before it
-  whats-new zip <version> [edition=e]
-                                   that version's zip: the bundle's, the built one, or built from its tag
-  whats-new site <zip> [--fresh] [--setup=<file>]
-                                   the release site with the zip, the showcase theme, a sample store and setup.sh
-  whats-new stop                   stop that site
-  whats-new prepare <version> [--lang=en|vi]
-                                   release/whats-new/<v>/shots.tsv and a draft page.md (TODO where the agent
-                                   decides), then the item table
-  whats-new run <version> [--only=<id,…>] [--no-before] [--keep-site]
-                                   every shots.tsv row on the release site (previous zip, then <version> in place)
-                                   into img/, then debug.log and sheet.jpg; prints FAIL/WARN lines and a summary
-                                   (exit 1 on a FAIL, 3 when it can't run)
-  whats-new check <version|dir>    page.md: no TODO, every feature a result, every fix a before and an after,
-                                   every image there with alt text (FAIL lines; exit 1 on any)
-  whats-new render <version|dir>   check, then index.html (prints its path)
   wporg site <zip> out=<dir> [--keep] [--no-pcp]
                                    WordPress.org runtime checks on that site: Plugin Check (T1), clean activation
                                    (Q11), lifecycle (Q7), debug.log (Q6), runtime requirements (Q10); writes site.tsv
@@ -524,9 +484,8 @@ case "$cmd" in
       check) [ $# -eq 1 ] || yay_die "usage: yayh plan check <plan>"; yay_plan_check "$1" ;;
       risk) [ $# -ge 1 ] && [ $# -le 2 ] || yay_die "usage: yayh plan risk <plan> [T<n>]"; yay_plan_risk "$@" ;;
       ready) [ $# -eq 1 ] || yay_die "usage: yayh plan ready <plan>"; yay_plan_ready "$1" ;;
-      accept) [ $# -eq 1 ] || yay_die "usage: yayh plan accept <plan>"; yay_plan_accept "$1" ;;
       done) [ $# -ge 1 ] || yay_die "usage: yayh plan done <plan> [--no-commit]"; yay_plan_done "$@" ;;
-      *) yay_die "usage: yayh plan tasks|tick|check|ready|accept|done|risk" ;;
+      *) yay_die "usage: yayh plan tasks|tick|check|ready|done|risk" ;;
     esac ;;
   brainstorm)
     sub="${1:-}"; shift || true
@@ -559,6 +518,15 @@ case "$cmd" in
       list) yay_brief_list ;;
       *) yay_die "usage: yayh brief new|path|check|checks|render|list" ;;
     esac ;;
+  report)
+    sub="${1:-}"; shift || true
+    case "$sub" in
+      new) yay_report_new "$@" ;;
+      check) yay_report_check "$@" ;;
+      render) yay_report_render "$@" ;;
+      list) yay_report_list ;;
+      *) yay_die "usage: yayh report new|check|render|list" ;;
+    esac ;;
   design)
     case "${1:-}" in check) [ $# -eq 2 ] || yay_die "usage: yayh design check <design>"; yay_design_check "$2" ;; *) yay_die "usage: yayh design check <design>" ;; esac ;;
   doctor) yay_doctor ;;
@@ -577,11 +545,8 @@ case "$cmd" in
       data) yay_board_data "$@" ;;
       lines) _yay_board_lines "$@" ;;
       repos) yay_board_repos_meta ;;
-      behind) yay_board_behind ;;
-      pull) [ $# -eq 1 ] || yay_die "usage: yayh board pull <slug>"; yay_board_pull "$1" ;;
       preview) [ $# -eq 2 ] || yay_die "usage: yayh board preview <slug> <id>"; yay_board_preview "$1" "$2" ;;
       pr) [ $# -eq 2 ] || yay_die "usage: yayh board pr <slug> <pr>"; yay_board_pr "$1" "$2" ;;
-      retarget) case "$#:${2:-}" in 2:*[!0-9]*|2:) yay_die "usage: yayh board retarget <slug> <pr>" ;; 2:*) yay_board_retarget "$1" "$2" ;; *) yay_die "usage: yayh board retarget <slug> <pr>" ;; esac ;;
       "") yay_board "$@" ;;
       --*) yay_board "$sub" "$@" ;;
       *) yay_die "usage: yayh board [--web] [--repo=<slug|path>] [--repos=all|a,b] | board data [--repos=all|a,b] [--refresh]" ;;
@@ -597,7 +562,6 @@ case "$cmd" in
       evidence) yay_roadmap_evidence ;;
       list) yay_roadmap_list "$@" ;;
       get) [ $# -eq 2 ] || yay_die "usage: yayh roadmap get <R-n> <key>"; yay_roadmap_get "$1" "$2" ;;
-      repo) [ $# -eq 1 ] || yay_die "usage: yayh roadmap repo <R-n>"; yay_roadmap_code_repo "$1" ;;
       set) [ $# -eq 3 ] || yay_die "usage: yayh roadmap set <R-n> <key> <value>"; yay_roadmap_set "$1" "$2" "$3" ;;
       add) [ $# -ge 1 ] || yay_die "usage: yayh roadmap add \"<title>\" [sprint=n|later] [key=value...]"; yay_roadmap_add "$@" ;;
       move) [ $# -eq 2 ] || yay_die "usage: yayh roadmap move <R-n> <n|later>"; yay_roadmap_move "$1" "$2" ;;
@@ -662,8 +626,7 @@ case "$cmd" in
   start) yay_start "$@" ;;
   check) yay_check "$@" ;;
   pr)
-    case "${1:-}" in open) shift; yay_pr_open "$@" ;; comments) shift; yay_pr_comments "$@" ;;
-      *) yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>] | pr comments <n> [--since=]" ;; esac ;;
+    case "${1:-}" in open) shift; yay_pr_open "$@" ;; *) yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>]" ;; esac ;;
   changelog)
     sub="${1:-}"; shift || true
     case "$sub" in
@@ -685,19 +648,6 @@ case "$cmd" in
       ui) yay_release_ui "$@" ;;
       ui-stop) yay_release_ui_stop ;;
       *) yay_die "usage: yayh release check|size|next-rc|bundle|ui|ui-stop" ;;
-    esac ;;
-  whats-new)
-    sub="${1:-}"; shift || true
-    case "$sub" in
-      items) yay_whatsnew_items "$@" ;;
-      prev) yay_whatsnew_prev "$@" ;;
-      zip) yay_whatsnew_zip "$@" ;;
-      site) yay_whatsnew_site "$@" ;;
-      stop) yay_release_ui_stop ;;
-      prepare) yay_whatsnew_prepare "$@" ;;
-      check|render) yay_whatsnew_page "$sub" "$@" ;;
-      run) yay_whatsnew_run "$@" ;;
-      *) yay_die "usage: yayh whats-new items|prev|zip|site|stop|prepare|run|check|render" ;;
     esac ;;
   wporg)
     sub="${1:-}"; shift || true

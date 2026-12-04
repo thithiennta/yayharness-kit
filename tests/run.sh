@@ -119,7 +119,7 @@ run_one() {
     . "$ROOT/tests/lib/assert.sh"
     . "$f"
     T_NAME="$(basename "$f" .sh):$t"
-    ( unset YAY_REPO YAY_REMOTE_CONTROL; cd "$T_TMP" && "$t" ) || true
+    ( unset YAY_REPO; cd "$T_TMP" && "$t" ) || true
     rm -rf "$T_TMP"
   ) > "$out.log" 2>&1
   # A typo'd assertion or helper in the test file itself is a failure, not a silent pass.

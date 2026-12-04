@@ -103,47 +103,26 @@ _yay_board_items() {
   rm -rf "$t"
 }
 
-# A PR's checks as pass|fail|pending|- (jq, for gh --jq): shared by the board and yay_pr_state.
-YAY_JQ_CI='def ci: ((.statusCheckRollup // []) | map(.conclusion // .state // "PENDING")) as $c
-  | if ($c | length) == 0 then "-"
-    elif any($c[]; . == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "CANCELLED" or . == "ACTION_REQUIRED") then "fail"
-    elif all($c[]; . == "SUCCESS" or . == "NEUTRAL" or . == "SKIPPED") then "pass"
-    else "pending" end;'
-
-# _yay_board_prs <repo> -> branch number ci owner state items base other, one per recent PR, open ones first
+# _yay_board_prs <repo> -> branch number ci owner state items, one per recent PR, open ones first
 # (ci: pass|fail|pending|-; state: open|draft|merged|closed; items: an open PR's R-ids, from the
-# <!-- yay: … --> line `yayh pr open` writes, else the one R-id its "What and why" names, else -;
-# other: another plugin's items it builds, <slug>:R-<n>, from that line, else -).
+# <!-- yay: … --> line `yayh pr open` writes, else the one R-id its "What and why" names, else -).
 _yay_board_prs() {
-  (cd "$1" && gh pr list --state all --limit 200 --json number,headRefName,baseRefName,author,statusCheckRollup,isDraft,state,body --jq '
+  (cd "$1" && gh pr list --state all --limit 200 --json number,headRefName,author,statusCheckRollup,isDraft,state,body --jq '
     def items: (.body // "" | gsub("\r"; "")) as $b
       | ([$b | scan("<!--\\s*yay:[^>]*-->")] | join(" ")) as $m
-      | if $m != "" then [$m | gsub("[A-Za-z0-9_-]+:R-[0-9]+"; "") | scan("\\bR-[0-9]+\\b")] | unique
+      | if $m != "" then [$m | scan("\\bR-[0-9]+\\b")] | unique
         else ([$b | gsub("<!--[\\s\\S]*?-->"; "") | (split("## What and why")[1] // "") | (split("\n## ")[0] // "") | scan("\\bR-[0-9]+\\b")] | unique) as $w
           | if ($w | length) == 1 then $w else [] end end
       | if length == 0 then "-" else join(",") end;
-    '"$YAY_JQ_CI"'
-    sort_by(.state != "OPEN") | .[]
-    | [.headRefName, (.number | tostring), ci,
+    sort_by(.state != "OPEN") | .[] | ((.statusCheckRollup // []) | map(.conclusion // .state // "PENDING")) as $c
+    | [.headRefName, (.number | tostring),
+       (if ($c | length) == 0 then "-"
+        elif any($c[]; . == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "CANCELLED" or . == "ACTION_REQUIRED") then "fail"
+        elif all($c[]; . == "SUCCESS" or . == "NEUTRAL" or . == "SKIPPED") then "pass"
+        else "pending" end),
        .author.login,
        (if .state == "OPEN" then (if .isDraft then "draft" else "open" end) else (.state | ascii_downcase) end),
-       (if .state == "OPEN" then items else "-" end), .baseRefName,
-       (if .state == "OPEN" then ([(.body // "") | scan("<!--\\s*yay:[^>]*-->") | scan("[A-Za-z0-9_-]+:R-[0-9]+")] | unique | if length == 0 then "-" else join(",") end) else "-" end)] | @tsv') 2>/dev/null
-}
-
-# _yay_board_other_prs <repo> -> the open PRs of the plugins its items keep their code in (- repo:) that name
-# one of its items (<this slug>:R-<n>), as _yay_board_prs rows with number <n>@<that slug> and those items.
-_yay_board_other_prs() {
-  local home r p
-  home="$(yay_plugin_slug "$1")"
-  YAY_REPO="$1" yay_roadmap_parse 2>/dev/null | awk -F '\t' '$1 == "K" && $3 == "repo" { print $4 }' | sort -u | while IFS= read -r r; do
-    p="$(YAY_REPO="$1" yay_peer_repo "$r" 2>/dev/null)" || continue
-    _yay_board_prs "$p" | awk -F '\t' -v OFS='\t' -v h="$home" -v s="$(yay_plugin_slug "$p")" '
-      { k = split($8, L, ","); ids = ""
-        for (j = 1; j <= k; j++) if (index(L[j], h ":") == 1) ids = ids (ids == "" ? "" : ",") substr(L[j], length(h) + 2)
-        if (ids == "") next
-        $2 = $2 "@" s; $6 = ids; $8 = "-"; print }'
-  done
+       (if .state == "OPEN" then items else "-" end)] | @tsv') 2>/dev/null
 }
 
 # Claims: starting an item pushes an empty branch yay/claim/<id>/<login> to origin, so every teammate's
@@ -248,10 +227,7 @@ yay_board_data() {
         YAY_REPO="$repo" _yay_board_items $today_arg > "$key.tsv.$$" && mv "$key.tsv.$$" "$key.tsv" && printf '%s\n' "$fp" > "$key.fp"
       fi
       if [ -z "${YAY_BOARD_NO_GH:-}" ] && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.gh.tsv")" -ge 120 ]; }; then
-        { _yay_board_prs "$repo"; _yay_board_other_prs "$repo"; } > "$key.gh.tsv.$$" && mv "$key.gh.tsv.$$" "$key.gh.tsv"
-      fi
-      if git -C "$repo" remote get-url origin >/dev/null 2>&1 && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.behind")" -ge 120 ]; }; then
-        _yay_board_behind "$repo" > "$key.behind.$$" && mv "$key.behind.$$" "$key.behind"
+        _yay_board_prs "$repo" > "$key.gh.tsv.$$" && mv "$key.gh.tsv.$$" "$key.gh.tsv"
       fi
       if _yay_board_claiming "$repo" && { [ -n "$refresh" ] || [ "$(yay_file_age "$key.claims")" -ge 120 ]; }; then
         # Your claims on items that left the board (shipped, dropped) are released.
@@ -274,7 +250,7 @@ EOT
     n=$((n + 1)); repo="$(cat "$t/$n")"; key="$dir/$(_yay_board_key "$repo")"
     prs="$key.gh.tsv"; { [ -f "$prs" ] && [ -z "${YAY_BOARD_NO_GH:-}" ]; } || prs=/dev/null
     me=""; { [ -s "$key.claims" ] || grep -q '	\(open\|draft\)	' "$prs" 2>/dev/null; } && me="$(_yay_board_me)"
-    YAY_BOARD_CLAIMS="$(cat "$key.claims" 2>/dev/null || true)" awk -F '\t' -v OFS='\t' -v slug="$(yay_plugin_slug "$repo")" -v repo="$repo" -v me="$me" -v basebr="$(YAY_REPO="$repo" yay_base_branch 2>/dev/null || true)" '
+    YAY_BOARD_CLAIMS="$(cat "$key.claims" 2>/dev/null || true)" awk -F '\t' -v OFS='\t' -v slug="$(yay_plugin_slug "$repo")" -v repo="$repo" -v me="$me" '
       BEGIN {
         k = split(ENVIRON["YAY_BOARD_CLAIMS"], L, "\n")
         for (j = 1; j <= k; j++) { split(L[j], c, "\t"); if (c[2] == me) mine[c[1]] = 1; else if (c[2] != "") cl[c[1]] = (c[1] in cl ? cl[c[1]] "," : "") c[2] }
@@ -283,7 +259,7 @@ EOT
         k = split(ENVIRON["YAY_BOARD_WINS"], L, "\n"); for (j = 1; j <= k; j++) win[L[j]] = 1
       }
       FILENAME == ARGV[1] && ARGV[1] != "/dev/null" {
-        if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5; bs[$2] = $7; if ($5 == "merged") gone[$1] = 1; if ($5 ~ /^(open|draft)$/) live[$1] = 1
+        if (!($1 in prb)) prb[$1] = $2; ci[$2] = $3; own[$2] = $4; pst[$2] = $5
         k = split($6 == "-" ? "" : $6, L, ","); for (j = 1; j <= k; j++) byid[L[j]] = byid[L[j]] " " $2
         next
       }
@@ -294,14 +270,7 @@ EOT
         if (n && !(pst[p] ~ /^(open|draft)$/)) { p = L[1]; more = n - 1 } else for (j = 1; j <= n; j++) if (L[j] != p) more++
         by = (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] != me) ? own[p] : "-"
         o = (p in own) ? own[p] : ($2 in cl) ? cl[$2] : ($2 in mine) ? me : "-"; sub(/,.*/, "", o)
-        # Built in a worktree: the checkout keeps the old stage until the PR merges; its open PR says review.
-        st = $3; nx = $6
-        if ((p in pst) && pst[p] ~ /^(open|draft)$/ && st ~ /^(todo|brainstorm|decide|plan|implement|draft|ready)$/) { st = "in-review"; nx = "gh pr view " p }
-        # A PR in the plugin the item keeps its code in: <n>@<that slug>.
-        pn = p; pr2 = "-"; if ((j = index(p, "@")) > 0) { pn = substr(p, 1, j - 1); pr2 = substr(p, j + 1); if (nx == "gh pr view " p) nx = "gh pr view " pn }
-        print slug, $1, $2, st, $4, $5, nx, pn, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11),
-          # An open PR stacked on a branch whose own PR merged: it still targets that branch.
-          ((p in pst) && pst[p] ~ /^(open|draft)$/ && bs[p] != "" && bs[p] != basebr && (bs[p] in gone) && !(bs[p] in live) ? bs[p] : "-"), pr2
+        print slug, $1, $2, $3, $4, $5, $6, p, (p in ci ? ci[p] : "-"), o, (($2 in ss) ? ss[$2] : (((slug "/" $2) in win) ? "open" : "-")), ($9 == "" ? "-" : $9), (p in pst ? pst[p] : "-"), ($2 in sn && sn[$2] != "" ? sn[$2] : "-"), ($2 in sc && sc[$2] != "" ? sc[$2] : "-"), ($2 in sa && sa[$2] != "" ? sa[$2] : "-"), (($2 in cl) ? cl[$2] : "-"), (($2 in mine) ? "yes" : (me != "" && pst[p] ~ /^(open|draft)$/ && own[p] == me) ? "pr" : "-"), by, (more ? more : "-"), ($10 == "" ? "-" : $10), ($11 == "" ? "-" : $11)
       }' "$prs" "$key.tsv"
   done
   rm -rf "$t"
@@ -338,56 +307,6 @@ yay_board_preview() {
 yay_board_pr() {
   [ "${2:-}" != - ] && [ -n "${2:-}" ] || { yay_warn "no PR for this item yet"; return 0; }
   (cd "$(_yay_session_repo "$1")" && gh pr view "$2" --web >/dev/null 2>&1) || yay_warn "gh could not open PR #$2"
-}
-
-# _yay_board_taken <claims> <id> <me> -> "@login, @login" of the teammates who claimed the item, or nothing.
-_yay_board_taken() { printf '%s\n' "$1" | awk -F '\t' -v i="$2" -v me="$3" '$1 == i && $2 != me { printf "%s@%s", (n++ ? ", " : ""), $2 }'; }
-
-# yay_board_retarget <slug> <pr> -> moves an open PR whose base branch's own PR merged onto the repo's base
-# branch; changes nothing otherwise.
-yay_board_retarget() {
-  local repo base from
-  repo="$(_yay_session_repo "$1")"; base="$(YAY_REPO="$repo" yay_base_branch)"
-  from="$(cd "$repo" && gh pr view "$2" --json state,baseRefName --jq 'select(.state == "OPEN") | .baseRefName' 2>/dev/null)" || yay_die "gh could not read PR #$2"
-  [ -n "$from" ] || yay_die "PR #$2 is not open"
-  [ "$from" != "$base" ] || yay_die "PR #$2 already targets $base"
-  [ -n "$(cd "$repo" && gh pr list --head "$from" --state merged --json number --jq '.[0].number' 2>/dev/null)" ] \
-    && [ -z "$(cd "$repo" && gh pr list --head "$from" --state open --json number --jq '.[0].number' 2>/dev/null)" ] || yay_die "$from is not merged yet: PR #$2 stays on it"
-  (cd "$repo" && gh pr edit "$2" --base "$base" >/dev/null) || yay_die "gh could not change the base of PR #$2"
-  printf 'retargeted\t%s\t%s\n' "$2" "$base"
-}
-
-# _yay_board_behind <repo> -> "base n": how many commits its checkout of the base branch lacks from origin
-# (fetched now); nothing when it's on another branch.
-_yay_board_behind() {
-  local base; base="$(YAY_REPO="$1" yay_base_branch 2>/dev/null)" || return 0
-  [ "$(git -C "$1" branch --show-current)" = "$base" ] || return 0
-  git -C "$1" fetch -q origin "$base" 2>/dev/null || return 0
-  printf '%s\t%s\n' "$base" "$(git -C "$1" rev-list --count "HEAD..origin/$base" 2>/dev/null || echo 0)"
-}
-
-# yay_board_behind -> "slug base n" for each plugin whose base branch checkout is behind origin (as of the
-# board's last fetch).
-yay_board_behind() {
-  local repo
-  while IFS= read -r repo; do
-    [ -n "$repo" ] || continue
-    awk -F '\t' -v OFS='\t' -v s="$(yay_plugin_slug "$repo")" '$2 > 0 { print s, $1, $2 }' "$(yay_home)/cache/board/$(_yay_board_key "$repo").behind" 2>/dev/null || true
-  done <<EOT
-$(_yay_board_repos all)
-EOT
-}
-
-# yay_board_pull <slug> -> fast-forwards the plugin's checkout of its base branch from origin; refuses on
-# another branch or with uncommitted changes.
-yay_board_pull() {
-  local repo base
-  repo="$(_yay_session_repo "$1")"; base="$(YAY_REPO="$repo" yay_base_branch)"
-  [ "$(git -C "$repo" branch --show-current)" = "$base" ] || yay_die "$(basename "$repo") is not on $base: pull it yourself"
-  [ -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ] || yay_die "$(basename "$repo") has uncommitted changes: pull it yourself"
-  git -C "$repo" pull -q --ff-only origin "$base" >&2 || yay_die "$(basename "$repo") can't fast-forward to origin/$base: pull it yourself"
-  rm -f "$(yay_home)/cache/board/$(_yay_board_key "$repo").behind"
-  printf 'pulled\t%s\t%s\n' "$1" "$base"
 }
 
 # yay_board_repos_meta -> this repo, then every harnessed peer:

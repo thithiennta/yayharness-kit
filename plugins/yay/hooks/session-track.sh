@@ -32,20 +32,12 @@ case "$ev" in
   Notification)
     case "$(hook_get notification_type)|$(hook_get message)" in
       idle_prompt*|*"waiting for your input"*) state=idle ;;
-      *) state=waiting; note="$(hook_get message)"
-         # A question already says what it asks: the permission notice it raises doesn't replace it.
-         [ ! -f "$f" ] || [ "$(cut -f8 "$f")" != waiting ] || [ "$(cut -f10 "$f")" = - ] || note="$(cut -f10 "$f")" ;;
+      *) state=waiting; note="$(hook_get message)" ;;
     esac ;;
   Stop) state=idle ;;
   SessionEnd) state=ended ;;
   *) exit 0 ;;
 esac
-# A board session's window title shows its state: ● working, ? needs you, ✓ your turn.
-if [ -n "${TMUX_PANE:-}" ] && command -v tmux >/dev/null 2>&1; then
-  t="$(tmux show-options -p -t "$TMUX_PANE" -qv @yay_title 2>/dev/null || true)"
-  case "$state" in running) i="●" ;; waiting) i="?" ;; idle) i="✓" ;; *) i="" ;; esac
-  [ -z "$t" ] || tmux select-pane -t "$TMUX_PANE" -T "${i:+$i }$t" 2>/dev/null || true
-fi
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 note="$(printf '%s' "$note" | tr '\t\r\n' '   ' | sed 's/\\"/"/g')"; [ -n "$note" ] || note=-
 if [ -f "$f" ] && [ "$ev" != SessionStart ]; then

@@ -82,23 +82,14 @@ function board(q) {
 async function loadBoard(q) {
   const want = (q.get("repos") || "").split(",").filter(Boolean);
   if (!want.every((s) => SLUG.test(s))) throw Object.assign(new Error("bad plugin name"), { code: 400 });
-  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active", "claim", "mine", "prby", "more", "rank", "docs", "base", "prrepo"];
-  const [{ repos }, data, qOut, sOut, rOut, bOut] = await Promise.all([meta(), yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])]),
-    yayh(["session", "queue"]).catch(() => ""), yayh(["session", "slots"]).catch(() => ""), yayh(["session", "run", "--status"]).catch(() => ""), yayh(["board", "behind"]).catch(() => "")]);
+  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active", "claim", "mine", "prby", "more", "rank", "docs"];
+  const [{ repos }, data, qOut, sOut] = await Promise.all([meta(), yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])]),
+    yayh(["session", "queue"]).catch(() => ""), yayh(["session", "slots"]).catch(() => "")]);
   const items = tsv(data).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
   const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const queue = tsv(qOut).map(([repo, , id, added]) => ({ repo, id, added }));
   const slots = (tsv(sOut).find((l) => l[0] === "slots") || []).slice(1).map(Number);
-  return { remoteControl: process.env.YAY_REMOTE_CONTROL === "1", today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items, queue, slots: slots.length === 2 ? { working: slots[0], max: slots[1] } : null, run: runOf(rOut), behind: Object.fromEntries(tsv(bOut).map(([slug, base, n]) => [slug, { base, n: Number(n) }])) };
-}
-
-// `yayh session run --status` -> { repo, mode, scope, started, items: [{ id, state, reason }], live }, or null.
-function runOf(out) {
-  const rows = tsv(out), head = rows.find((l) => l[0] === "run");
-  if (!head) return null;
-  return { repo: head[1], mode: head[3], scope: head[4], started: head[5],
-    items: rows.filter((l) => l[0] === "item").map(([, id, state, reason]) => ({ id, state, reason: reason === "-" ? "" : reason })),
-    live: (rows.find((l) => l[0] === "live") || [])[1] === "yes" };
+  return { remoteControl: process.env.YAY_REMOTE_CONTROL === "1", today, home: repos[0] && repos[0].slug, repos: repos.map(({ path: _p, ...r }) => r), items, queue, slots: slots.length === 2 ? { working: slots[0], max: slots[1] } : null };
 }
 
 async function knownRepo(slug) {
@@ -133,63 +124,11 @@ async function queue(op, body) {
   return { ok: true, started: out.filter((l) => l[0] === "started").map((l) => l[1]), queued: out.filter((l) => l[0] === "queued").map((l) => l[1]), skipped: out.filter((l) => l[0] === "skipped").map((l) => l.slice(1).join(": ")) };
 }
 
-// Run a sprint or target one item at a time: without yes, the items it would run; with yes, it starts.
-async function run(body) {
-  const r = await knownRepo(body.repo);
-  if (!["brainstorm", "plan", "build", "items"].includes(body.mode)) throw Object.assign(new Error("bad run mode"), { code: 400 });
-  let scope;
-  if (body.sprint !== undefined && /^([0-9]+|later)$/.test(String(body.sprint))) scope = "--sprint=" + body.sprint;
-  else if (body.target !== undefined && /^[0-9]+\.[0-9]+(\.[0-9]+)?$/.test(String(body.target))) scope = "--target=" + body.target;
-  else throw Object.assign(new Error("bad sprint or target"), { code: 400 });
-  const out = tsv(await yayh(["session", "run", body.mode, scope, "--repo=" + r.slug, ...(body.yes === true ? ["--yes"] : [])], { timeout: 120000 }));
-  return { ok: true, added: out.some((l) => l[0] === "added"), items: out.filter((l) => l[0] === "item").map(([, id, , title]) => ({ id, title })),
-    skips: out.filter((l) => l[0] === "skip").map(([, id, reason]) => ({ id, reason })), chains: out.filter((l) => l[0] === "chain").map(([, id, dep]) => ({ id, dep })) };
-}
-
-// The run's last 50 decisions (yayh session run --log), newest last.
-async function runLog() {
-  const rows = tsv(await yayh(["session", "run", "--log"]).catch(() => ""));
-  return { log: rows.slice(-50).map(([time, id, stage, pr, session, action, kind, reason]) => ({ time, id, stage, pr, session, action, kind, reason })) };
-}
-
-async function runOp(op, body) {
-  const id = String((body && body.id) || "");
-  if (op === "skip" && !ID.test(id)) throw Object.assign(new Error("bad item id"), { code: 400 });
-  await yayh(["session", "run", op === "skip" ? "--skip=" + id : "--" + op]);
-  return { ok: true };
-}
-
-// Move an open PR whose base branch merged onto the repo's base branch (yayh checks it again).
-async function retarget(body) {
-  const r = await knownRepo(body.repo);
-  if (!/^[0-9]+$/.test(String(body.pr))) throw Object.assign(new Error("bad PR number"), { code: 400 });
-  const out = tsv(await yayh(["board", "retarget", r.slug, String(body.pr)]));
-  return { ok: true, base: ((out.find((l) => l[0] === "retargeted") || [])[2]) || "" };
-}
-
-// Fast-forward a plugin's base branch checkout that is behind origin (yayh checks it's clean).
-async function pull(body) {
-  const r = await knownRepo(body.repo);
-  await yayh(["board", "pull", r.slug], { timeout: 120000 });
-  return { ok: true };
-}
-
 async function openPr(body) {
   const r = await knownRepo(body.repo);
   if (!/^[0-9]+$/.test(String(body.pr))) throw Object.assign(new Error("bad PR number"), { code: 400 });
   await yayh(["board", "pr", r.slug, String(body.pr)]);
   return { ok: true };
-}
-
-// Accept a plan (yayh plan accept), in the repo its item's code lives in.
-async function accept(body) {
-  const r = await knownRepo(body.repo);
-  const id = String(body.id || ""), item = String(body.item || "");
-  if (!/^P-[0-9]+$/.test(id)) throw Object.assign(new Error("bad plan id"), { code: 400 });
-  if (item && !/^R-[0-9]+$/.test(item)) throw Object.assign(new Error("bad item id"), { code: 400 });
-  const cwd = item ? (await yayh(["roadmap", "repo", item], { cwd: r.path })).trim() || r.path : r.path;
-  const out = tsv(await yayh(["plan", "accept", id], { cwd }));
-  return { ok: true, accepted: ((out.find((l) => l[0] === "accepted") || [])[2]) || "" };
 }
 
 async function sessions() {
@@ -200,7 +139,6 @@ async function sessions() {
 const ROUTES = {
   "GET /api/board": (q) => board(q),
   "GET /api/sessions": () => sessions(),
-  "GET /api/run/log": () => runLog(),
   "POST /api/session/start": (q, b) => session("start", b),
   "POST /api/session/jump": (q, b) => session("jump", b),
   "POST /api/session/stop": (q, b) => session("stop", b),
@@ -208,13 +146,6 @@ const ROUTES = {
   "POST /api/session/queue": (q, b) => queue("queue", b),
   "POST /api/session/unqueue": (q, b) => queue("unqueue", b),
   "POST /api/pr": (q, b) => openPr(b),
-  "POST /api/pr/retarget": (q, b) => retarget(b),
-  "POST /api/plan/accept": (q, b) => accept(b),
-  "POST /api/pull": (q, b) => pull(b),
-  "POST /api/run": (q, b) => run(b),
-  "POST /api/run/stop": () => runOp("stop"),
-  "POST /api/run/skip": (q, b) => runOp("skip", b),
-  "POST /api/run/continue": () => runOp("continue"),
 };
 
 const STATIC = { "/app.js": "application/javascript", "/style.css": "text/css" };
