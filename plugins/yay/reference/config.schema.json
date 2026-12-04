@@ -377,7 +377,7 @@
       },
       "additionalProperties": false
     },
-    "language": { "type": "string", "enum": ["en", "vi"], "default": "en", "description": "Optional. The language /yay:report reports and roadmap item briefs are written in: headings, limits and the cold reader" },
+    "language": { "type": "string", "enum": ["en", "vi"], "default": "en", "description": "Optional. The language roadmap item briefs are written in: headings, limits and the cold reader" },
     "models": {
       "type": "object",
       "additionalProperties": false,

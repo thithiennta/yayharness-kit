@@ -68,14 +68,6 @@ Do the same for R-2 and R-3. A small item can go straight to `/yay:implement R-2
   /yay:issue "what's needed, in your words"   # asks 1-3 questions, shows the draft, posts it → #12 + BL-3
   /yay:fix "#12 …"  or  /yay:implement "#12 …"  # the PR says Closes #12
   ```
-- **Tell the lead or the team:**
-  ```
-  /yay:report idea "your notes, in any order"   # an idea: the problem, the idea, what you need
-  /yay:report done --from=P-1                   # what you finished, in what users will notice
-  /yay:report feature "customers keep asking…"  # a feature pitch: who, what they'd see, why, size
-  /yay:report guide "how to set up gift wrap"   # a how-to with numbered steps (--for=devs allows commands)
-  ```
-  One plain page (a private link) plus paste-ready text, short, with no code or jargon. Kept in `.yay/reports/`, never committed. Add `--lang=vi` for a Vietnamese report, or set `language` once in `.yay/config.json`.
 
 ## 4. Release v1.0.0
 

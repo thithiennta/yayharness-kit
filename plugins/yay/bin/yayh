@@ -30,7 +30,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/doctor.sh"
 . "$YAY_LIB_DIR/verify.sh"
 . "$YAY_LIB_DIR/lessons.sh"
-. "$YAY_LIB_DIR/report.sh"
+. "$YAY_LIB_DIR/plain.sh"
 . "$YAY_LIB_DIR/brief.sh"
 . "$YAY_LIB_DIR/links.sh"
 . "$YAY_LIB_DIR/flow.sh"
@@ -134,17 +134,6 @@ Artifacts (brainstorms, plans, bugs, backlog)
                                    open notes (all worktrees) that apply to ID: id, kind, from, affects, default, title, path
   backlog settle <BL-n> decided "<answer>" | planned <P-n> | done "<commit or PR>" | dropped "<why>"
                                    close a decision or deferred note (this checkout)
-
-Reports (/yay:report: shared with the lead or team, kept in .yay/reports/, never committed)
-  report new <idea|done|feature|guide> "<title>" [--lang=en|vi] [--for=team|devs]
-                                   a markdown report from the kind's template (language: --lang,
-                                   else language, else en; --for: guides only, devs allows code); prints the path
-  report check <report> [--max-words=N]
-                                   plain-language errors and warnings (exit 1 on errors; limit 300 words, 450 in vi, guides 400/600)
-  report render <report> [--text] [--max-words=N]
-                                   check, then write the plain page next to it (prints the path),
-                                   or print paste-ready text; refuses while check has errors
-  report list                      date, kind, title, path (TSV, newest first)
 
 Item briefs (/yay:roadmap --brief: what one roadmap item is, docs/briefs/R-<n>-<slug>.md; not the release brief)
   brief new <R-n> [--lang=en|vi]   a brief from the template, linked from the item (- brief:); prints the path
@@ -479,15 +468,6 @@ case "$cmd" in
       render) yay_brief_render "$@" ;;
       list) yay_brief_list ;;
       *) yay_die "usage: yayh brief new|path|check|checks|render|list" ;;
-    esac ;;
-  report)
-    sub="${1:-}"; shift || true
-    case "$sub" in
-      new) yay_report_new "$@" ;;
-      check) yay_report_check "$@" ;;
-      render) yay_report_render "$@" ;;
-      list) yay_report_list ;;
-      *) yay_die "usage: yayh report new|check|render|list" ;;
     esac ;;
   design)
     case "${1:-}" in check) [ $# -eq 2 ] || yay_die "usage: yayh design check <design>"; yay_design_check "$2" ;; *) yay_die "usage: yayh design check <design>" ;; esac ;;
