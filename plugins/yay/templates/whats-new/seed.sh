@@ -15,8 +15,12 @@ if wp plugin is-active woocommerce; then
 	wp wc tool run install_pages --user=admin >/dev/null
 	wp wc payment_gateway update cod --enabled=true --user=admin >/dev/null
 	if [ "$(wp post list --post_type=product --format=count)" -lt 5 ]; then
+		# The sample products and their images come from the web, which e2e configs often block.
+		blk="$(wp config get WP_HTTP_BLOCK_EXTERNAL 2>/dev/null)"
+		[ -z "$blk" ] || wp config set WP_HTTP_BLOCK_EXTERNAL false --raw
 		wp plugin install wordpress-importer --activate || wp plugin activate wordpress-importer
 		wp import wp-content/plugins/woocommerce/sample-data/sample_products.xml --authors=skip
+		[ -z "$blk" ] || wp config set WP_HTTP_BLOCK_EXTERNAL "$([ "$blk" = 1 ] && echo true || echo false)" --raw
 	fi
 	cid="$(wp user get customer --field=ID)"
 	if [ "$(wp wc shop_order list --customer="$cid" --user=admin --format=count)" = "0" ]; then
