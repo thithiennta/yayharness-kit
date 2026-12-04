@@ -95,7 +95,7 @@ Done means:
     - every value escaped;
     - it prints only the path.
   - Tests: `items` reads the id comments, and a line without one is TODO. Every check FAIL. The render output has the chips, the Before/After captions, escaped text and `vi` labels.
-- [ ] T6 **The skill**, `plugins/yay/skills/whats-new/SKILL.md` (new), at most about 30 lines [size: S] [after: T5]
+- [x] T6 **The skill**, `plugins/yay/skills/whats-new/SKILL.md` (new), at most about 30 lines [size: S] [after: T5]
   - Triggers: "what's new page", "release page", "show what's in 1.5.0", "trang giới thiệu bản mới". Args: `[<version>] [--lang=en|vi] [--no-before] [--keep-site] [--dry-run]`.
   - Steps:
     1. `prepare`.
