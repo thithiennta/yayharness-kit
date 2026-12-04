@@ -102,7 +102,30 @@ _yay_session_launch() {
   if _yay_session_window "$name"; then tmux kill-window -t "$(_yay_session_of "$name"):=$name"; printf 'stopped\t%s\n' "$name"; fi
   $YAY_SESSION_ENV tmux new-session -d -s "$(_yay_session_name "$name")" -n "$name" -c "$dir" -e "YAY_ITEM=$id" -e "YAY_REPO_SLUG=$slug" \
     "$YAY_SESSION_ENV claude $([ "${YAY_REMOTE_CONTROL:-}" != 1 ] || printf -- '--remote-control %q ' "$name")$(printf '%q' "$cmd")"
+  _yay_session_titled "$(_yay_session_name "$name"):=$name" "$(_yay_session_title "$repo" "$id" "$cmd")"
   printf 'started\t%s\t%s\t%s\n' "$name" "$dir" "$cmd"
+}
+
+# _yay_session_title <repo> <id> <cmd> -> what its window says: "Brandy · R-13 Gradient text … · Plan".
+_yay_session_title() {
+  local name t step
+  name="$(YAY_REPO="$1" yay_config_get plugin.name 2>/dev/null | sed 's/ [-—–] .*//')"; [ -n "$name" ] || name="$(basename "$1")"
+  t="$(YAY_REPO="$1" yay_roadmap_parse 2>/dev/null | awk -F '\t' -v i="$2" '$1 == "I" && $2 == i { print $7; exit }')"
+  [ -n "$t" ] || t="$(YAY_REPO="$1" yay_status 2>/dev/null | awk -F '\t' -v i="$2" '$2 == i { print $5; exit }')"
+  case "$3" in
+    /yay:brainstorm*) step=Brainstorm ;; /yay:plan*) step=Plan ;; /yay:implement*) step=Build ;;
+    /yay:debug*) step=Debug ;; /yay:fix*) step=Fix ;; *) step="" ;;
+  esac
+  [ "${#t}" -le 48 ] || t="${t:0:47}…"
+  printf '%s · %s%s%s\n' "$name" "$2" "${t:+ $t}" "${step:+ · $step}"
+}
+
+# _yay_session_titled <pane> <title>: the window keeps this title (Claude's own is turned off for it);
+# the session-track hook puts the session's state in front of it.
+_yay_session_titled() {
+  tmux set-option -p -t "$1" allow-set-title off 2>/dev/null || true
+  tmux set-option -p -t "$1" @yay_title "$2" 2>/dev/null || true
+  tmux select-pane -t "$1" -T "$2" 2>/dev/null || true
 }
 
 # _yay_session_working -> how many board windows hold a session that is working: running, stalled or
