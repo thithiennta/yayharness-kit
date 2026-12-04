@@ -12,25 +12,27 @@ _yay_session_need_tmux() { command -v tmux >/dev/null 2>&1 || yay_die "tmux is n
 
 # _yay_session_repo [slug|dir] -> the main checkout of this repo, or of the peer named.
 _yay_session_repo() {
-  local want="${1:-}" d _n slug h path
+  local want="${1:-}"
   if [ -z "$want" ]; then yay_main_checkout || yay_die "not inside a git repo"; return; fi
   case "$want" in /*) [ -f "$want/.yay/config.json" ] && { (cd "$want" && pwd -P); return; } ;; esac
-  while IFS="$YAY_TAB" read -r d _n slug h path; do
-    [ "$h" = yes ] || continue
-    if [ "$d" = "$want" ] || [ "$slug" = "$want" ]; then (cd "$path" && pwd -P); return; fi
-  done <<EOT
-$(yay_roadmap_peers)
-EOT
+  yay_peer_repo "$want" && return
   [ "$(yay_plugin_slug "$(_yay_session_repo)")" = "$want" ] && { _yay_session_repo; return; }
   yay_die "no harnessed plugin named '$want' next to this repo"
 }
 
-# _yay_session_dir <repo> <id> -> the worktree of the item's branch, else the repo.
+# _yay_session_dir <repo> <id> -> the worktree of the item's branch, else the repo. An item whose code lives
+# in another plugin (- repo:) is brainstormed and planned here, and built in that repo.
 _yay_session_dir() {
-  local repo="$1" id="$2" br
-  br="$(YAY_REPO="$repo" _yay_st_arts 2>/dev/null | awk -F '\t' -v i="$id" '
-    $2 == i && $6 != "-" { print $6; exit }
-    ($4 == i || $5 == i) && $1 == "plan" && $3 != "dropped" && $6 != "-" { p = $6 }
+  local repo="$1" id="$2" br c q="$2"
+  case "$id" in R-[0-9]*)
+    c="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || true)"
+    if [ -n "$c" ] && [ "$c" != "$(cd "$repo" && pwd -P)" ]; then
+      case "$(YAY_REPO="$repo" yay_roadmap_queue "$id" 2>/dev/null | sed -n 1p | cut -f2)" in implement|continue|review) q="$(yay_plugin_slug "$repo"):$id"; repo="$c" ;; *) printf '%s\n' "$repo"; return ;; esac
+    fi ;;
+  esac
+  br="$(YAY_REPO="$repo" _yay_st_arts 2>/dev/null | awk -F '\t' -v i="$id" -v q="$q" '
+    q == i && $2 == i && $6 != "-" { print $6; exit }
+    (q == i ? ($4 == i || $5 == i) : $4 == q) && $1 == "plan" && $3 != "dropped" && $6 != "-" { p = $6 }
     END { if (p != "") print p }' | sed -n 1p)"
   if [ -n "$br" ]; then
     local wt; wt="$(yay_worktree_of "$br" "$repo")"

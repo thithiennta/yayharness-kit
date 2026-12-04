@@ -189,7 +189,7 @@ yay_pr_open() {
   # A hidden line naming the roadmap item, so teammates' boards show this PR on it.
   local tagged item=""
   [ "$id" = - ] || { rel="$(yay_artifact_resolve "$id" 2>/dev/null)" && item="$(yay_fm_get "$root/$rel" roadmap 2>/dev/null || true)"; }
-  case "$item" in R-[0-9]*) ;; *) item="" ;; esac
+  case "$item" in R-[0-9]*|*:R-[0-9]*) ;; *) item="" ;; esac
   tagged="$(yay_mktemp)"; cat "$body" > "$tagged"
   [ "$id" = - ] || printf '\n<!-- yay: %s -->\n' "$(printf '%s %s' "$item" "$id" | sed 's/^ //')" >> "$tagged"
   git -C "$root" push -q -u origin "$branch" >&2
@@ -209,6 +209,45 @@ yay_pr_open() {
   git -C "$root" push -q >&2
 }
 
+# yay_pr_state <repo> <n> -> merged | closed | open <ci> <review> <base>, or unknown without gh.
+# ci: pass|fail|pending|-; review: approved|changes|review; base: ok|gone (the branch it targets left origin).
+# Cached in $YAY_HOME/cache/pr/: merged and closed for good, the rest for 2 minutes.
+yay_pr_state() {
+  local repo="$1" n="$2" c out
+  c="$(yay_home)/cache/pr/$(printf '%s' "$repo" | cksum | cut -d' ' -f1)-$n"
+  # merged and closed never change; the rest is read again after 2 minutes.
+  if [ -f "$c" ] && { grep -qx 'merged\|closed' "$c" || [ "$(yay_file_age "$c")" -lt 120 ]; }; then cat "$c"; return 0; fi
+  mkdir -p "$(dirname "$c")"
+  if [ -n "${YAY_BOARD_NO_GH:-}" ] || ! command -v gh >/dev/null 2>&1 || ! yay_gh_logged_in; then echo unknown | tee "$c"; return 0; fi
+  out="$(cd "$repo" && gh pr view "$n" --json state,statusCheckRollup,reviewDecision,baseRefName --jq "$YAY_JQ_CI"'
+    if .state == "MERGED" then "merged" elif .state == "CLOSED" then "closed"
+      else ["open", ci,
+        (if .reviewDecision == "APPROVED" then "approved" elif .reviewDecision == "CHANGES_REQUESTED" then "changes" else "review" end),
+        .baseRefName] | join(" ") end' 2>/dev/null)" || { echo unknown | tee "$c"; return 0; }
+  case "$out" in
+    open\ *)
+      # exit 2: origin answered and has no such branch; anything else (no origin, offline) isn't proof it's gone.
+      local rc=0; git -C "$repo" ls-remote --exit-code -q origin "refs/heads/${out##* }" >/dev/null 2>&1 || rc=$?
+      if [ "$rc" = 2 ]; then out="${out% *} gone"; else out="${out% *} ok"; fi ;;
+    merged|closed) ;;
+    *) out=unknown ;;
+  esac
+  printf '%s\n' "$out" | tee "$c"
+}
+
+# yay_pr_state_words <state> -> what a person reads: "checks failing", "changes requested", "ready to merge"…
+yay_pr_state_words() {
+  case "$1" in
+    merged) echo merged ;; closed) echo closed ;; unknown) echo "state unknown" ;;
+    "open "*" gone") echo "base branch merged: retarget" ;;
+    "open fail "*) echo "checks failing" ;;
+    "open "*" changes "*) echo "changes requested" ;;
+    "open pending "*) echo "checks running" ;;
+    "open "*" approved "*) echo "ready to merge" ;;
+    *) echo "waiting for review" ;;
+  esac
+}
+
 # yay_plan_done <P-n> [--no-commit] -> status done; when it's the roadmap item's last
 # open plan, the item's built date. Commits "docs(plan): P-<n> complete". TSV set lines.
 yay_plan_done() {
@@ -220,6 +259,23 @@ yay_plan_done() {
   case "$id" in P-*) ;; *) yay_die "plan done takes a plan" ;; esac
   yay_fm_set "$f" status done >/dev/null; printf 'set\t%s\tstatus done\n' "$rel"
   item="$(yay_fm_get "$f" roadmap 2>/dev/null || true)"
+  # A plan for another plugin's item (<slug>:R-<n>): that plugin's roadmap gets the built date.
+  case "$item" in *:R-[0-9]*)
+    local home; home="$(yay_peer_repo "${item%%:*}" 2>/dev/null || true)"
+    if [ -n "$home" ] && YAY_REPO="$home" yay_roadmap_get "${item#*:}" status >/dev/null 2>&1; then
+      other=""
+      for a in "$root"/docs/plans/*.md; do
+        [ "$a" != "$f" ] && [ -f "$a" ] && [ "$(yay_fm_get "$a" roadmap 2>/dev/null || true)" = "$item" ] || continue
+        case "$(yay_fm_get "$a" status 2>/dev/null || true)" in done|dropped) ;; *) other="$other $(yay_fm_get "$a" id)" ;; esac
+      done
+      if [ -z "$other" ]; then
+        YAY_REPO="$home" yay_roadmap_set "${item#*:}" built "$(yay_today)" >/dev/null
+        printf 'set\t%s\tbuilt %s\t%s\n' "${item#*:}" "$(yay_today)" "$home"
+        printf 'uncommitted\t%s\tdocs/roadmap\n' "$home"
+      else printf 'open\t%s\tstill has%s\n' "$item" "$other"; fi
+    fi
+    item="" ;;
+  esac
   if [ -n "$item" ] && yay_roadmap_get "$item" status >/dev/null 2>&1; then
     other=""
     for a in "$root"/docs/plans/*.md; do

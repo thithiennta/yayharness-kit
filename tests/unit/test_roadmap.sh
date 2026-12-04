@@ -307,6 +307,46 @@ P-2	implement	P-2	-	-	Loose plan" "$("$YAYH" roadmap queue P-1 P-2)"
   assert_exit 1 "$YAYH" roadmap queue
 }
 
+_xrepos() { # -> parent holding home (roadmap R-1 with repo: code, R-2 local) and code (its own R-1 plan)
+  local p h c r
+  p="$(mktemp -d "$T_TMP/peers.XXXXXX")"; h="$p/home"; c="$p/code"
+  for r in "$h" "$c"; do
+    mkdir -p "$r/.yay" "$r/docs/plans" "$r/docs/brainstorms"; git -C "$r" init -q -b main
+    git -C "$r" config user.email t@example.invalid; git -C "$r" config user.name t; git -C "$r" config commit.gpgsign false
+    printf '{ "plugin": { "slug": "%s", "name": "%s" } }\n' "$(basename "$r")" "$(basename "$r")" > "$r/.yay/config.json"
+  done
+  cat > "$h/docs/roadmap.md" <<'EOT'
+### R-1 Gradient text
+- status: todo
+- size: M
+- repo: code
+
+### R-2 Cart text
+- status: todo
+- size: M
+EOT
+  printf -- '---\nid: BS-1\ntitle: Gradient\nstatus: decided\nfrom: R-1\n---\n' > "$h/docs/brainstorms/2026-12-01-gradient.md"
+  printf -- '---\nid: P-1\ntitle: Cart text\nstatus: ready\nroadmap: home:R-2\n---\n' > "$h/docs/plans/cart-text.md"
+  printf -- '---\nid: P-3\ntitle: Gradient\nstatus: in-progress\nroadmap: home:R-1\nfrom: BS-1\n---\n' > "$c/docs/plans/gradient.md"
+  printf -- '---\nid: P-4\ntitle: Own work\nstatus: ready\nroadmap: R-1\n---\n' > "$c/docs/plans/own.md"
+  printf -- '---\nid: P-3\ntitle: Home plan, same id\nstatus: done\nroadmap: R-7\npr: 40\n---\n' > "$h/docs/plans/same-id.md"
+  commit_all "$h"; commit_all "$c"
+  printf '%s\n' "$p"
+}
+
+test_queue_finds_the_plan_of_an_item_whose_code_is_in_another_repo() {
+  # P-12
+  local p; p="$(_xrepos)"; export YAY_REPO="$p/home"
+  assert_eq "R-1	continue	P-3	-	-	Gradient text
+R-2	implement	P-1	-	-	Cart text" "$("$YAYH" roadmap queue R-1 R-2)"   # P-4 is code's own R-1, not home's
+  assert_eq "$(cd "$p/code" && pwd -P)" "$(bash -c '. "$KIT/lib/common.sh"; for l in "$KIT"/lib/*.sh; do . "$l"; done; yay_roadmap_code_repo R-1')"
+  assert_eq "$(cd "$p/home" && pwd -P)" "$(bash -c '. "$KIT/lib/common.sh"; for l in "$KIT"/lib/*.sh; do . "$l"; done; yay_roadmap_code_repo R-2')"
+  "$YAYH" roadmap check >/dev/null; assert_eq 0 "$?"
+  sed -i.bak 's/- repo: code/- repo: nowhere/' "$p/home/docs/roadmap.md"
+  assert_contains "$("$YAYH" roadmap check 2>&1)" "warn: R-1 repo: nowhere is not a harnessed plugin checked out next to this repo"
+  assert_eq "R-1	plan	BS-1	-	-	Gradient text" "$("$YAYH" roadmap queue R-1 2>/dev/null)"   # not checked out: falls back here
+}
+
 test_queue_sees_plans_carried_into_worktrees_and_cycles_fail() {
   export YAY_REPO; YAY_REPO="$(_qrepo)"
   git -C "$YAY_REPO" worktree add -q "$YAY_REPO/.claude/worktrees/gift" -b feat/gift-wrap

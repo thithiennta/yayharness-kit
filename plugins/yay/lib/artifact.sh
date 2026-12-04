@@ -44,7 +44,9 @@ yay_artifact_new() {
   editions="$(yay_config_get editions 2>/dev/null | paste -sd, - | sed 's/,/, /g')"
   for kv in "$@"; do
     case "$kv" in
-      from=*) from="${kv#from=}" ;; roadmap=*) roadmap="${kv#roadmap=}" ;;
+      from=*) from="${kv#from=}" ;; roadmap=*) roadmap="${kv#roadmap=}"
+        case "$roadmap" in *:R-[0-9]*) [ "${roadmap%%:*}" = "$(yay_plugin_slug)" ] || yay_peer_repo "${roadmap%%:*}" >/dev/null \
+          || yay_die "roadmap=$roadmap: ${roadmap%%:*} is not a harnessed plugin next to this repo" ;; esac ;;
       type=*) ptype="${kv#type=}" ;; severity=*) severity="${kv#severity=}" ;;
       editions=*) editions="${kv#editions=}" ;; lane=*) lane="${kv#lane=}" ;;
       kind=*) bl_kind="${kv#kind=}" ;; affects=*) affects="${kv#affects=}" ;; default=*) default="${kv#default=}" ;;
@@ -171,7 +173,7 @@ yay_plan_check() {
   local rel f root errs=0 st k n
   root="$(yay_repo_root)"
   rel="$(yay_artifact_resolve "$1")" || yay_die "no plan '$1'"
-  f="$root/$rel"
+  case "$rel" in /*) f="$rel" ;; *) f="$root/$rel" ;; esac
   _pe() { echo "error: $*"; errs=$((errs+1)); }
   _pw() { echo "warn: $*"; }
   for k in id title status created; do yay_fm_get "$f" "$k" >/dev/null 2>&1 || _pe "front-matter is missing '$k'"; done
@@ -260,11 +262,14 @@ EOF
   # The item's brief (reference/briefs.md): every Done when check should become a Verify check.
   local item want have
   item="$(yay_fm_get "$f" roadmap 2>/dev/null || true)"
+  # An item of another plugin (<slug>:R-<n>, its code lives here): its brief is in that plugin's repo.
+  local brepo=""
+  case "$item" in *:R-[0-9]*) brepo="$(yay_peer_repo "${item%%:*}" 2>/dev/null || true)"; item="${item#*:}" ;; esac
   case "$st:$item" in draft:R-*|ready:R-*|in-progress:R-*)
-    if yay_brief_path "$item" >/dev/null 2>&1; then
-      want="$(yay_brief_checks "$item")"
+    if YAY_REPO="${brepo:-${YAY_REPO:-}}" yay_brief_path "$item" >/dev/null 2>&1; then
+      want="$(YAY_REPO="${brepo:-${YAY_REPO:-}}" yay_brief_checks "$item")"
       have="$(awk '/^## Verify/{on=1; next} /^## /{on=0} on && /^[[:space:]]*([-*]|[0-9]+\.)[[:space:]]+[^[:space:]]/{n++} END{print n+0}' "$f")"
-      [ "$have" -ge "$want" ] || _pw "the brief for $item has $want Done when checks but Verify has $have: add a check for each ($(yay_brief_path "$item"))"
+      [ "$have" -ge "$want" ] || _pw "the brief for $item has $want Done when checks but Verify has $have: add a check for each ($(YAY_REPO="${brepo:-${YAY_REPO:-}}" yay_brief_path "$item"))"
     fi ;;
   esac
   if ! awk '/^## Verify/{on=1; next} /^## /{on=0} on && /[^[:space:]]/ && !/^<!--/ && !/^[[:space:]]*([-*]|[0-9]+\.)[[:space:]]*$/{found=1} END{exit !found}' "$f"; then
@@ -293,6 +298,37 @@ yay_plan_ready() {
   yay_fm_set "$root/$rel" status ready >/dev/null
   printf 'ready\t%s\n' "$rel"
 }
+
+# yay_plan_accept <P-n> -> a person accepts the plan: status ready (when draft) and accepted: <date> <login>,
+# once. The same gate as plan ready; no commit, like artifact decide.
+yay_plan_accept() {
+  local rel root f out who
+  root="$(yay_repo_root)"
+  case "$1" in P-[0-9]*) f="$(yay_plan_file "$1")" || yay_die "no single plan $1 in this repo or its worktrees" ;;
+    *) rel="$(yay_artifact_resolve "$1")" || yay_die "no plan '$1'"; f="$root/$rel" ;; esac
+  rel="${f#"$root"/}"
+  case "$(yay_fm_get "$f" id 2>/dev/null)" in P-*) ;; *) yay_die "plan accept takes a plan (P-<n>)" ;; esac
+  case "$(yay_fm_get "$f" status 2>/dev/null)" in draft|ready) ;; *) yay_die "$rel is not draft or ready" ;; esac
+  if yay_plan_accepted "$f"; then printf 'accepted\t%s\t%s\n' "$rel" "$(yay_fm_get "$f" accepted)"; return 0; fi
+  if ! out="$(yay_plan_check "$f" 2>&1)"; then printf '%s\n' "$out" >&2; return 1; fi
+  who="$(_yay_board_me 2>/dev/null || true)"
+  [ -n "$who" ] || who="$(git -C "$root" config user.name 2>/dev/null | tr -cd 'A-Za-z0-9._-')"
+  yay_fm_set "$f" status ready >/dev/null
+  yay_fm_set "$f" accepted "$(yay_today)${who:+ $who}" >/dev/null
+  printf 'accepted\t%s\t%s\n' "$rel" "$(yay_fm_get "$f" accepted)"
+}
+
+# yay_plan_file <P-n> -> the plan's file in this repo or any of its worktrees (a plan carried into its
+# branch), or exit 1 when none or several declare it.
+yay_plan_file() {
+  local hits wt
+  hits="$(yay_worktree_roots | while IFS= read -r wt; do grep -lE "^id: $1\$" "$wt"/docs/plans/*.md 2>/dev/null || true; done)"
+  [ "$(printf '%s' "$hits" | grep -c .)" = 1 ] || return 1
+  printf '%s\n' "$hits"
+}
+
+# yay_plan_accepted <file> -> exit 0 when a person accepted the plan.
+yay_plan_accepted() { [ -n "$(yay_fm_get "$1" accepted 2>/dev/null || true)" ]; }
 
 # ---------- context, decide, brainstorm check ----------
 

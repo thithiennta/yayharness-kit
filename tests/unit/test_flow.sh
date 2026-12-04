@@ -149,6 +149,39 @@ EOS
   assert_not_contains "$(cat "$body")" "yay:"
 }
 
+test_pr_open_and_plan_done_for_another_plugins_item() {
+  # P-12
+  local p h c out d body
+  p="$(mktemp -d "$T_TMP/peers.XXXXXX")"; h="$p/home"; c="$p/code"
+  for r in "$h" "$c"; do
+    mkdir -p "$r/.yay" "$r/docs/plans"; git -C "$r" init -q -b main
+    git -C "$r" config user.email t@example.invalid; git -C "$r" config user.name t; git -C "$r" config commit.gpgsign false
+    printf '{ "plugin": { "slug": "%s", "name": "%s" }, "editions": ["free"] }\n' "$(basename "$r")" "$(basename "$r")" > "$r/.yay/config.json"
+  done
+  printf '### R-4 Gradient\n- status: in-progress\n- size: M\n- repo: code\n' > "$h/docs/roadmap.md"
+  commit_all "$h"
+  export YAY_REPO="$c"
+  assert_fails "$YAYH" artifact new plan "Bad" roadmap=nowhere:R-4
+  "$YAYH" artifact new plan "Gradient" roadmap=home:R-4 >/dev/null
+  commit_all "$c"; git -C "$c" switch -q -c feat/p-1-gradient
+  git init -q --bare "$T_TMP/origin.git"; git -C "$c" remote add origin "$T_TMP/origin.git"
+  d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  cat > "$d/gh" <<EOS
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "auth status") exit 0 ;;
+  "pr create") for a in "\$@"; do [ "\$prev" = --body-file ] && cat "\$a" > "$T_TMP/pr-body"; prev="\$a"; done; echo https://github.com/o/r/pull/9 ;;
+esac
+EOS
+  chmod +x "$d/gh"
+  body="$T_TMP/body.md"; printf '## What and why\nGradient text.\n' > "$body"
+  PATH="$d:$PATH" "$YAYH" pr open P-1 --title="feat: P-1 gradient" --body-file="$body" >/dev/null
+  assert_contains "$(cat "$T_TMP/pr-body")" "<!-- yay: home:R-4 P-1 -->"
+  out="$("$YAYH" plan done P-1 --no-commit)"
+  assert_contains "$out" "set	R-4	built $(date +%Y-%m-%d)"
+  assert_eq "$(date +%Y-%m-%d)" "$(YAY_REPO="$h" "$YAYH" roadmap get R-4 built)" "the item's own roadmap gets the date"
+}
+
 test_start_base_is_kept_for_pr_open() { # P-11
   export YAY_REPO; YAY_REPO="$(_frepo)"
   local out body p

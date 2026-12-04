@@ -82,7 +82,7 @@ function board(q) {
 async function loadBoard(q) {
   const want = (q.get("repos") || "").split(",").filter(Boolean);
   if (!want.every((s) => SLUG.test(s))) throw Object.assign(new Error("bad plugin name"), { code: 400 });
-  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active", "claim", "mine", "prby", "more", "rank", "docs", "base"];
+  const cols = ["repo", "sprint", "id", "stage", "size", "title", "next", "pr", "ci", "owner", "session", "target", "prstate", "ask", "since", "active", "claim", "mine", "prby", "more", "rank", "docs", "base", "prrepo"];
   const [{ repos }, data, qOut, sOut, rOut, bOut] = await Promise.all([meta(), yayh(["board", "data", ...(want.length ? ["--repos=" + want.join(",")] : [])]),
     yayh(["session", "queue"]).catch(() => ""), yayh(["session", "slots"]).catch(() => ""), yayh(["session", "run", "--status"]).catch(() => ""), yayh(["board", "behind"]).catch(() => "")]);
   const items = tsv(data).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
@@ -175,6 +175,17 @@ async function openPr(body) {
   return { ok: true };
 }
 
+// Accept a plan (yayh plan accept), in the repo its item's code lives in.
+async function accept(body) {
+  const r = await knownRepo(body.repo);
+  const id = String(body.id || ""), item = String(body.item || "");
+  if (!/^P-[0-9]+$/.test(id)) throw Object.assign(new Error("bad plan id"), { code: 400 });
+  if (item && !/^R-[0-9]+$/.test(item)) throw Object.assign(new Error("bad item id"), { code: 400 });
+  const cwd = item ? (await yayh(["roadmap", "repo", item], { cwd: r.path })).trim() || r.path : r.path;
+  const out = tsv(await yayh(["plan", "accept", id], { cwd }));
+  return { ok: true, accepted: ((out.find((l) => l[0] === "accepted") || [])[2]) || "" };
+}
+
 async function sessions() {
   const cols = ["session", "repo", "item", "state", "pane", "updated", "note", "since", "active", "slug"];
   return tsv(await yayh(["session", "list"])).map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i] ?? "-"])));
@@ -191,6 +202,7 @@ const ROUTES = {
   "POST /api/session/unqueue": (q, b) => queue("unqueue", b),
   "POST /api/pr": (q, b) => openPr(b),
   "POST /api/pr/retarget": (q, b) => retarget(b),
+  "POST /api/plan/accept": (q, b) => accept(b),
   "POST /api/pull": (q, b) => pull(b),
   "POST /api/run": (q, b) => run(b),
   "POST /api/run/stop": () => runOp("stop"),

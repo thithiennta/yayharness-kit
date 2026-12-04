@@ -133,7 +133,10 @@ test_run_items_takes_each_item_through_every_step() { # P-11
   out="$("$YAYH" session run --tick)"
   assert_contains "$out" "stopped	alpha/R-1" "the finished step's window closes"
   assert_contains "$out" "started	alpha/R-1	$R	/yay:plan --from=BS-3" "the same item's next step"
-  _rplan 3 R-1 ready
+  _rplan 3 R-1 ready; _rsess R-1 idle
+  assert_not_contains "$("$YAYH" session run --tick)" "/yay:implement P-3" "P-12: a ready plan isn't accepted"
+  assert_eq "waiting	accept P-3: yayh plan accept P-3" "$(_rrow R-1)"
+  "$YAYH" fm set "$YAY_REPO/docs/plans/p-3.md" accepted "2026-12-04 me"
   assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-1	$R	/yay:implement P-3"
   assert_eq "running	-" "$(_rrow R-1)"
   _rplan 3 R-1 done; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
@@ -170,6 +173,7 @@ test_run_stacks_an_item_on_its_dependencys_open_pr() { # P-11
 EOT
   rm -f "$YAY_REPO"/docs/plans/* "$YAY_REPO"/docs/brainstorms/*
   _rplan 1 R-1 done; _rplan 2 R-2 ready; _rbs 1 R-3 decided
+  "$YAYH" fm set "$YAY_REPO/docs/plans/p-2.md" accepted "2026-12-04 me"
   printf 'feat/p-1-one\t12\tpass\tme\topen\tR-1\n' > "$T_TMP/prs"
   git init -q --bare "$T_TMP/origin.git"; git -C "$YAY_REPO" remote add origin "$T_TMP/origin.git"
   git -C "$YAY_REPO" push -q origin HEAD:refs/heads/feat/p-1-one
@@ -184,11 +188,44 @@ EOT
   "$YAYH" session run brainstorm --sprint=1 --yes >/dev/null
   assert_contains "$("$YAYH" session run --tick 2>&1)" "started	alpha/R-4" "brainstorming doesn't wait for a dependency"
   "$YAYH" session run --stop >/dev/null; : > "$T_TMP/tmux.windows"; : > "$T_TMP/tmux.log"
-  _rplan 2 R-2 done; _rplan 4 R-4 ready
+  _rplan 2 R-2 done; _rplan 4 R-4 ready; "$YAYH" fm set "$YAY_REPO/docs/plans/p-4.md" accepted "2026-12-04 me"
   "$YAYH" session run build --sprint=1 --yes >/dev/null
   "$YAYH" session run --tick >/dev/null 2>&1
   assert_eq "waiting	needs R-10 first" "$(_rrow R-4)" "building waits for a dependency outside the run with no PR"
   assert_eq 0 "$(grep -c 'new-session -d -s yay-alpha-R-4' "$T_TMP/tmux.log")"
+}
+
+test_run_builds_an_item_whose_code_is_in_another_repo_there() { # P-12
+  local c; _rrepo
+  c="$(dirname "$YAY_REPO")/code"; mkdir -p "$c/.yay" "$c/docs/plans"; git -C "$c" init -q -b main
+  git -C "$c" config user.email t@example.invalid; git -C "$c" config user.name t; git -C "$c" config commit.gpgsign false
+  printf '{ "plugin": { "slug": "code", "name": "code" } }\n' > "$c/.yay/config.json"
+  printf -- '---\nid: P-7\ntitle: p\nstatus: ready\nroadmap: alpha:R-1\naccepted: 2026-12-04 me\n---\n## Tasks\n- [ ] T1 a\n' > "$c/docs/plans/p-7.md"
+  commit_all "$c"; c="$(cd "$c" && pwd -P)"
+  cp "$YAY_REPO/docs/roadmap.md" "$T_TMP/roadmap.md"
+  awk '{ print } /^### R-1 One$/ { print "- repo: code" }' "$T_TMP/roadmap.md" > "$YAY_REPO/docs/roadmap.md"
+  "$YAYH" session run build --sprint=1 --yes >/dev/null
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-1	$c	/yay:implement P-7" "built in the code repo"
+  "$YAYH" fm set "$c/docs/plans/p-7.md" status done; _rsess R-1 idle
+  printf 'feat/p-7-p\t31\tpass\tme\topen\t-\tmain\talpha:R-1\n' > "$T_TMP/prs"
+  "$YAYH" session run --tick >/dev/null 2>&1
+  assert_eq "done	-" "$(_rrow R-1)" "its PR is in the code repo, naming alpha:R-1"
+}
+
+test_run_gate_reads_the_plan_still_to_build() { # P-12
+  _rrepo
+  _rplan 6 R-1 done; _rplan 7 R-1 draft
+  "$YAYH" fm set "$YAY_REPO/docs/plans/p-6.md" accepted "2026-12-04 me"
+  "$YAYH" session run build --sprint=1 --yes >/dev/null
+  assert_not_contains "$("$YAYH" session run --tick)" "/yay:implement P-7" "a split item's second plan isn't accepted"
+  assert_eq "waiting	accept P-7: yayh plan accept P-7" "$(_rrow R-1)"
+  rm "$YAY_REPO/docs/plans/p-7.md"
+  git -C "$YAY_REPO" worktree add -q "$YAY_REPO/.claude/worktrees/p7" -b feat/p-7-p
+  _rplan 7 R-1 ready "$YAY_REPO/.claude/worktrees/p7"
+  "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	accept P-7: yayh plan accept P-7" "$(_rrow R-1)" "a plan only in its worktree isn't accepted either"
+  assert_fails "$YAYH" plan accept P-7                          # this fixture plan has no Verify: the ready gate still holds
+  assert_contains "$("$YAYH" plan accept P-7 2>&1)" "Verify"   # but it was found in the worktree
 }
 
 test_run_is_one_per_machine_and_stop_skip_continue_work() { # P-11

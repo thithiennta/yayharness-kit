@@ -175,6 +175,8 @@ Artifacts (brainstorms, plans, bugs, backlog)
   plan tick <plan> <T<n>> [--undo] tick a task's checkbox
   plan check <plan>                structure errors and warnings (exit 1 on errors)
   plan ready <plan>                plan check, then status ready unless it found an error (exit 1)
+  plan accept <plan>               a person accepts it: plan ready's gate, then accepted: <date> <login>
+                                   (yayh session run builds only accepted plans)
   plan done <plan> [--no-commit]   status done, the roadmap item's built date when it's its last open plan,
                                    commit "docs(plan): P-<n> complete"
   brainstorm check <BS-n>          sections, a direction, discarded ideas, no task list (exit 1 on errors)
@@ -225,6 +227,7 @@ Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
   roadmap list [--status=s] [--sprint=n|later] [--target=x.y.z]
                                    id, status, size, section, title (TSV)
   roadmap get <R-n> <key>          one bullet's value
+  roadmap repo <R-n>               where the item's plan, branch and PR live: its - repo: plugin, else this repo
   roadmap set <R-n> <key> <value>  replace or add a bullet (status and target are validated;
                                    target none removes it)
   roadmap add "<title>" [sprint=n|later] [size=S|M|L] [target=x.y.z] [why=…] [acceptance=…] [key=value…]
@@ -490,8 +493,9 @@ case "$cmd" in
       check) [ $# -eq 1 ] || yay_die "usage: yayh plan check <plan>"; yay_plan_check "$1" ;;
       risk) [ $# -ge 1 ] && [ $# -le 2 ] || yay_die "usage: yayh plan risk <plan> [T<n>]"; yay_plan_risk "$@" ;;
       ready) [ $# -eq 1 ] || yay_die "usage: yayh plan ready <plan>"; yay_plan_ready "$1" ;;
+      accept) [ $# -eq 1 ] || yay_die "usage: yayh plan accept <plan>"; yay_plan_accept "$1" ;;
       done) [ $# -ge 1 ] || yay_die "usage: yayh plan done <plan> [--no-commit]"; yay_plan_done "$@" ;;
-      *) yay_die "usage: yayh plan tasks|tick|check|ready|done|risk" ;;
+      *) yay_die "usage: yayh plan tasks|tick|check|ready|accept|done|risk" ;;
     esac ;;
   brainstorm)
     sub="${1:-}"; shift || true
@@ -562,6 +566,7 @@ case "$cmd" in
       evidence) yay_roadmap_evidence ;;
       list) yay_roadmap_list "$@" ;;
       get) [ $# -eq 2 ] || yay_die "usage: yayh roadmap get <R-n> <key>"; yay_roadmap_get "$1" "$2" ;;
+      repo) [ $# -eq 1 ] || yay_die "usage: yayh roadmap repo <R-n>"; yay_roadmap_code_repo "$1" ;;
       set) [ $# -eq 3 ] || yay_die "usage: yayh roadmap set <R-n> <key> <value>"; yay_roadmap_set "$1" "$2" "$3" ;;
       add) [ $# -ge 1 ] || yay_die "usage: yayh roadmap add \"<title>\" [sprint=n|later] [key=value...]"; yay_roadmap_add "$@" ;;
       move) [ $# -eq 2 ] || yay_die "usage: yayh roadmap move <R-n> <n|later>"; yay_roadmap_move "$1" "$2" ;;

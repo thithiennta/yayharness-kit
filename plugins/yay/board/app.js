@@ -2,7 +2,7 @@
 const COLS = [["todo", "To do"], ["bs", "Brainstorm"], ["plan", "Plan"], ["build", "Build"], ["review", "Review"], ["done", "Done"]];
 // yayh's stage is the next step; the column is what's already there: a brainstorm (decide, plan),
 // a plan not started (implement), work in progress, a PR.
-const STAGE = { todo: "todo", brainstorm: "todo", decide: "bs", plan: "bs", implement: "plan", draft: "plan", ready: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", done: "done", shipped: "done" };
+const STAGE = { todo: "todo", brainstorm: "todo", decide: "bs", plan: "bs", implement: "plan", draft: "plan", ready: "plan", continue: "build", "in-progress": "build", debug: "build", fix: "build", finished: "review", "in-review": "review", review: "review", done: "done", shipped: "done" };
 // What's already there, on an item's line: only while it's under way.
 const FILL = { todo: 0, bs: 0.25, plan: 0.5, build: 0.75, review: 0.9, done: 1 };
 const DAYS = { S: 1, M: 1.5, L: 2.5 };
@@ -108,6 +108,7 @@ const api = {
   unqueue: (repo, id) => call("POST", "/api/session/unqueue", { repo, id }),
   session: (op, repo, id, opts) => call("POST", "/api/session/" + op, { repo, id, ...(opts || {}) }),
   pr: (repo, pr) => call("POST", "/api/pr", { repo, pr }),
+  accept: (repo, id, item) => call("POST", "/api/plan/accept", { repo, id, item }),
   run: (body) => call("POST", "/api/run", body),
   retarget: (repo, pr) => call("POST", "/api/pr/retarget", { repo, pr }),
   pull: (repo) => call("POST", "/api/pull", { repo }),
@@ -338,7 +339,7 @@ function runStrip(r) {
   const wait = cur && cur.state === "waiting";
   const it = cur && find(r.slug, cur.id);
   return `<div class="notice${wait ? " t-need" : ""}"${cur ? ` data-repo="${esc(r.slug)}" data-id="${esc(cur.id)}"` : ""}>${dot(wait ? "need" : "work")}<span>${wait ? `Waiting for you at ${esc(cur.id)}: ${esc(cur.reason)}` : `${esc(what)} · ${done}/${x.items.length} done${cur ? ` · ${esc(cur.id)} ${cur.state === "running" ? "running" : "next"}` : ""}`}</span>
-    ${wait && it && live(it) ? `<button class="btn sm urgent" data-do="jump">${ic.jump}Answer</button>` : ""}${wait ? `<button class="btn sm ghost" data-do="runskip">Skip</button>` : ""}<button class="btn sm ghost" data-do="runstop">${ic.stop}Stop</button></div>`;
+    ${wait && /^accept P-[0-9]+/.test(cur.reason) ? `<button class="btn sm urgent" data-do="runaccept" data-plan="${esc(cur.reason.split(/[ :]/)[1])}">Accept plan</button>` : wait && it && live(it) ? `<button class="btn sm urgent" data-do="jump">${ic.jump}Answer</button>` : ""}${wait ? `<button class="btn sm ghost" data-do="runskip">Skip</button>` : ""}<button class="btn sm ghost" data-do="runstop">${ic.stop}Stop</button></div>`;
 }
 // The checkout's base branch lacks commits that are on GitHub (a merged roadmap PR, say): the board reads it.
 function behindLine(r) {
@@ -685,8 +686,12 @@ function retarget(it) {
   return onCard(it, `Moving PR #${it.pr}…`, async () => { const r = await api.retarget(it.repo, it.pr); toast(`PR #${it.pr} now targets ${r.base}: it can merge`); await refresh(true); });
 }
 
+async function acceptPlan(repo, plan, item) {
+  try { await api.accept(repo, plan, item); toast(`${plan} accepted: the run builds it`); await refresh(true); } catch (err) { toast(err.message); }
+}
+
 function openPr(it) {
-  return onCard(it, `Opening PR #${it.pr}…`, async () => { await api.pr(it.repo, it.pr); toast(`Opened PR #${it.pr} in your browser`); });
+  return onCard(it, `Opening PR #${it.pr}…`, async () => { await api.pr(it.prrepo && it.prrepo !== "-" ? it.prrepo : it.repo, it.pr); toast(`Opened PR #${it.pr} in your browser`); });
 }
 
 const SESSION = { start: "Starting Claude…", jump: "Opening session…", stop: "Stopping…" };
@@ -732,6 +737,7 @@ function onClick(e) {
   if (b.dataset.do === "pull") return onButton(b, "Pulling…", async () => { try { await api.pull(b.dataset.repo); toast(`Pulled ${repo(b.dataset.repo).name}`); } catch (err) { toast(err.message, null, 9000); } await refresh(true); });
   if (b.dataset.do === "runstop") return ask("Stop the run?", "<p>Nothing new starts. The items' Claude sessions stay open.</p>", "Stop the run", () => runDo("stop"), true);
   if (b.dataset.do === "runcontinue") return runDo("continue");
+  if (b.dataset.do === "runaccept") return acceptPlan(b.closest("[data-repo]")?.dataset.repo, b.dataset.plan, b.closest("[data-id]")?.dataset.id);
   if (b.dataset.do === "runskip") return runDo("skip", b.closest("[data-id]")?.dataset.id);
   if (b.dataset.do === "fill") {
     const ready = railGroups().find((g) => g[0] === "ready")[2].slice(0, Number(b.dataset.n) || 1);
