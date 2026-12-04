@@ -71,3 +71,44 @@ _yay_orch_files() {
   local f; f="$(YAY_REPO="$1" yay_plan_file "$2" 2>/dev/null)" || return 0
   awk '/^## /{ t = ($0 ~ /^## Tasks/) } t' "$f" | grep -oE '`[A-Za-z0-9_./-]+/[A-Za-z0-9_.-]+`' | tr -d '`' | sort -u
 }
+
+_yay_orch_advice_file() { printf '%s/runs/%s-%s-advice.%s\n' "$(yay_home)" "$1" "$2" "$3"; }
+
+# yay_orch_advise <repo> <slug> <id> <stage> <art> <step> <why>: asks the one-shot advisor about the item in tmux
+# window advise-<id> of the run (claude -p on models.steps.advise, deep). It never asks anything back; its answer
+# lands in $YAY_HOME/runs/<slug>-<id>-advice.out.
+yay_orch_advise() {
+  local repo="$1" slug="$2" id="$3" prompt out m model effort pane path
+  prompt="$(_yay_orch_advice_file "$slug" "$id" md)"; out="$(_yay_orch_advice_file "$slug" "$id" out)"
+  mkdir -p "$(dirname "$prompt")"; rm -f "$out"
+  pane="$(tmux capture-pane -p -t "$(_yay_session_of "$slug/$id" 2>/dev/null):=$slug/$id" -S -40 2>/dev/null | tail -40 || true)"
+  path="$(YAY_REPO="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || echo "$repo")" yay_artifact_resolve "$5" 2>/dev/null || echo -)"
+  { printf 'You advise the orchestrator of a yay sprint run. Decide its next action for one item. Do not ask anything: answer from what is here, and read the files named if you need to.\n\n'
+    printf 'Plugin: %s (%s)\nItem: %s\nStage: %s\nWorking on: %s (%s)\nLast step: %s\nWhy you are asked: %s\n\n' "$slug" "$repo" "$id" "$4" "$5" "$path" "$6" "$7"
+    printf 'The last lines of its session:\n```\n%s\n```\n\n' "${pane:-(nothing: its window is gone)}"
+    printf 'The rules (a gate is a person'"'"'s call; never pick an action that merges, releases, retargets or replies to a person):\n'
+    awk '/<!-- rules -->/ { on = 1; next } /<!-- \/rules -->/ { on = 0 } on' "$(_yay_orch_table)"
+    printf '\nAnswer with exactly these lines and nothing else:\naction: <one of: %s>\ndoor: <two-way if it is cheap to undo, one-way if not>\nwhy: <one sentence>\nassumptions: <each with (high), (medium) or (low)>\n' "$YAY_ORCH_ACTIONS"
+  } > "$prompt"
+  m="$(YAY_REPO="$repo" yay_model_resolve advise 2>/dev/null || echo '{"model":"opus","effort":"high"}')"
+  model="$(printf '%s' "$m" | sed -n 's/.*"model":"\([^"]*\)".*/\1/p')"; effort="$(printf '%s' "$m" | sed -n 's/.*"effort":"\([^"]*\)".*/\1/p')"
+  tmux new-window -d -t "=$YAY_RUN_SESSION" -n "advise-$id" -c "$repo" \
+    "$YAY_SESSION_ENV claude -p ${model:+--model $model }${effort:+--effort $effort }< $(printf '%q' "$prompt") > $(printf '%q' "$out.tmp") 2>&1; mv $(printf '%q' "$out.tmp") $(printf '%q' "$out")"
+  printf 'advising\t%s/%s\t%s\n' "$slug" "$id" "${model:-opus}"
+}
+
+# yay_orch_advice <slug> <id> -> "action door why" from the advisor's answer, "asking" while it works, or
+# "none" when it gave no usable answer.
+yay_orch_advice() {
+  local out; out="$(_yay_orch_advice_file "$1" "$2" out)"
+  if [ ! -f "$out" ]; then
+    if tmux list-windows -t "=$YAY_RUN_SESSION" -F '#{window_name}' 2>/dev/null | grep -qx "advise-$2"; then echo asking; else echo none; fi
+    return 0
+  fi
+  awk -v acts=" $YAY_ORCH_ACTIONS " '
+    { l = $0; sub(/^[ *`-]+/, "", l) }
+    tolower(l) ~ /^action:/ { a = l; sub(/^[^:]*:[ `]*/, "", a); sub(/[` ]+$/, "", a) }
+    tolower(l) ~ /^door:/   { d = tolower(l); sub(/^[^:]*:[ `]*/, "", d); sub(/[^a-z-].*$/, "", d) }
+    tolower(l) ~ /^why:/    { w = l; sub(/^[^:]*:[ ]*/, "", w) }
+    END { if (index(acts, " " a " ") && (d == "one-way" || d == "two-way")) printf "%s\t%s\t%s\n", a, d, w; else print "none" }' "$out"
+}

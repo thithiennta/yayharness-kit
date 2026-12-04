@@ -28,6 +28,7 @@ Each step that runs a subagent can use a different model and reasoning effort. `
 | `cowork` | `/yay:roadmap --multi-agent` co-work round | `balanced` |
 | `synthesis` | `/yay:roadmap --multi-agent` final schedule | `deep` |
 | `task` | `/yay:implement` per-task delegation | `inherit` |
+| `advise` | the one-shot advisor of `yayh session run items` at a fork its rules don't settle (`reference/orchestration.md`) | `deep` |
 
 The rule behind the defaults: spend where a mistake spreads downstream (a plan, the review before a PR), and save where a step only gathers facts the main session checks anyway.
 
@@ -37,7 +38,7 @@ These are the built-in defaults. Override any step in `.yay/config.json` (or `.y
   "steps": {
     "scout": "inherit", "web-research": "inherit", "reader": "inherit",
     "review": "inherit", "hypothesis": "inherit",
-    "portfolio-research": "inherit", "cowork": "inherit",
+    "portfolio-research": "inherit", "cowork": "inherit", "advise": "inherit",
     "synthesis": "inherit", "task": "inherit"
   }
 }

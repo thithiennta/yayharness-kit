@@ -115,7 +115,7 @@ Done means:
   - Unit tests: retry once, then the gate; attempts reset when the stage moves.
   - Files: `plugins/yay/lib/run.sh`, `plugins/yay/lib/orchestrate.sh`, `tests/unit/test_run.sh`
 
-- [ ] T5 **Advisor at forks** in `plugins/yay/lib/orchestrate.sh`, `plugins/yay/lib/model.sh` [size: M] [after: T4] [tier: deep] [risk: 2]
+- [x] T5 **Advisor at forks** in `plugins/yay/lib/orchestrate.sh`, `plugins/yay/lib/model.sh` [size: M] [after: T4] [tier: deep] [risk: 2]
   - The rule `advise` fires on:
     - a step that ended idle with no progress and no question (today "it needs you: open its session and see");
     - a state the table doesn't know.

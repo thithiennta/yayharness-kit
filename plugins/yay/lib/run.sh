@@ -309,26 +309,59 @@ _yay_orch_tick() {
       gate:accept-plan) _yay_orch_set "$id" waiting "accept $art: yayh plan accept $art" "$tries" ;;
       gate:failed-twice) _yay_orch_set "$id" waiting "the same step failed twice: see $(_yay_orch_evidence "$slug" "$id" "$step")" "$tries" ;;
       gate:*) _yay_orch_set "$id" waiting "$why$([ "$st" != review ] || printf ' (PR %s)' "$(yay_fm_get "$(YAY_REPO="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || echo "$repo")" yay_plan_file "$art" 2>/dev/null || echo /dev/null)" pr 2>/dev/null | sed 's/^/#/')")" "$tries" ;;
-      advise) _yay_orch_set "$id" waiting "it needs you: open its session and see" "$tries" ;;
-      *)
-        [ "$act" != retry ] || { act="$step"; tries=$((tries + 1)); }
-        local why_not; why_not="$(_yay_orch_blocked "$repo" "$id" "$act" "$art")"
-        if [ -n "$why_not" ]; then _yay_orch_set "$id" todo "$why_not"; continue; fi
-        if [ "$(_yay_session_working)" -ge "$(_yay_session_max)" ]; then _yay_orch_set "$id" todo "waiting for a free slot"; continue; fi
-        if out="$(_yay_orch_launch "$repo" "$slug" "$id" "$act" "$art" "$st")"; then
-          printf '%s\n' "$out"; _yay_orch_set "$id" running - "$tries" "$act" "$cur"; _yay_orch_art "$id" "$art"
-        else
-          case "$out" in *" is claimed by "*) _yay_orch_set "$id" skipped "${out%%:*}" ;; *) _yay_orch_set "$id" waiting "$out" ;; esac
-        fi ;;
+      advise) _yay_orch_advise_step "$repo" "$slug" "$id" "$st" "$art" "$tries" "$step" "$cur" "$why" ;;
+      *) _yay_orch_start "$repo" "$slug" "$id" "$act" "$art" "$st" "$tries" "$cur" "$step" ;;
     esac
   done
   return 0
 }
 
-# _yay_orch_art <id> <art>: the artifact the item's running step works on (column 9).
-_yay_orch_art() {
+# _yay_orch_col <id> <column> <value>: one more column of an items run's row (9: the step's artifact, 10: the
+# state the advisor was asked about).
+_yay_orch_col() {
   local f; f="$(_yay_run_file)"
-  awk -F '\t' -v OFS='\t' -v i="$1" -v a="$2" '$1 == "item" && $2 == i { $9 = a } { print }' "$f" > "$f.$$" && mv "$f.$$" "$f"
+  awk -F '\t' -v OFS='\t' -v i="$1" -v c="$2" -v a="$3" '$1 == "item" && $2 == i { for (k = NF + 1; k < c; k++) $k = "-"; $c = a } { print }' "$f" > "$f.$$" && mv "$f.$$" "$f"
+}
+
+# _yay_orch_start <repo> <slug> <id> <action> <art> <stage> <tries> <state> <step>: an auto step in a fresh session,
+# when nothing blocks it and a slot is free (retry: the same step again, one more try).
+_yay_orch_start() {
+  local repo="$1" slug="$2" id="$3" act="$4" art="$5" tries="$7" why_not out
+  [ "$act" != retry ] || { act="$9"; tries=$((tries + 1)); }
+  why_not="$(_yay_orch_blocked "$repo" "$id" "$act" "$art")"
+  if [ -n "$why_not" ]; then _yay_orch_set "$id" todo "$why_not"; return 0; fi
+  if [ "$(_yay_session_working)" -ge "$(_yay_session_max)" ]; then _yay_orch_set "$id" todo "waiting for a free slot"; return 0; fi
+  if out="$(_yay_orch_launch "$repo" "$slug" "$id" "$act" "$art" "$6")"; then
+    printf '%s\n' "$out"; _yay_orch_set "$id" running - "$tries" "$act" "$8"; _yay_orch_col "$id" 9 "$art"
+  else
+    case "$out" in *" is claimed by "*) _yay_orch_set "$id" skipped "${out%%:*}" ;; *) _yay_orch_set "$id" waiting "$out" ;; esac
+  fi
+}
+
+# _yay_orch_advise_step <repo> <slug> <id> <stage> <art> <tries> <step> <state> <why>: no rule settles the item:
+# ask the advisor once for this state, then apply a two-way answer (a step counts as one more try) or make a
+# one-way answer the gate's recommendation.
+_yay_orch_advise_step() {
+  local repo="$1" slug="$2" id="$3" st="$4" art="$5" tries="$6" step="$7" cur="$8" why="$9" a act door awhy
+  if [ "$(awk -F '\t' -v i="$id" '$1 == "item" && $2 == i { print $10 }' "$(_yay_run_file)")" != "$cur" ]; then
+    yay_orch_advise "$repo" "$slug" "$id" "$st" "$art" "$step" "$why"
+    _yay_orch_set "$id" running "asking the advisor" "$tries"; _yay_orch_col "$id" 10 "$cur"; return 0
+  fi
+  a="$(yay_orch_advice "$slug" "$id")"
+  case "$a" in
+    asking) _yay_orch_set "$id" running "asking the advisor" "$tries"; return 0 ;;
+    none) _yay_orch_set "$id" waiting "the advisor gave no usable answer: open its session and see" "$tries"; return 0 ;;
+  esac
+  act="${a%%	*}"; a="${a#*	}"; door="${a%%	*}"; awhy="${a#*	}"
+  if [ "$door" = one-way ] || [ "${act#gate:}" != "$act" ] || [ "$act" = advise ]; then
+    _yay_orch_set "$id" waiting "$why · Recommended: $act (advisor): $awhy" "$tries"; return 0
+  fi
+  case "$act" in
+    done) _yay_orch_set "$id" done "advisor: $awhy" ;;
+    wait) _yay_orch_set "$id" running "advisor: $awhy" "$tries" ;;
+    *) [ "$act" = retry ] || step="$act"
+       _yay_orch_start "$repo" "$slug" "$id" retry "$art" "$st" "$tries" "$cur" "$step" ;;
+  esac
 }
 
 # _yay_run_loop: a tick every $YAY_RUN_TICK seconds (15) until the run is finished.
