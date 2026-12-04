@@ -108,7 +108,7 @@ Done means:
     8. `publish_files` (`index.html` + `img/`, `icon: "note"`). Reuse the notes' `published:` slug, else save the new one with `yayh fm set`.
     9. Report the link and each fix that's shown as text, with its reason.
   - Don'ts: no real store data; never edit `index.html`; never shoot outside `run`.
-- [ ] T7 **Wire in and config**, in `plugins/yay/reference/config.schema.json`, `plugins/yay/reference/config.md`, `plugins/yay/skills/go/SKILL.md`, `plugins/yay/skills/release/SKILL.md`, `plugins/yay/README.md` and `plugins/yay/CHANGELOG.md` [size: S] [risk: 1]
+- [x] T7 **Wire in and config**, in `plugins/yay/reference/config.schema.json`, `plugins/yay/reference/config.md`, `plugins/yay/skills/go/SKILL.md`, `plugins/yay/reference/release-modes.md` (where `--tag-only`'s report lives), `plugins/yay/README.md` and `plugins/yay/CHANGELOG.md` [size: S] [risk: 1]
   - `release.showcaseTheme` (default `brandy`) in the schema and `config.md`.
   - A go row → `/yay:whats-new`.
   - Release `--tag-only`: the Next line offers `/yay:whats-new <version>`.

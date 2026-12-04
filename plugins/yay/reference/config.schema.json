@@ -366,6 +366,10 @@
         "uiPort": {
           "type": "integer",
           "description": "port of the UI check's wp-env site, default e2e base port + 4"
+        },
+        "showcaseTheme": {
+          "type": "string",
+          "description": "wordpress.org theme slug the /yay:whats-new shots are taken on, default brandy"
         }
       }
     },
