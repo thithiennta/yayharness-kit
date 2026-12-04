@@ -121,14 +121,14 @@ Done means:
 ## Verify
 - ✅ `bash tests/run.sh whatsnew` → exit 0 (unit: items from id comments, a line without one is TODO, every check FAIL, render chips/captions/escaping/`vi`)
 - ✅ `plugins/yay/bin/yayh whats-new check tests/fixtures/whats-new/bad` → no before shot or before-text
-- The eval `whats-new-dry-run` scores 1.00 on both runs (eval)
-- Manual, on YayReviews with e2e set up (last two tags): `/yay:whats-new <latest>` publishes a private page where:
+- ⏭️ The eval `whats-new-dry-run` scores 1.00 on both runs (eval) — not run (the scaffold was run by hand: `prepare` maps P-4 and B-7)
+- ⏭️ Manual, on YayReviews with e2e set up (last two tags) — not run, needs Docker: `/yay:whats-new <latest>` publishes a private page where:
   - every feature leads with the storefront or the merchant's screen;
   - every setting has a red box and a path;
   - every fix shows Before/After;
   - the lightbox and the chips work.
-- Manual: `--lang=vi` gives Vietnamese labels. At 390 px the before/after cards stack.
-- Manual: with Docker stopped, `run` prints SKIP and the skill stops before rendering.
+- ⏭️ Manual: `--lang=vi` gives Vietnamese labels (the unit test renders `vi` labels). At 390 px the before/after cards stack — not run
+- ⏭️ Manual: with Docker stopped, `run` prints SKIP and the skill stops before rendering — not run (the unit test covers the SKIP without an e2e setup)
 
 ## Risks
 - **Old notes have no id comments** (written before T1). Those rows are `TODO`, and the user picks the id in the step 2 question. From T1 onward, every id is exact.
