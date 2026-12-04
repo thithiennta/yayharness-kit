@@ -75,7 +75,8 @@ _yay_run_select() {
   me=""; [ -z "$prs$claims" ] || me="$(_yay_board_me)"
   printf '%s\n' "$q" | awk -F '\t' -v OFS='\t' -v mode="$mode" '
     { id = $1; sub(/\/.*/, "", id) }
-    $2 == "done" || $2 == "review" || $2 == "dropped" || (id in seen) { next }
+    # An items run follows an open PR too (P-13): its checks, its comments and the merge gate.
+    $2 == "done" || ($2 == "review" && mode != "items") || $2 == "dropped" || (id in seen) { next }
     { seen[id] = 1 }
     mode == "brainstorm" && $2 != "brainstorm" { next }
     mode == "plan" && $2 != "decide" && $2 != "plan" { next }
@@ -154,6 +155,7 @@ yay_run_tick() {
   f="$(_yay_run_file)"; [ -f "$f" ] || return 1
   _yay_session_need_tmux
   IFS="$YAY_TAB" read -r _ slug repo mode _ < "$f"
+  [ "$mode" != items ] || { _yay_orch_tick; return; }
   goal="$(_yay_run_goal "$mode")"
   while :; do
     row="$(awk -F '\t' '$1 == "item" && $3 != "done" && $3 != "skipped" { print; exit }' "$f")"
@@ -188,6 +190,136 @@ EOT
   done
 }
 
+# _yay_orch_set <id> <state> <reason> [tries step stamp]: an items run's row (columns 6-8 kept when not given).
+_yay_orch_set() {
+  local f; f="$(_yay_run_file)"
+  awk -F '\t' -v OFS='\t' -v i="$1" -v s="$2" -v r="${3:--}" -v t="${4:-}" -v st="${5:-}" -v sp="${6:-}" '
+    $1 == "item" && $2 == i && ($3 != "skipped" || s == "skipped") {
+      $3 = s; $4 = r; if ($5 == "") $5 = "-"
+      if (t != "") $6 = t; else if ($6 == "") $6 = 0
+      if (st != "") $7 = st; else if ($7 == "") $7 = "-"
+      if (sp != "") $8 = sp; else if ($8 == "") $8 = "-" }
+    { print }' "$f" > "$f.$$" && mv "$f.$$" "$f"
+}
+
+# _yay_orch_prio <stage> -> the closest to merge goes first.
+_yay_orch_prio() { case "$1" in review) echo 0 ;; implement|continue|accept) echo 1 ;; plan|decide) echo 2 ;; brainstorm) echo 3 ;; *) echo 4 ;; esac; }
+
+# _yay_orch_blocked <repo> <id> <action> <art> -> why a build-like step can't start now, or nothing: a dependency
+# not built (shipped, done in this run, or with an open PR to build on), or a file another running build changes.
+_yay_orch_blocked() {
+  local repo="$1" id="$2" d st prs="" mine other o oart
+  case "$3" in build|follow-up|rebase) ;; *) return 0 ;; esac
+  for d in $(YAY_REPO="$repo" yay_roadmap_get "$id" depends 2>/dev/null | tr ',' ' '); do
+    case "$d" in *:*) continue ;; esac
+    case "$(YAY_REPO="$repo" yay_roadmap_get "$d" status 2>/dev/null || true)" in shipped*|done|dropped) continue ;; esac
+    awk -F '\t' -v i="$d" '$1 == "item" && $2 == i && $3 == "done" { f = 1 } END { exit !f }' "$(_yay_run_file)" && continue
+    [ -n "$prs" ] || prs="$(_yay_board_prs "$repo" || true)"
+    [ -n "$(_yay_run_open_pr "$prs" "$d")" ] && continue
+    printf 'needs %s first\n' "$d"; return 0
+  done
+  case "$4" in P-*) ;; *) return 0 ;; esac
+  mine="$(_yay_orch_files "$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || echo "$repo")" "$4")"
+  [ -n "$mine" ] || return 0
+  # Another item's build, follow-up or rebase that works now.
+  awk -F '\t' -v i="$id" '$1 == "item" && $2 != i && $3 == "running" && ($7 == "build" || $7 == "follow-up" || $7 == "rebase") { print $2 "\t" $9 }' "$(_yay_run_file)" \
+  | while IFS="$YAY_TAB" read -r o oart; do
+      [ -n "$oart" ] && [ "$oart" != - ] || continue
+      other="$(_yay_orch_files "$(YAY_REPO="$repo" yay_roadmap_code_repo "$o" 2>/dev/null || echo "$repo")" "$oart")"
+      d="$(printf '%s\n' "$mine" | grep -Fx -f <(printf '%s\n' "$other") | head -1 || true)"
+      [ -z "$d" ] || { printf 'shares %s with %s\n' "$d" "$o"; break; }
+    done
+}
+
+# _yay_orch_launch <repo> <slug> <id> <action> <art> <stage> -> starts the item's step in a fresh session;
+# prints why it didn't when it couldn't (exit 1).
+_yay_orch_launch() {
+  local repo="$1" slug="$2" id="$3" act="$4" art="$5" cmd out prs=""
+  case "$act" in
+    follow-up|rebase) cmd="/yay:implement $art --pr" ;;
+    *) [ -z "$(YAY_REPO="$repo" yay_roadmap_get "$id" depends 2>/dev/null)" ] || prs="$(_yay_board_prs "$repo" || true)"
+       cmd="$(_yay_run_cmd "$repo" "$id" "$prs")" ;;
+  esac
+  [ -n "$cmd" ] || { echo "nothing left to do for $id"; return 1; }
+  if out="$( (YAY_SESSION_CMD="$cmd" _yay_session_launch "$repo" "$slug" "$id") 2>&1)"; then printf '%s\n' "$out"; return 0; fi
+  printf '%s\n' "$out" | sed -n '$s/^yayh: //p'; return 1
+}
+
+# _yay_orch_decide <repo> <slug> <sessions> <n> <id> <tries> <step> <stamp> -> "prio n id action kind why stage art
+# pr session note tries step state": one item's state looked up in the rules.
+_yay_orch_decide() {
+  local repo="$1" slug="$2" sessions="$3" n="$4" id="$5" tries="$6" step="$7" stamp="$8" x st art pr author code prn cur sess note act kind why
+  x="$(_yay_orch_stage "$repo" "$id")"; st="${x%%	*}"; art="${x#*	}"
+  pr=-; author=-; prn=""
+  code="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || echo "$repo")"
+  if [ "$st" = review ]; then
+    prn="$(yay_fm_get "$(YAY_REPO="$code" yay_plan_file "$art" 2>/dev/null || echo /dev/null)" pr 2>/dev/null || true)"
+    case "$prn" in ''|*[!0-9]*) pr=unknown ;; *) x="$(_yay_orch_pr "$code" "$prn")"; pr="${x%%	*}"; author="${x#*	}" ;; esac
+  elif [ "$st" = done ] && [ "$step" = build ] && yay_gh_logged_in && [ -z "$(_yay_run_item_pr "$repo" "$id")" ]; then pr=none; fi
+  cur="$st|$pr"
+  # A follow-up that just ended: read its PR again before calling it stuck.
+  if [ "$stamp" = "$cur" ] && [ -n "$prn" ] && { [ "$step" = follow-up ] || [ "$step" = rebase ]; }; then
+    rm -f "$(yay_home)/cache/orch/$(_yay_board_key "$code")-$prn" "$(yay_home)/cache/pr/$(printf '%s' "$code" | cksum | cut -d' ' -f1)-$prn"
+    x="$(_yay_orch_pr "$code" "$prn")"; pr="${x%%	*}"; author="${x#*	}"
+    cur="$st|$pr"
+  fi
+  x="$(printf '%s\n' "$sessions" | awk -F '\t' -v OFS='\t' -v s="$slug" -v i="$id" '$10 == s && $3 == i && $4 != "ended" { print $4, $7; exit }')"
+  sess="${x%%	*}"; note="${x#*	}"; [ -n "$x" ] || note=-
+  [ "$stamp" = "$cur" ] || tries=0
+  if ! _yay_session_window "$slug/$id"; then sess=gone; fi
+  case "$sess" in
+    waiting|stalled|running) ;;
+    idle|gone) if [ "$step" != - ] && [ "$stamp" = "$cur" ]; then [ "$sess" = idle ] && sess=stuck; else sess=free; fi ;;
+    *) sess=running ;;
+  esac
+  if [ "$st" = gone ]; then printf '%s\t%s\t%s\t%s\n' 9 "$n" "$id" "gone"; return 0; fi
+  x="$(yay_orch_rule "$st" "$pr" "$sess" "$tries")"; act="${x%%	*}"; x="${x#*	}"; kind="${x%%	*}"; why="${x#*	}"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(_yay_orch_prio "$st")" "$n" "$id" "$act" "$kind" "$why" "$st" "$art" "$pr" "$sess" "${note:--}" "$tries" "$step" "$cur"
+}
+
+# _yay_orch_tick -> one pass of an items run: every item's state (stage, PR, session, tries) looked up in the
+# rule table (reference/orchestration.md); gates wait for you, auto steps start while slots are free, the
+# item closest to merge first. Exit 1 when every item is done or skipped.
+_yay_orch_tick() {
+  local f slug repo sessions plan id state reason tries step stamp art st pr author code prn cur sess note act kind why x out
+  f="$(_yay_run_file)"
+  IFS="$YAY_TAB" read -r _ slug repo _ _ < "$f"
+  awk -F '\t' '$1 == "item" && $3 != "done" && $3 != "skipped" { f = 1 } END { exit !f }' "$f" || return 1
+  sessions="$(yay_board_sessions)"
+  plan="$(awk -F '\t' -v OFS='\t' '$1 == "item" && $3 != "done" && $3 != "skipped" { print NR, $2, $3, ($6 == "" ? 0 : $6), ($7 == "" ? "-" : $7), ($8 == "" ? "-" : $8) }' "$f" \
+  | while IFS="$YAY_TAB" read -r n id state tries step stamp; do _yay_orch_decide "$repo" "$slug" "$sessions" "$n" "$id" "$tries" "$step" "$stamp"; done \
+  | sort -t "$YAY_TAB" -k1,1n -k2,2n)"
+  printf '%s\n' "$plan" | while IFS="$YAY_TAB" read -r _ _ id act kind why st art pr sess note tries step cur; do
+    [ -n "$id" ] || continue
+    case "$act" in
+      gone) _yay_orch_set "$id" waiting "it is no longer on the roadmap" ;;
+      done) _yay_orch_set "$id" done - ;;
+      wait) _yay_orch_set "$id" running "$([ "$sess" = running ] && echo - || echo "$why")" ;;
+      gate:answer) _yay_orch_set "$id" waiting "$([ "$note" != - ] && echo "$note" || echo "$why")" ;;
+      gate:accept-plan) _yay_orch_set "$id" waiting "accept $art: yayh plan accept $art" ;;
+      gate:*) _yay_orch_set "$id" waiting "$why$([ "$st" != review ] || printf ' (PR %s)' "$(yay_fm_get "$(YAY_REPO="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || echo "$repo")" yay_plan_file "$art" 2>/dev/null || echo /dev/null)" pr 2>/dev/null | sed 's/^/#/')")" ;;
+      advise) _yay_orch_set "$id" waiting "it needs you: open its session and see" ;;
+      *)
+        [ "$act" != retry ] || { act="$step"; tries=$((tries + 1)); }
+        local why_not; why_not="$(_yay_orch_blocked "$repo" "$id" "$act" "$art")"
+        if [ -n "$why_not" ]; then _yay_orch_set "$id" todo "$why_not"; continue; fi
+        if [ "$(_yay_session_working)" -ge "$(_yay_session_max)" ]; then _yay_orch_set "$id" todo "waiting for a free slot"; continue; fi
+        if out="$(_yay_orch_launch "$repo" "$slug" "$id" "$act" "$art" "$st")"; then
+          printf '%s\n' "$out"; _yay_orch_set "$id" running - "$tries" "$act" "$cur"; _yay_orch_art "$id" "$art"
+        else
+          case "$out" in *" is claimed by "*) _yay_orch_set "$id" skipped "${out%%:*}" ;; *) _yay_orch_set "$id" waiting "$out" ;; esac
+        fi ;;
+    esac
+  done
+  return 0
+}
+
+# _yay_orch_art <id> <art>: the artifact the item's running step works on (column 9).
+_yay_orch_art() {
+  local f; f="$(_yay_run_file)"
+  awk -F '\t' -v OFS='\t' -v i="$1" -v a="$2" '$1 == "item" && $2 == i { $9 = a } { print }' "$f" > "$f.$$" && mv "$f.$$" "$f"
+}
+
 # _yay_run_loop: a tick every $YAY_RUN_TICK seconds (15) until the run is finished.
 _yay_run_loop() { while ( _yay_run_lock; yay_run_tick ); do sleep "${YAY_RUN_TICK:-15}"; done; }
 
@@ -217,11 +349,16 @@ yay_run_sprint() {
       printf 'stopped\t%s\n' "$YAY_RUN_SESSION"; return ;;
     --skip|--skip=*)
       _yay_run_lock
-      id="$(awk -F '\t' '$1 == "item" && $3 != "done" && $3 != "skipped" { print $2 "\t" $3; exit }' "$f" 2>/dev/null || true)"
+      if [ "$mode" = --skip ]; then
+        id="$(awk -F '\t' '$1 == "item" && $3 == "waiting" { print $2 "\t" $3; exit }' "$f" 2>/dev/null || true)"
+        [ -n "$id" ] || id="$(awk -F '\t' '$1 == "item" && $3 != "done" && $3 != "skipped" { print $2 "\t" $3; exit }' "$f" 2>/dev/null || true)"
+      else
+        id="$(awk -F '\t' -v i="${mode#--skip=}" '$1 == "item" && $2 == i && $3 != "done" && $3 != "skipped" { print $2 "\t" $3 }' "$f" 2>/dev/null || true)"
+        [ -n "$id" ] || yay_die "${mode#--skip=} isn't left in the run: nothing skipped"
+      fi
       [ -n "$id" ] || yay_die "no item to skip"
       [ "${id#*	}" = waiting ] || yay_die "${id%%	*} isn't waiting for you: nothing skipped"
       id="${id%%	*}"
-      [ "$mode" = --skip ] || [ "${mode#--skip=}" = "$id" ] || yay_die "${mode#--skip=} isn't the item the run waits on ($id): nothing skipped"
       _yay_run_set "$id" skipped "skipped by you"; printf 'skipped\t%s\n' "$id"; return ;;
     --continue)
       [ -f "$f" ] || yay_die "no run to continue"

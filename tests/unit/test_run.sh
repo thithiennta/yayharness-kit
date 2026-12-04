@@ -123,8 +123,33 @@ test_run_tick_waits_on_the_session_and_moves_on_when_nothing_works() { # P-11
   assert_eq "waiting	its session window is gone" "$(_rrow R-7)"
 }
 
-test_run_items_takes_each_item_through_every_step() { # P-11
-  local out; _rrepo
+_rone() { # [roadmap items...]: the sprint holds only these items (default R-1 One, todo)
+  { printf '## Sprint 1 (2026-11-24 → 2026-12-07)\n'; if [ $# -eq 0 ]; then printf '\n### R-1 One\n- status: todo\n'; else printf '%b' "$@"; fi; } > "$YAY_REPO/docs/roadmap.md"
+  rm -f "$YAY_REPO"/docs/plans/* "$YAY_REPO"/docs/brainstorms/*
+}
+_rghpr() { # -> dir with a gh for review states: pr view N reads $T_TMP/pr-N.json, api reads $T_TMP/api-{issues,pulls,reviews}.json
+  local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  cat > "$d/gh" <<EOS
+#!/usr/bin/env bash
+case "\$1 \$2" in
+  "auth status") exit 0 ;;
+  "pr list") cat "$T_TMP/prs" 2>/dev/null; exit 0 ;;
+  "pr view") n="\$3"; while [ \$# -gt 0 ]; do [ "\$1" = --jq ] && exec jq -r "\$2" "$T_TMP/pr-\$n.json"; shift; done ;;
+  api*) case "\$3" in */issues/*) f=issues ;; */pulls/*/comments) f=pulls ;; *) f=reviews ;; esac
+        [ -f "$T_TMP/api-\$f.json" ] || { echo '[]' > "$T_TMP/api-\$f.json"; }; exec jq -r "\$5" "$T_TMP/api-\$f.json" ;;
+esac
+exit 0
+EOS
+  chmod +x "$d/gh"; printf '%s\n' "$d"
+}
+_rpr() { # <state> <ci conclusion|-> <review> <merge state>: PR #30's state, read fresh
+  local c=""; [ "$2" = - ] || c="{\"conclusion\":\"$2\"}"
+  printf '{"state":"%s","statusCheckRollup":[%s],"reviewDecision":"%s","baseRefName":"main","mergeStateStatus":"%s","commits":[{"committedDate":"2026-12-04T10:00:00Z"}],"author":{"login":"me"}}' "$1" "$c" "$3" "$4" > "$T_TMP/pr-30.json"
+  rm -rf "$YAY_HOME/cache/orch" "$YAY_HOME/cache/pr"
+}
+
+test_run_items_takes_each_item_through_every_step() { # P-11, P-13
+  local out; _rrepo; _rone
   "$YAYH" session run items --sprint=1 --yes >/dev/null
   assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-1	$R	/yay:brainstorm --from=R-1"
   _rbs 3 R-1 open; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
@@ -141,9 +166,59 @@ test_run_items_takes_each_item_through_every_step() { # P-11
   assert_eq "running	-" "$(_rrow R-1)"
   _rplan 3 R-1 done; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
   assert_eq "waiting	no PR open for it yet: open its session and see" "$(_rrow R-1)" "built means its PR is open"
+  "$YAYH" fm set "$YAY_REPO/docs/plans/p-3.md" pr 30
   printf 'feat/p-3-p\t30\tpass\tme\topen\tR-1\n' > "$T_TMP/prs"
-  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-3	$R	/yay:plan --from=BS-2" "built: the next item"
+  PATH="$(_rghpr):$PATH"; _rpr OPEN SUCCESS APPROVED CLEAN
+  "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	ready to merge: merging is yours (PR #30)" "$(_rrow R-1)" "the run goes on to the merge, and leaves it to you"
+  _rpr MERGED - APPROVED CLEAN
+  "$YAYH" session run --tick >/dev/null
   assert_eq "done	-" "$(_rrow R-1)"
+}
+
+test_run_follows_up_a_pr_and_stops_at_a_person() { # P-13
+  local out; _rrepo; _rone; PATH="$(_rghpr):$PATH"
+  _rplan 3 R-1 done; "$YAYH" fm set "$YAY_REPO/docs/plans/p-3.md" pr 30
+  _rpr OPEN FAILURE "" BLOCKED
+  "$YAYH" session run items --sprint=1 --yes >/dev/null
+  assert_contains "$("$YAYH" session run --tick)" "started	alpha/R-1	$R	/yay:implement P-3 --pr" "failing checks: a follow-up"
+  assert_eq "follow-up" "$(awk -F '\t' '$2 == "R-1" { print $7 }' "$YAY_HOME/run.tsv")"
+  _rsess R-1 running; _rpr OPEN FAILURE "" BLOCKED; "$YAYH" session run --tick >/dev/null
+  assert_eq "running	-" "$(_rrow R-1)" "a working session is left alone"
+  _rpr OPEN SUCCESS "" CLEAN
+  printf '[{"user":{"login":"linh","type":"User"},"created_at":"2026-12-04T11:00:00Z","body":"Rename it?"}]' > "$T_TMP/api-issues.json"
+  _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	a reviewer is a person: reply or let it fix (PR #30)" "$(_rrow R-1)" "a person's comment since the last push is yours"
+  printf '[{"user":{"login":"lint[bot]","type":"Bot"},"created_at":"2026-12-04T11:00:00Z","body":"Trailing space"}]' > "$T_TMP/api-issues.json"
+  _rpr OPEN SUCCESS "" CLEAN
+  assert_contains "$("$YAYH" session run --tick)" "/yay:implement P-3 --pr" "a bot's comment: a follow-up"
+  echo '[]' > "$T_TMP/api-issues.json"; _rpr OPEN SUCCESS "" BEHIND; _rsess R-1 idle
+  assert_contains "$("$YAYH" session run --tick)" "/yay:implement P-3 --pr" "behind with no conflict: a rebase"
+  assert_eq "rebase" "$(awk -F '\t' '$2 == "R-1" { print $7 }' "$YAY_HOME/run.tsv")"
+  _rpr OPEN SUCCESS "" DIRTY; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	its PR conflicts with the base (PR #30)" "$(_rrow R-1)"
+}
+
+test_run_items_run_side_by_side_within_the_slots() { # P-13
+  local out; _rrepo; export YAY_MAX_SESSIONS=2
+  _rone '\n### R-1 One\n- status: todo\n' '\n### R-2 Two\n- status: todo\n' '\n### R-3 Three\n- status: todo\n' \
+    '\n### R-4 Four\n- status: todo\n- depends: R-1\n' '\n### R-5 Five\n- status: todo\n' '\n### R-7 Seven\n- status: todo\n'
+  printf -- '---\nid: P-4\ntitle: p\nstatus: ready\nroadmap: R-4\naccepted: 2026-12-04 me\n---\n## Tasks\n- [ ] T1 a in `inc/a.php`\n' > "$YAY_REPO/docs/plans/p-4.md"
+  printf -- '---\nid: P-5\ntitle: p\nstatus: ready\nroadmap: R-5\naccepted: 2026-12-04 me\n---\n## Tasks\n- [ ] T1 a in `inc/a.php`\n' > "$YAY_REPO/docs/plans/p-5.md"
+  printf -- '---\nid: P-7\ntitle: p\nstatus: ready\nroadmap: R-7\naccepted: 2026-12-04 me\n---\n## Tasks\n- [ ] T1 a in `inc/a.php`\n' > "$YAY_REPO/docs/plans/p-7.md"
+  "$YAYH" session run items --sprint=1 --yes >/dev/null
+  out="$("$YAYH" session run --tick)"
+  assert_eq "alpha/R-5 alpha/R-1" "$(printf '%s\n' "$out" | awk '$1 == "started" { printf "%s%s", (n++ ? " " : ""), $2 }')" "builds first, then roadmap order; two slots"
+  assert_eq "todo	needs R-1 first" "$(_rrow R-4)" "a dependency not built yet"
+  assert_eq "todo	shares inc/a.php with R-5" "$(_rrow R-7)" "the same file: one at a time"
+  assert_eq "todo	waiting for a free slot" "$(_rrow R-2)"
+  _rsess R-1 waiting "Which way?"; "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	Which way?" "$(_rrow R-1)"
+  assert_eq "running	-" "$(_rrow R-2)" "a session waiting for you frees its slot"
+  assert_eq "todo	waiting for a free slot" "$(_rrow R-3)"
+  assert_eq 9 "$(awk -F '\t' '$2 == "R-2" { print NF }' "$YAY_HOME/run.tsv")" "rows grow tries, step, stamp and artifact"
+  assert_eq "skipped	R-1" "$("$YAYH" session run --skip=R-1)" "any waiting item can be skipped"
+  assert_contains "$("$YAYH" session run --skip=R-2 2>&1)" "R-2 isn't waiting for you"
 }
 
 test_run_stacks_an_item_on_its_dependencys_open_pr() { # P-11

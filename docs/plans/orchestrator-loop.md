@@ -85,7 +85,7 @@ Done means:
   - An eval case covers `implement --pr`: it fixes a failing test and leaves a human comment untouched.
   - Files: `plugins/yay/skills/implement/SKILL.md`, `plugins/yay/lib/flow.sh`, `plugins/yay/bin/yayh`, `plugins/yay/evals/implement-pr-follow-up/` (new), `tests/unit/test_flow.sh`
 
-- [ ] T3 **Parallel tick** in `plugins/yay/lib/run.sh` [size: L] [after: T1] [tier: deep] [risk: 3]
+- [x] T3 **Parallel tick** in `plugins/yay/lib/run.sh` [size: L] [after: T1] [tier: deep] [risk: 3]
   - `yay_run_tick` in items mode walks every item, not only the first unfinished one.
   - **Per item:**
     - It reads its stage (`yay_roadmap_queue`), its PR state (`yay_pr_state`, from P-12), its session state (`yay_board_sessions`) and its attempt count.
@@ -98,6 +98,7 @@ Done means:
   - **Order.** The item closest to merge goes first (`review` before `implement` before `plan` before `brainstorm`), then roadmap order.
   - **State.** `run.tsv` rows get an `attempts` column. Old rows read it as 0.
   - Brainstorm, plan and build modes keep P-11's one-at-a-time behaviour. Only `items` changes.
+  - Changed while building: an items run now selects items whose PR is open (stage `review`) too, so it can follow them up; `run.tsv` rows get `tries`, `step`, `stamp` (the item's stage and PR state when the step started: a step that ended without changing it made no progress) and the step's artifact; a blocked auto step stays `todo` with its reason ("needs R-1 first", "shares inc/a.php with R-5", "waiting for a free slot"); `--skip=<id>` takes any waiting item.
   - Unit tests with the tmux stub:
     - two independent items run together;
     - a waiting item frees its slot;
