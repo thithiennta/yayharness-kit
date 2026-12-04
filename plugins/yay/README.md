@@ -7,7 +7,6 @@ A Claude Code plugin that gives every Yay WordPress plugin the same harness and 
 /yay:roadmap ─► /yay:brainstorm ─► (/yay:design) ─► /yay:plan ─► /yay:implement ─┐
 /yay:debug ─► /yay:fix ──────────────────────────────────────────┼─► /yay:release --bundle (QA) ─► (/yay:wporg) ─► /yay:release
 /yay:harness-init · /yay:harness-update · /yay:knowledge-init · /yay:knowledge-update
-/yay:report: an idea, what's done or a feature pitch, as one plain page for the lead (never committed)
 /yay:issue: an urgent off-roadmap request, clarified and posted as a GitHub issue plus a backlog note
 /yay:cleanup: remove local test sites (wp-env, branchpress, leftover Docker volumes) of merged or deleted work
 ```

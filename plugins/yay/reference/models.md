@@ -21,7 +21,7 @@ Each step that runs a subagent can use a different model and reasoning effort. `
 |---|---|---|
 | `scout` | knowledge-init, knowledge-update, test-init, e2e-init scouts | `veryfast` |
 | `web-research` | `/yay:roadmap --web` research agent | `veryfast` |
-| `reader` | `/yay:report` cold reader: reads only the finished report, as the lead | `veryfast` |
+| `reader` | item brief cold reader (`/yay:roadmap --brief`): reads only the finished brief | `veryfast` |
 | `review` | `yay:bug-reviewer` and `yay:code-reviewer` (implement, fix) | `balanced` |
 | `hypothesis` | `/yay:debug` hypothesis checkers | `balanced` |
 | `portfolio-research` | `/yay:roadmap --multi-agent` owner research | `balanced` |
