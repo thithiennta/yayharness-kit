@@ -248,6 +248,23 @@ yay_pr_state_words() {
   esac
 }
 
+# yay_pr_comments <n> [--since=<ISO time>] [--repo=<dir>] -> author kind where created body, one per comment,
+# review and review comment on the PR, oldest first (kind: bot when GitHub says the author is a bot or the
+# login ends in [bot], else human; where: path:line, review, or -; body: its first line).
+yay_pr_comments() {
+  local n="" since="" dir a
+  for a in "$@"; do case "$a" in --since=*) since="${a#--since=}" ;; --repo=*) dir="${a#--repo=}" ;; *) n="$a" ;; esac; done
+  case "$n" in ''|*[!0-9]*) yay_die "usage: yayh pr comments <number> [--since=<ISO time>]" ;; esac
+  dir="${dir:-$(yay_repo_root)}"
+  local kind='(if .user.type == "Bot" or (.user.login | endswith("[bot]")) then "bot" else "human" end)'
+  local first='((.body // "") | gsub("\r"; "") | split("\n") | map(select(test("\\S"))) | (.[0] // "") | gsub("\t"; " "))'
+  ( cd "$dir" || exit 1
+    gh api --paginate "repos/{owner}/{repo}/issues/$n/comments" --jq ".[] | [.user.login, $kind, \"-\", .created_at, $first] | @tsv"
+    gh api --paginate "repos/{owner}/{repo}/pulls/$n/comments" --jq ".[] | [.user.login, $kind, \"\\(.path):\\(.line // .original_line // 0)\", .created_at, $first] | @tsv"
+    gh api --paginate "repos/{owner}/{repo}/pulls/$n/reviews" --jq ".[] | select(.state == \"CHANGES_REQUESTED\" or (.body // \"\") != \"\") | [.user.login, $kind, \"review\", .submitted_at, (if (.body // \"\") == \"\" then \"changes requested\" else $first end)] | @tsv"
+  ) 2>/dev/null | awk -F '\t' -v s="$since" 's == "" || $4 > s' | sort -t "$YAY_TAB" -k4,4
+}
+
 # yay_plan_done <P-n> [--no-commit] -> status done; when it's the roadmap item's last
 # open plan, the item's built date. Commits "docs(plan): P-<n> complete". TSV set lines.
 yay_plan_done() {

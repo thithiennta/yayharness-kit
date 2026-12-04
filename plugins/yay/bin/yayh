@@ -37,6 +37,7 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/cleanup.sh"
 . "$YAY_LIB_DIR/board.sh"
 . "$YAY_LIB_DIR/session.sh"
+. "$YAY_LIB_DIR/orchestrate.sh"
 . "$YAY_LIB_DIR/run.sh"
 
 usage() {
@@ -91,6 +92,9 @@ Where am I (all work in flight, every worktree)
   session unqueue|drain|slots      take one out / start what fits now / "slots working max"
   session max [<n>]                how many sessions may work at once on this machine (default 3; saved in
                                    ~/.yay; YAY_MAX_SESSIONS overrides it)
+  session rule <stage> <pr> <session> [tries] | session rules
+                                   the orchestrator's next action for an item in that state: "action auto|gate|advice
+                                   why", from reference/orchestration.md (rules: the whole table, TSV)
   session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note, since, active, slug (TSV)
   session run brainstorm|plan|build|items --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]
                                    run the sprint's (or target's) items one at a time, each in its board session:
@@ -98,11 +102,14 @@ Where am I (all work in flight, every worktree)
                                    order; prints item, skip (a teammate's claim or PR, a session open here) and
                                    chain lines (TSV); --yes starts the loop in tmux session yay-run (one per machine).
                                    It waits for you when an item asks or stops short; an item depending on one with
-                                   an open PR builds on that PR's branch
-  session run --status             ~/.yay/run.tsv (run slug repo mode scope started; item id state reason from),
-                                   then live yes|no
-  session run --stop|--skip|--continue
-                                   end the loop (the item sessions stay) / skip the current item / restart the loop
+                                   an open PR builds on that PR's branch. items is the orchestrator: every item at
+                                   once (up to session max), each step chosen by reference/orchestration.md, until its
+                                   PR is ready to merge; it stops only at gates
+  session run --status             ~/.yay/run.tsv (run slug repo mode scope started; item id state reason from
+                                   [tries step stamp artifact advised]), last id time action reason per item, live yes|no
+  session run --log [--id=<R-n>]   the run's journal: time id stage pr session action kind(auto|gate|advice) reason
+  session run --stop|--skip[=<id>]|--continue
+                                   end the loop (the item sessions stay) / skip a waiting item / restart the loop
   session run --loop|--tick        internal: the loop, one pass of it
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
@@ -305,6 +312,9 @@ Work on a branch (/yay:implement, /yay:fix)
   pr open <P-n|B-n|-> --title="<title>" --body-file=<file> [--draft] [--base=<branch>]
                                    push, open the PR assigned to you, record pr: on the artifact (committed and
                                    pushed). No origin or gh: prints the commands (skipped, command lines)
+  pr comments <n> [--since=<ISO time>]
+                                   the PR's comments, reviews and review comments, oldest first: author
+                                   kind(bot|human) where(path:line|review|-) created body (first line, TSV)
 
 Commands and debugging
   run <name> [version=x] [edition=y]
@@ -631,7 +641,8 @@ case "$cmd" in
   start) yay_start "$@" ;;
   check) yay_check "$@" ;;
   pr)
-    case "${1:-}" in open) shift; yay_pr_open "$@" ;; *) yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>]" ;; esac ;;
+    case "${1:-}" in open) shift; yay_pr_open "$@" ;; comments) shift; yay_pr_comments "$@" ;;
+      *) yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>] | pr comments <n> [--since=]" ;; esac ;;
   changelog)
     sub="${1:-}"; shift || true
     case "$sub" in

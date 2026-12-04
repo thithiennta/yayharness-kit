@@ -201,3 +201,24 @@ test_start_base_is_kept_for_pr_open() { # P-11
   out="$("$YAYH" pr open P-1 --title="feat: P-1 second" --body-file="$body" 2>&1)"
   assert_contains "$out" "feat/p-0-first is gone from origin: the PR targets dev" "its base merged and was deleted"
 }
+
+test_pr_comments_tells_bots_from_people() { # P-13
+  local d; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"
+  printf '[{"user":{"login":"linh","type":"User"},"created_at":"2026-12-04T10:00:00Z","body":"\\n\\nPlease rename this.\\nThanks"},{"user":{"login":"github-actions[bot]","type":"Bot"},"created_at":"2026-12-04T09:00:00Z","body":"Lint\\tfailed"}]' > "$d/issues.json"
+  printf '[{"user":{"login":"coderabbit","type":"Bot"},"created_at":"2026-12-04T11:00:00Z","path":"inc/A.php","line":12,"body":"Escape this."}]' > "$d/pulls.json"
+  printf '[{"user":{"login":"an","type":"User"},"submitted_at":"2026-12-04T12:00:00Z","state":"CHANGES_REQUESTED","body":""},{"user":{"login":"an","type":"User"},"submitted_at":"2026-12-04T12:30:00Z","state":"COMMENTED","body":""}]' > "$d/reviews.json"
+  cat > "$d/gh" <<EOS
+#!/usr/bin/env bash
+[ "\$1" = api ] || exit 1
+case "\$3" in */issues/*) f=issues ;; */pulls/*/comments) f=pulls ;; */reviews) f=reviews ;; esac
+exec jq -r "\$5" "$d/\$f.json"
+EOS
+  chmod +x "$d/gh"
+  local out; out="$(PATH="$d:$PATH" "$YAYH" pr comments 7 --repo="$T_TMP")"
+  assert_eq "github-actions[bot]	bot	-	2026-12-04T09:00:00Z	Lint failed
+linh	human	-	2026-12-04T10:00:00Z	Please rename this.
+coderabbit	bot	inc/A.php:12	2026-12-04T11:00:00Z	Escape this.
+an	human	review	2026-12-04T12:00:00Z	changes requested" "$out" "oldest first; an empty review that requests nothing is left out"
+  assert_eq "coderabbit an" "$(PATH="$d:$PATH" "$YAYH" pr comments 7 --repo="$T_TMP" --since=2026-12-04T10:30:00Z | cut -f1 | tr '\n' ' ' | sed 's/ $//')"
+  assert_exit 1 "$YAYH" pr comments seven
+}

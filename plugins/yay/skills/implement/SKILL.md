@@ -1,7 +1,7 @@
 ---
 name: implement
 description: Build a Yay plugin plan task by task in its own worktree and branch, or plan a requirement first and then build it. Use when the user says "implement P-4", "build this plan", "start on the plan", "continue the implementation", or "implement <a requirement>" / "implement R-12" when no plan exists yet. Implements, verifies and ticks each task, commits with a Plan trailer, runs the full checks, refreshes knowledge it made stale, and opens a PR assigned to its owner.
-argument-hint: "<P-<n>|plan-slug|\"<requirement>\"|R-<n>|BS-<n>|B-<n>> [--type=feat|fix|chore|refactor|perf] [--task=T<n>] [--continue] [--explore] [--lane=tiny|plan] [--no-worktree] [--base=<branch>] [--no-pr|--no-push] [--draft] [--no-review]"
+argument-hint: "<P-<n>|plan-slug|\"<requirement>\"|R-<n>|BS-<n>|B-<n>> [--type=feat|fix|chore|refactor|perf] [--task=T<n>] [--continue] [--explore] [--lane=tiny|plan] [--no-worktree] [--base=<branch>] [--no-pr|--no-push] [--draft] [--no-review] [--pr]"
 allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 ---
 
@@ -9,7 +9,7 @@ allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 
 Arguments: `$ARGUMENTS`
 
-Build a plan exactly, in its own worktree, one commit per task, and open the PR. Git rules: `${CLAUDE_PLUGIN_ROOT}/reference/git-conventions.md`. Options: `--task=T<n>` does one task; `--continue` resumes an `in-progress` plan at its first unticked task; `--explore` compares two approaches first when there's no brainstorm; `--lane`, `--type` apply to step 0; `--no-worktree`, `--base` go to `yayh start`; `--no-pr`/`--no-push` stop after the last commit and print the push and PR commands; `--draft`; `--no-review` skips reviews (throwaway branches only).
+Build a plan exactly, in its own worktree, one commit per task, and open the PR. Git rules: `${CLAUDE_PLUGIN_ROOT}/reference/git-conventions.md`. Options: `--task=T<n>` does one task; `--continue` resumes an `in-progress` plan at its first unticked task; `--explore` compares two approaches first when there's no brainstorm; `--lane`, `--type` apply to step 0; `--no-worktree`, `--base` go to `yayh start`; `--no-pr`/`--no-push` stop after the last commit and print the push and PR commands; `--draft`; `--no-review` skips reviews (throwaway branches only); `--pr` follows up the plan's open PR (below) and builds nothing new.
 
 ## 0. No plan yet
 A requirement, or an `R-`/`BS-`/`B-<n>` with no plan from it: follow `${CLAUDE_PLUGIN_ROOT}/reference/implement-unplanned.md`. It picks the **tiny** lane (no plan file) or the **plan** lane (writes the plan, then step 1).
@@ -59,5 +59,13 @@ The plan (and, from step 0, that you wrote it), notes settled and written or sti
 - ✅ Reuse and comments (`yay:code-reviewer`): clean, or each finding, the same way
 ```
 End with the **Next** line (`reporting.md`): `yayh next P-<n>`.
+
+## PR follow-up (`--pr`)
+For a `done` plan whose PR is open (`pr:`), in its worktree (`git worktree list`; else `gh pr checkout <n>`):
+1. **Read it:** `gh pr checks <n>` (the failing ones' logs: `gh run view <id> --log-failed`) and `yayh pr comments <n>`: a person's comment with no later reply from the PR's author is open; a bot's counts when it is newer than the last commit. Without gh, run the configured checks (`yayh check --quick`, the test commands) and read the comments the request quotes.
+2. **Fix** each failing check, and what each **bot** comment asks when it is right (else answer it with the reason). Run the checks again; commit each fix as `fix(<scope>): P-<n> …` with the trailer; push.
+3. **Behind the base:** `git merge origin/<base>` only when it merges without a conflict (else `git merge --abort`), then push. Never rebase or force-push a PR branch.
+4. **Never** reply to or act on a **human** comment, resolve their threads, merge, or retarget: list them for the person, and stop. A conflict too.
+5. Report: what failed and how it is fixed, each bot comment and what you did, the human comments and the conflict left for the person, and the **Next** line.
 
 Don't add tests beyond the plan's test-layer Verify items without adding the item first, or move a test to a costlier layer. Don't commit on the base branch or work in the main checkout once the worktree exists.
