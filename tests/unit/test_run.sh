@@ -382,6 +382,19 @@ test_run_gate_reads_the_plan_still_to_build() { # P-12
   assert_contains "$("$YAYH" plan accept P-7 2>&1)" "Verify"   # but it was found in the worktree
 }
 
+test_run_add_joins_another_sprint_to_the_run_going() {
+  _rrepo; _rone '\n### R-1 One\n- status: todo\n\n## Sprint 2 (2026-12-08 → 2026-12-21)\n\n### R-2 Two\n- status: todo\n'
+  assert_contains "$("$YAYH" session run add --sprint=2 2>&1)" "no run going"
+  "$YAYH" session run items --sprint=1 --yes >/dev/null
+  assert_eq "item	R-2	brainstorm	Two" "$("$YAYH" session run add --sprint=2)" "a preview adds nothing"
+  assert_eq "added	sprint=2" "$("$YAYH" session run add --sprint=2 --yes | awk "END { print }")"
+  assert_eq "todo	-" "$(_rrow R-2)"
+  assert_eq "sprint=1,2" "$(awk -F '\t' 'NR == 1 { print $5 }' "$YAY_HOME/run.tsv")"
+  assert_contains "$("$YAYH" session run items --sprint=2 --yes 2>&1)" "nothing to items in sprint=2" "items already in the run aren't added twice"
+  assert_contains "$("$YAYH" session run brainstorm --sprint=2 --yes 2>&1)" "a run is already going" "another mode doesn't join"
+  assert_eq 1 "$(grep -c '^item	R-2	' "$YAY_HOME/run.tsv")"
+}
+
 test_run_is_one_per_machine_and_stop_skip_continue_work() { # P-11
   local out; _rrepo
   "$YAYH" session run brainstorm --sprint=1 --yes >/dev/null

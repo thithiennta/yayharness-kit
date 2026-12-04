@@ -142,7 +142,7 @@ async function run(body) {
   else if (body.target !== undefined && /^[0-9]+\.[0-9]+(\.[0-9]+)?$/.test(String(body.target))) scope = "--target=" + body.target;
   else throw Object.assign(new Error("bad sprint or target"), { code: 400 });
   const out = tsv(await yayh(["session", "run", body.mode, scope, "--repo=" + r.slug, ...(body.yes === true ? ["--yes"] : [])], { timeout: 120000 }));
-  return { ok: true, items: out.filter((l) => l[0] === "item").map(([, id, , title]) => ({ id, title })),
+  return { ok: true, added: out.some((l) => l[0] === "added"), items: out.filter((l) => l[0] === "item").map(([, id, , title]) => ({ id, title })),
     skips: out.filter((l) => l[0] === "skip").map(([, id, reason]) => ({ id, reason })), chains: out.filter((l) => l[0] === "chain").map(([, id, dep]) => ({ id, dep })) };
 }
 

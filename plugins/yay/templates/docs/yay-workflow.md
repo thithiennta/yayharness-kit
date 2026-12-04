@@ -51,7 +51,7 @@ Do the same for R-2 and R-3. A small item can go straight to `/yay:implement R-2
 
 A plan is `ready` once its checks pass; a person accepts it with `yayh plan accept P-1` (or **Accept plan** on the board) before a sprint run builds it. Once its PR is open, the item is in **Review** until the PR merges.
 
-To keep a whole sprint moving, `yayh session run items --sprint=<n> --yes` (or **Run → Finish each item** on the board) takes every item through these steps at once and stops only where a person decides: a brainstorm's direction, accepting a plan, a person's review, a conflict and the merge.
+To keep a whole sprint moving, `yayh session run items --sprint=<n> --yes` (or **Run → Finish each item** on the board) takes every item through these steps at once and stops only where a person decides: a brainstorm's direction, accepting a plan, a person's review, a conflict and the merge. `yayh session run add --sprint=<m> --yes` adds another sprint's items to the run going.
 
 ## 3. The developer's part
 
