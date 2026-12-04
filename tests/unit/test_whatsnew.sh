@@ -1,4 +1,4 @@
-# /yay:whats-new: items, prev, prepare, check, render (P-14)
+# /yay:whats-new: items, prev, prepare, run, check, render
 
 _wrepo() { # configured fixture, tagged v1.2.3, notes for 1.3.0
   local d; d="$(fixture_repo legacy-rich configured)" || return 1

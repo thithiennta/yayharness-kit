@@ -120,9 +120,8 @@ _wn_text() {
 _wn_note() {
   local h n
   case "$1" in P-*) h=Verify ;; B-*) h="Repro steps" ;; *) h="" ;; esac
-  n=""; [ -z "$h" ] || n="$(_wn_text "$1" | awk -v h="## $h" '
-      $0 == h { on = 1; next } /^## / { on = 0 } on && /[^[:space:]]/ && !/^<!--/ {
-        sub(/^[ \t]*([-*]|[0-9]+\.)[ \t]+/, ""); printf "%s%s", (k++ ? " / " : ""), $0 }')"
+  n=""; [ -z "$h" ] || n="$(_wn_text "$1" | _yay_md_sections /dev/stdin "$h" | awk '
+      /^## / || !/[^[:space:]]/ { next } { sub(/^[ \t]*([-*]|[0-9]+\.)[ \t]+/, ""); printf "%s%s", (k++ ? " / " : ""), $0 }')"
   [ -n "$n" ] || n="$2"
   printf '%s' "$n" | tr '\t\n' '  ' | cut -c1-300
 }
@@ -230,8 +229,8 @@ yay_whatsnew_run() {
   rm -f "$out/rows.tsv"
   f="$(printf '%s' "$fails" | sort -u | grep -c . || true)"
 
-  _yay_ui_log_scan "$out" "$folder" | { grep -E '^(FAIL|WARN)' || true; }
-  grep -F "/$folder/" "$out/debug.log" 2>/dev/null | grep -E 'PHP (Fatal|Parse) error' >/dev/null && fatal=1
+  res="$(_yay_ui_log_scan "$out" "$folder")" || fatal=1
+  grep -E '^(FAIL|WARN)' <<<"$res" || true
   _wn_shoot --sheet "$dir/img" "$dir/sheet.jpg" || printf 'WARN\tsheet\tno contact sheet (see %s)\n' "$log"
   [ -n "$keep" ] || (cd "$site" && "$wpenv" stop >/dev/null 2>&1) || true
   printf 'shots\t%s taken, %s failed\t%s/sheet.jpg\n' "$((n - f))" "$f" "$dir"
