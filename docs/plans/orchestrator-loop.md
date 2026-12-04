@@ -1,7 +1,7 @@
 ---
 id: P-13
 title: Orchestrator loop (rule table, parallel items, advisor, journal)
-status: in-progress
+status: done
 from: BS-8
 roadmap:
 design:
