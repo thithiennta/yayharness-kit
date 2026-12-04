@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.34.0)
+## 0.34.0 (2026-12-05)
 - **Add a sprint to the run going.** `yayh session run add --sprint=<n> --yes` (or `--target=<v>`) adds that sprint's items to the run already going, in its mode, so a second sprint no longer means stopping the first. Starting the same plugin's run in the same mode on another sprint does the same (on the board, the **Run** button of the plugin's other sprints stays while a run goes and reads **Add to the run**); a run of another plugin or mode still has to wait. Items the run already has aren't added twice. Comes with the plugin update; nothing to run.
 
 ## 0.33.1 (2026-12-04)
