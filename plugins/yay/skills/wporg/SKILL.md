@@ -1,7 +1,7 @@
 ---
 name: wporg
 description: Pre-review a Yay plugin's free zip the way the WordPress.org Plugins Team reviews submissions (Plugin Check gate, a clean-site run and a reviewer pass), write it as their review email with an ID, file:line and fix on every finding, then fix on a branch. Use when the user says "submit to wp.org", "is it ready for wordpress.org", "review it like the plugin team", "Plugin Check", "trialware", or pastes a review email from plugins@wordpress.org (--email).
-argument-hint: "[--email] [--zip=<path>] [--edition=<e>] [--report-only] [--no-site] [--no-pcp] [--keep-site]"
+argument-hint: "[--email] [--zip=<path>] [--report-only]"
 allowed-tools: Bash, Read, Grep, Glob, Write, Edit, AskUserQuestion
 ---
 
@@ -23,11 +23,9 @@ References (read when a step says so): `references/checklist.md` (IDs and the em
 |---|---|
 | `--email` | The user pasted a review email: map it, fix every occurrence, draft the reply (see **Review email**). |
 | `--zip=<path>` | Review this zip instead of building one. |
-| `--edition=<e>` | The edition that ships to WordPress.org. Default `free` when it's in `editions`, otherwise the first one. |
 | `--report-only` | Stop after the report: no fix offer. `/yay:release --wporg` passes it. |
-| `--no-site` | Skip the site stage: a static-only report. |
-| `--no-pcp` | Run the site stage without installing Plugin Check (T1 is then SKIP, and the report says the gate didn't run). |
-| `--keep-site` | Leave the site running to look around (`admin` / `password`); `yayh release ui-stop` stops it. |
+
+The reviewed edition is the one that ships to WordPress.org: `free` when it's in `editions`, otherwise the first one, unless the user names another. When Docker can't run, the site stage is skipped and the report is static-only and says so (Plugin Check didn't run). The site is kept to look around (`--keep`, `admin` / `password`; `yayh release ui-stop` stops it) only when the user asks.
 
 ## 1. What ships
 
@@ -44,7 +42,7 @@ References (read when a step says so): `references/checklist.md` (IDs and the em
 
 Nothing here changes the plugin.
 - **Precheck** (always): `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/wporg/scripts/precheck.py" "$zip" --slug "$slug" > "$dir/precheck.txt"` (`--wp-version X.Y` when offline). It approximates the upload gate (headers, readme, files, forbidden functions, escaping, SQL, remote assets, ABSPATH, AJAX and REST checks, zip structure) and ends with an inventory for step 3. Each finding names its ID. They're heuristics: read each line before you report it, and drop false positives silently. If `python3` can't run, say so (`yayh doctor` gives the fix) and cover the same checks by reading the code.
-- **Site** (unless `--no-site`): `yayh wporg site "$zip" out="$dir" [--keep] [--no-pcp]`. It installs the zip on the same throwaway wp-env site as `release ui` and writes `site.tsv`: T1 Plugin Check (`plugin_repo` errors are FAIL), Q11 clean activation, Q7 uninstall leftovers, Q6 `debug.log`, Q10 runtime requirements. Every FAIL and WARN is a finding with its ID; a SKIP is said in the report.
+- **Site** (unless Docker can't run): `yayh wporg site "$zip" out="$dir" [--keep]`. It installs the zip on the same throwaway wp-env site as `release ui` and writes `site.tsv`: T1 Plugin Check (`plugin_repo` errors are FAIL), Q11 clean activation, Q7 uninstall leftovers, Q6 `debug.log`, Q10 runtime requirements. Every FAIL and WARN is a finding with its ID; a SKIP is said in the report.
   - Exit 3 (no e2e setup, no Docker): carry on. The header says **"static only (no site: run /yay:e2e-init)"** with the SKIP reason, and the appendix lists T1, Q6, Q7, Q10, Q11 as not checked. Never fail the skill for it.
   - A SKIP `T1` means the upload gate didn't run: the header says so, and "Before you upload" asks for Tools → Plugin Check by hand.
 

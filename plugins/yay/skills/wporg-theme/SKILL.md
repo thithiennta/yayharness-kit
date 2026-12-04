@@ -1,7 +1,7 @@
 ---
 name: wporg-theme
 description: Pre-review a Yay WordPress theme's zip the way the WordPress.org Themes Team reviews Theme Directory submissions, write it as their Trac ticket review, then fix on a branch. Use in a theme repo (plugin.kind = theme, e.g. Brandy, WPShadcn) when the user says "submit the theme to wp.org", "is the theme ready for wordpress.org", "review it like the theme team", "Theme Check", or pastes a review from themes.trac.wordpress.org (--ticket).
-argument-hint: "[--ticket] [--zip=<path>] [--edition=<e>] [--report-only] [--no-site] [--no-tc] [--keep-site]"
+argument-hint: "[--ticket] [--zip=<path>] [--report-only]"
 allowed-tools: Bash, Read, Grep, Glob, Write, Edit, AskUserQuestion
 ---
 
@@ -23,11 +23,9 @@ References (read when a step says so): `references/checklist.md` (IDs, rules, da
 |---|---|
 | `--ticket` | The user pasted a review from the Trac ticket: map it, fix every occurrence, draft the reply (see **Ticket review**). |
 | `--zip=<path>` | Review this zip instead of building one. |
-| `--edition=<e>` | The edition that ships to WordPress.org. Default `free` when it's in `editions`, otherwise the first one. |
 | `--report-only` | Stop after the report: no fix offer. |
-| `--no-site` | Skip the site stage: a static-only report (Theme Check doesn't run, so say so). |
-| `--no-tc` | Run the site stage without installing Theme Check. |
-| `--keep-site` | Leave the site running to look around (`admin` / `password`); `yayh release ui-stop` stops it. |
+
+The reviewed edition is the one that ships to WordPress.org: `free` when it's in `editions`, otherwise the first one, unless the user names another. When Docker can't run, the site stage is skipped and the report is static-only and says so (Theme Check didn't run). The site is kept to look around (`--keep`, `admin` / `password`; `yayh release ui-stop` stops it) only when the user asks.
 
 ## 1. What ships
 
@@ -41,8 +39,8 @@ References (read when a step says so): `references/checklist.md` (IDs, rules, da
 
 Nothing here changes the theme.
 - **Precheck** (always): `python3 -I "${CLAUDE_PLUGIN_ROOT}/skills/wporg-theme/scripts/precheck.py" "$zip" --slug "$slug" > "$dir/precheck.txt"`. It checks headers, readme, required files, the screenshot's size and ratio, files the team refuses, plugin territory, remote resources, core-library copies, removed core hooks, classic-theme hooks, text domains and line endings, and ends with an inventory for step 3. Each finding names its ID. They're heuristics: read each line before you report it, and drop false positives silently. If `python3` can't run, say so and cover the same checks by reading the files.
-- **Site** (unless `--no-site`): `yayh wporg theme-site "$zip" out="$dir" [--keep] [--no-tc]`. On the same throwaway wp-env site as `release ui` it runs Theme Check (`TC`: REQUIRED results are FAIL), activates the theme (`F5`), loads the front page, a post, a page, search and a 404, and scans `debug.log` (`C1`). It writes `site.tsv` and `theme-check.txt`; read `theme-check.txt` yourself too, since its table format isn't documented and the summary lines are a grep. Exit 3 (no e2e setup, no Docker): carry on, and the header says **"static only (no site: run /yay:e2e-init)"**.
-- **Themes page** (unless `--no-site`): `yayh release ui "$zip" out="$dir/ui"`. It activates the theme from Appearance → Themes, screenshots each front-end page and the Site Editor (or the Customizer for a classic theme), and switches back. Use the screenshots for A1/A2 (skip link, focus), L5/S1 (footer credits), S2 (front-end upsell) and B2 (block recovery prompts).
+- **Site** (unless Docker can't run): `yayh wporg theme-site "$zip" out="$dir" [--keep]`. On the same throwaway wp-env site as `release ui` it runs Theme Check (`TC`: REQUIRED results are FAIL), activates the theme (`F5`), loads the front page, a post, a page, search and a 404, and scans `debug.log` (`C1`). It writes `site.tsv` and `theme-check.txt`; read `theme-check.txt` yourself too, since its table format isn't documented and the summary lines are a grep. Exit 3 (no e2e setup, no Docker): carry on, and the header says **"static only (no site: run /yay:e2e-init)"**.
+- **Themes page** (unless Docker can't run): `yayh release ui "$zip" out="$dir/ui"`. It activates the theme from Appearance → Themes, screenshots each front-end page and the Site Editor (or the Customizer for a classic theme), and switches back. Use the screenshots for A1/A2 (skip link, focus), L5/S1 (footer credits), S2 (front-end upsell) and B2 (block recovery prompts).
 
 ## 3. Reviewer pass
 

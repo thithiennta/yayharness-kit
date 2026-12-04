@@ -19,7 +19,7 @@ This repo uses the **yay** harness. Work through its skills so every developer a
 | Ship | `/yay:release` → merge → `/yay:release --tag-only` | readme.txt changelog, `docs/releases/`, checked bundle, tag |
 | Keep docs true | `/yay:knowledge-update` | this file's project block, `docs/knowledge/` |
 | Urgent work off the roadmap | `/yay:issue` | a GitHub issue (English) + `docs/backlog/` (`BL-<n>`) linked to it |
-| Free disk from old test sites | `/yay:cleanup` | removes test sites of merged or deleted work (also automatic) and, with `--worktrees`, merged worktrees; `/yay:archive` runs it |
+| Free disk from old test sites | `/yay:cleanup` | removes test sites of merged or deleted work (also automatic) and merged worktrees; `/yay:archive` runs it |
 
 - A worked example from roadmap to release tag, with the exact prompts, is in `docs/yay-workflow.md`.
 - Each skill checks for the previous step's output and says when it's missing. You can still run any skill on its own.

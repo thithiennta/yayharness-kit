@@ -19,16 +19,16 @@ A build for QA or a client to test before the release. It's built from HEAD of t
 1. Be on the base branch, clean, and run `git pull --ff-only`. HEAD must contain `chore(release): <v>`: find `<v>` from `yayh version current` and check that `yayh changelog entry <v>` isn't empty.
 2. `tag="$(yayh git tag-for <v>)"`. It must not exist yet (`git rev-parse -q --verify "refs/tags/$tag"`).
 3. Find the release commit: `git log --format=%H --grep="^chore(release): <v>$" -1`. Then `YAY_RELEASE=1 git tag -a "$tag" -m "<plugin name> <v>" <commit>`.
-4. Push the tag only with `--push-tag`. Otherwise print `git push origin "$tag"` in the report.
+4. Don't push the tag: print `git push origin "$tag"` in the report.
 5. **The final bundle, from the tag:** in a detached worktree of the tag (`git worktree add --detach <tmp> "$tag"`), **Build the bundle** with `v=<v>`, `b=<v>`, and `--replace`, but no UI check and no confirmation, since that build was confirmed in the release PR: its README's UI-check line reads "confirmed in the release PR #<n> (same commit)" and points to that bundle's screenshots. If a zip's sha256 differs from the release PR's `MANIFEST.txt`, say so: the build isn't reproducible. Remove the temporary worktree when you're done.
 6. Tidy up: `yayh git merged-worktrees` lists the worktrees whose branches are now merged (the release branch, and the features and fixes it shipped). Offer to remove them with `git worktree remove <path>`. Keep the branches, which the remote may still need.
-7. **Archive check:** run `yayh artifact archive --release="$tag"` (a dry run that changes nothing). When it lists `archive` lines, the report's **Next** line is `/yay:archive --release=<tag>` with their count. It cleans the shipped plans, notes and roadmap items out of `docs/` on its own PR.
+7. **Archive check:** run `yayh artifact archive --release="$tag"` (a dry run that changes nothing). When it lists `archive` lines, the report's **Next** line is `/yay:archive` with their count. It cleans the shipped plans, notes and roadmap items out of `docs/` on its own PR.
 8. **Report** the tag and the bundle path: this is what gets published. The **Next** line offers `/yay:whats-new <v>` (the release page with storefront and before/after shots) before the archive.
 
 ## `--hotfix`
 
 1. Be on a `hotfix/*` branch with a clean tree, branched from a release tag (`git describe --tags --abbrev=0` equals `yayh git last-tag`, or the tag given to `/yay:fix`). The bump is always `patch`.
 2. Run the tests (the skill's Prepare step 1), then Prepare steps 2 and 4–10 on **this** branch (no new branch): the changelog since that tag, the versions, the artifacts, the release gate, the bundle and the developer's confirmation.
-3. Commit `chore(release): <v>` and tag that commit right away (`YAY_RELEASE=1 git tag -a …`), since it's exactly what ships. A local tag is safe, so don't ask first. Push the branch by default (not with `--no-pr`); push the tag only with `--push-tag`. Print whatever wasn't pushed as commands.
-4. Open the merge-back PR into the base branch (by default; with `--no-pr`, print the command): `gh pr create --base <base> --assignee @me --title "chore(release): <v> (hotfix)"`. In its body, warn that `readme.txt` and the version files will conflict if the base has moved on. Resolve them by keeping the base's newer entries plus this hotfix's entry.
+3. Commit `chore(release): <v>` and tag that commit right away (`YAY_RELEASE=1 git tag -a …`), since it's exactly what ships. A local tag is safe, so don't ask first. Push the branch; don't push the tag. Print whatever wasn't pushed as commands.
+4. Open the merge-back PR into the base branch : `gh pr create --base <base> --assignee @me --title "chore(release): <v> (hotfix)"`. In its body, warn that `readme.txt` and the version files will conflict if the base has moved on. Resolve them by keeping the base's newer entries plus this hotfix's entry.
 5. Report the tag, the bundle path and the merge-back PR.

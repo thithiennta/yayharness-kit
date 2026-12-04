@@ -1,7 +1,7 @@
 ---
 name: knowledge-update
 description: Bring stale Yay plugin knowledge back in line with the code. Use when the user says "update the docs", "refresh knowledge", "CLAUDE.md is out of date", after merges, before a release, or when yayh knowledge stale or another yay skill reports drift. Re-verifies only the CLAUDE.md project block and docs/knowledge/ parts whose covered files changed, fixes them, and re-stamps.
-argument-hint: "[--since=<ref|tag|YYYY-MM-DD>] [--doc=<docs/knowledge/x.md|CLAUDE.md>] [--all] [--check] [--agents=N] [--no-commit]"
+argument-hint: "[--all] [--check]"
 allowed-tools: Bash(yayh *), Bash(git *), Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 ---
 
@@ -15,12 +15,10 @@ Fix only what drifted. The writing rules are in `${CLAUDE_PLUGIN_ROOT}/reference
 
 | Option | Effect |
 |---|---|
-| `--since=<ref\|tag\|date>` | Diff every doc from this point, instead of from each doc's own `updated_ref`. Useful after merging a long branch, or before a release (`--since=$(yayh git last-tag)`). |
-| `--doc=<file>` | Only this doc (`CLAUDE.md` means the project block). |
 | `--all` | Full audit: re-verify every claim in every doc, not just those near changed files. Use it occasionally, or when the docs feel wrong. |
 | `--check` | Report the drift and stop, changing nothing. Exits non-zero when something is stale. Good for CI and pre-release. |
-| `--agents=N` | Parallel scouts when several docs are stale (default 3). |
-| `--no-commit` | Leave the changes uncommitted. |
+
+Each doc is diffed from its own `updated_ref`, unless the user names a start point (after merging a long branch, or before a release: `yayh git last-tag`) or one doc (`CLAUDE.md` means the project block). Up to 3 scouts run when several docs are stale. The result is committed.
 
 ## Steps
 
@@ -59,10 +57,10 @@ When several docs are stale with large diffs, spawn `yay:knowledge-scout` agents
 ### 4. Verify and stamp
 - `yayh knowledge check` must pass.
 - Stamp every doc you verified, including stale-but-unchanged ones: `yayh knowledge stamp <doc>` / `yayh knowledge stamp CLAUDE.md`.
-- `yayh knowledge stale` (with the same `--since`, if one was given) should now say `fresh` for the docs you handled.
+- `yayh knowledge stale` (with the same `--since`, if a start point was given) should now say `fresh` for the docs you handled.
 
 ### 5. Commit
-Unless `--no-commit` was passed:
+Unless the user asked not to commit:
 - If you're on the base branch, create `$(yayh git branch-name docs "knowledge update")`.
 - `git add -- CLAUDE.md docs/knowledge`
 - `git commit -m "docs(knowledge): update project knowledge" -m "<doc>: <what changed>, one line each"`

@@ -7,20 +7,20 @@ Skip this when the argument is a plan: a `P-<n>`, or text that `yayh artifact re
 
 **Read the source first.** For an `R-`, `BS-` or `B-<n>`, read it: the item's acceptance is what done means, and with a brief (`yayh brief path R-<n>`) its In one line, Out of scope and Done when checks are the product source of truth. Most items have no brief, no design and no definition of done: that's normal, never a reason to stop. Infer what's missing from the item's title, `why` and the code, and list it under **Decided**. Find the existing code that already does the same kind of thing and follow its structure. A request with two plausible readings makes the reading the step 1 question, with your reading as the recommended answer.
 
-**Pick the lane** from the requirement and the code it touches (or take `--lane`), and say which one under **Decided**. Check the repo's mode with `yayh config get workflow.strictness standard`. In a `strict` repo there is no tiny lane: every change gets a plan.
+**Pick the lane** from the requirement and the code it touches (or the one the user names), and say which one under **Decided**. Check the repo's mode with `yayh config get workflow.strictness standard`. In a `strict` repo there is no tiny lane: every change gets a plan.
 - **tiny:** one or two files, about 30 changed lines or fewer, no customer-visible decision, and no data, storage or settings change. A label, a typo, a guard clause, a small compat fix. **No plan file.** Go to **Tiny lane** below.
 - **plan:** everything else. Follow steps 1–3 below.
 1. **Find an existing plan.** For `R-<n>`, `BS-<n>` or `B-<n>`, look for a plan made from it: `yayh roadmap queue R-<n>` (its artifact column is a `P-<n>` once one exists), or `yayh artifact list plan` and match the plan's `from:`. For text, check `yayh artifact list plan` for a plan on the same topic. Ignore `done` and `dropped` plans. Found one: use it and go to the skill's step 1.
-2. **Write the plan.** Follow `/yay:plan` (`${CLAUDE_PLUGIN_ROOT}/skills/plan/SKILL.md`) with the requirement as the topic (or `--from=<id>`), the `--type` given (`fix` for a `B-<n>`), and `roadmap=` when the source is a roadmap item. Ground it in the code as usual: open every file the tasks name, and get `yayh plan check` to no errors.
+2. **Write the plan.** Follow `/yay:plan` (`${CLAUDE_PLUGIN_ROOT}/skills/plan/SKILL.md`) with the requirement as the topic (or `--from=<id>`), the branch type (`fix` for a `B-<n>`), and `roadmap=` when the source is a roadmap item. Ground it in the code as usual: open every file the tasks name, and get `yayh plan check` to no errors.
    - Don't ask `/yay:plan`'s pick question (step 1). Carry it into the skill's step 1 round, so the whole run still asks **at most one round**. When `/yay:plan` would send the work back to `/yay:brainstorm` (two really different ways), explore first (below).
    - A requirement too vague to plan responsibly (no clear user-visible outcome) is itself the hard question: ask it in the round, with your reading as the recommended answer and the code or item it rests on. With nobody to ask, plan the most likely reading and record it under **Decided**. Never end the run without building just because the item is thin or a prerequisite is missing: a missing prerequisite the change needs (a field that isn't hooked up yet) becomes the plan's first task.
    - More than about 8 tasks, or unrelated areas: plan with `--split`. Build the first slice now, and list the others in the report, each with `/yay:implement P-<n>` to build it.
    - When the skill's step 1 round leaves nothing open, mark it ready: `yayh fm set <plan> status ready`.
 3. The plan is a new, untracked file in the main checkout, like any plan. It's carried into the branch in the skill's step 2, so it's committed with the code. Report it as "planned by /yay:implement".
 
-## Explore first (`--explore`, or an unclear approach)
+## Explore first (the user asks, or an unclear approach)
 
-For the **plan** lane, when the source has no brainstorm and either `--explore` was given or there are two or more really different ways to build it (a different hook, storage or UI place, a different edition split), brainstorm before step 2:
+For the **plan** lane, when the source has no brainstorm and either the user asked to explore or there are two or more really different ways to build it (a different hook, storage or UI place, a different edition split), brainstorm before step 2:
 1. Follow `/yay:brainstorm` (`${CLAUDE_PLUGIN_ROOT}/skills/brainstorm/SKILL.md`) with `--quick --from=<the source>` (or the requirement as the topic): two options, grounded in the code, and a recommendation. Skip its questions (steps 2 and 4) and its report.
 2. Carry "which option?" (recommended first, each option with its proof from the brainstorm) into the skill's step 1 round, with the plan's own hard questions. It's still one round at most. With nobody to ask, build the recommended option, set the brainstorm `decided`, and say so under **Decided**.
 3. Plan from it (`--from=BS-<n>`) in step 2 below. The brainstorm is carried into the branch with the plan.
@@ -29,7 +29,7 @@ An obvious approach (one sensible way to do it) skips this, even with a roadmap 
 
 ## Tiny lane (no plan)
 1. Find the code and the existing helpers it should call, as for any task (the skill's step 3.2 reuse rules).
-2. Branch: `branch="$(yayh git branch-name <type> "<summary>" [--id=R-<n>|B-<n>])"` with a type that fits the change (`fix`, `chore`, `feat`) and the id when the change came from one, then `wt="$(yayh git worktree "$branch")"` and work there (`--no-worktree`: `git switch -c "$branch"`). There's nothing to carry or set.
+2. Branch: `branch="$(yayh git branch-name <type> "<summary>" [--id=R-<n>|B-<n>])"` with a type that fits the change (`fix`, `chore`, `feat`) and the id when the change came from one, then `wt="$(yayh git worktree "$branch")"` and work there (when the user asks for no worktree: `git switch -c "$branch"`). There's nothing to carry or set.
 3. Make the change. Verify with `yayh check --quick`, plus the existing tests that cover those files. Add a test only for a real risk, at the cheapest layer.
 4. Commit: `<type>(<scope>): <summary>`, with `Roadmap: R-<n>` or `Fixes: B-<n>` when the change came from one. Then the summary leads with that id too (`feat(admin): R-12 <summary>`), and so does the PR title.
 5. Finish with the skill's step 4.1 (`yayh check`) and 4.4 (reviews), then the PR as step 5 with `yayh pr open - …` (no artifact to record it on). The PR body says "tiny lane, no plan", what changed, how it was checked, with the result, and **Decided** with its proof. The report is the skill's step 6.

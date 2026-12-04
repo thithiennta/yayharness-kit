@@ -1,7 +1,7 @@
 ---
 name: design
 description: Design a simple UI/UX for a Yay plugin change that adds or changes something people see - an admin page or tab, a list table, a modal, a notice, a product/cart/checkout/My Account element, a block, an email. Use when the user says "design the UI", "how should this screen look", "wireframe", "UX for", "mock it up", or when a brainstorm or plan has UI work and no design. Writes docs/designs/ UX-<n>, grounded in the plugin's existing screens.
-argument-hint: "<topic|BS-<n>|R-<n>|P-<n>|B-<n>> [--from=<id>] [--quick] [--mockup] [--canvas] [--check] [--commit]"
+argument-hint: "<topic|BS-<n>|R-<n>|P-<n>|B-<n>> [--from=<id>] [--quick] [--mockup] [--canvas] [--check]"
 allowed-tools: Bash(yayh *), Bash(git *), Bash(open *), Read, Grep, Glob, Write, Edit, AskUserQuestion, Artifact
 ---
 
@@ -23,7 +23,8 @@ Turn a change that has a UI into a small, buildable design: a `UX-<n>` file that
 | `--mockup` | Also write the clickable HTML prototype (step 4) and open it. |
 | `--canvas` | Make the prototype a Claude Design canvas instead (step 4): one artboard per screen side by side, a flow that plays, comments for review. Costs about 15–20k more tokens; use it when someone else approves the UI before it's built. |
 | `--check` | Review an existing design: `yayh design check`, then step 5's review against the code as it is now (do the screens and components it reuses still exist?). Blocking issues and suggestions apart; change nothing unless the user agrees. |
-| `--commit` | Commit the file when you're on a non-base branch (`docs(plan): add UX-<n> …`), with its `docs/assets/UX-<n>` screenshots, if any. |
+
+Commit the design only when the user asks, on a non-base branch (`docs(plan): add UX-<n> …`), with its `docs/assets/UX-<n>` screenshots, if any.
 
 ## Steps
 

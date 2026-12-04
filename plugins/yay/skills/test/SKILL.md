@@ -1,7 +1,7 @@
 ---
 name: test
 description: Write, run or triage PHP unit, PHP integration and JS tests for a Yay plugin, choosing the right layer for each risk. Use when the user says "test this", "write a unit test", "add tests for P-4", "regression test for B-7", "run the tests", "why is this test failing". Goes down the ladder (unit, integration, js, e2e, manual), writes tests tagged with the plan or bug they prove, proves they fail without the change, and runs them.
-argument-hint: "<P-<n>|B-<n>|<file or Class::method>|\"<behaviour>\"> [--layer=auto|unit|integration|js] [--run[=<layer>]] [--id=<ID>] [--triage] [--commit]"
+argument-hint: "<P-<n>|B-<n>|<file or Class::method>|\"<behaviour>\"> [--run[=<layer>|<ID>]] [--triage]"
 allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 ---
 
@@ -19,10 +19,10 @@ Tests at the cheapest layer that proves each risk, tagged with the artifact they
 | `B-<n>` | Write one regression test at the layer of the bug's root cause, tagged `B-<n>`. It must fail without the fix. |
 | `<file>` / `Class::method` | Cover one unit: the risky cases of that code (tag `baseline`). |
 | `"<behaviour>"` | A described behaviour: find the code that implements it, then test it. |
-| `--layer=<l>` | Force a layer. Default `auto`: the ladder decides. |
-| `--run[=<layer>]` | Only run: one layer, or `all` (default). Add `--id=<ID>` to run only that artifact's tests. |
+| `--run[=<layer>\|<ID>]` | Only run: one layer, one artifact's tests (`--run=P-4`), or `all` (default). |
 | `--triage` | Run, then classify every failure (step 5) without writing new tests. |
-| `--commit` | Commit the tests on the current branch (never the base). `/yay:implement` and `/yay:fix` commit as part of their own flow. |
+
+The ladder picks each layer, unless the user names one. Commit only when the user asks, on the current branch (never the base). `/yay:implement` and `/yay:fix` commit as part of their own flow.
 
 ## Steps
 
@@ -37,7 +37,7 @@ Tests at the cheapest layer that proves each risk, tagged with the artifact they
    - **`B-<n>`:** read Root cause and Regression test proposal. Test at the layer where the root cause lives (`reference/testing.md`, "Bugs").
      - If the cause is markup, JS rendering or a click path that only a browser shows, hand over to `/yay:e2e B-<n>`.
    - **A unit or a behaviour:** read the code, its callers and its `git log`. List 2–4 cases (input → expected), each backed by the code, a docblock or history. A limit (a cap, a minimum, a threshold) gets three cases: one below it, one exactly at it, and one just above it (for a 200 cap: 199, 200, 201). A case far past the limit doesn't stand in for the one just above it.
-   - For each risk, pick the layer by the ladder (or `--layer`).
+   - For each risk, pick the layer by the ladder (or the one the user named).
    - **Existing coverage first:** `yayh test list`, `yayh test list <ID>`, and the **Coverage** table in `docs/knowledge/testing.md`. Extend the existing test class for that unit instead of adding a near-copy.
 3. **Write.** Read `TestCase.php` (unit), one existing test from the same layer, and the bootstrap, then write in their style, following `reference/testing.md` (Writing tests).
 4. **Run.** `yayh test run <layer> --id=<ID>`. Then:
@@ -50,7 +50,7 @@ Tests at the cheapest layer that proves each risk, tagged with the artifact they
    - **Test bug:** fix the test.
    - **Environment:** fix it (`yayh run install`, `yayh e2e env reset`) and re-run once. A pass on the re-run without a change means the test is **flaky**: report it, don't call it green.
 6. **Coverage map:** update the unit's row in `docs/knowledge/testing.md`'s **Coverage** table (`tests` = the file and tag), or add a row for a new unit.
-7. **Commit** (only with `--commit`): stage the test files, any `TestCase` or bootstrap change, and `docs/knowledge/testing.md`, by path. Commit them as `test: <unit or behaviour>`, with the `Plan: P-<n>` or `Refs: B-<n>` trailer.
+7. **Commit** (only when the user asks): stage the test files, any `TestCase` or bootstrap change, and `docs/knowledge/testing.md`, by path. Commit them as `test: <unit or behaviour>`, with the `Plan: P-<n>` or `Refs: B-<n>` trailer.
 8. **Report:**
    - the tests written: file, test names, layer and why that layer
    - each run's result: passed twice, failed and classified, or not run (no Docker)

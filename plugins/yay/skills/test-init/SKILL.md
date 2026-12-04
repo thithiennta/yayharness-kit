@@ -1,7 +1,7 @@
 ---
 name: test-init
 description: Set up PHP unit, PHP integration and JS unit tests for a Yay plugin, scouting the code first. Use when the user says "set up unit tests", "add PHPUnit", "init tests", "test setup", "add Jest/Vitest", or a skill reports no commands.test-unit; run it again later to cover new risky code. Scaffolds or adopts the test layers, writes baseline tests for the riskiest units, and opens the PR.
-argument-hint: "[--php=tests/php] [--js=tests/js] [--js-runner=vitest|jest|wp-scripts|node-test|none] [--no-integration] [--wc] [--adopt|--fresh] [--depth=quick|full] [--agents=N] [--max-tests=N] [--no-ci] [--no-run] [--no-branch] [--no-pr]"
+argument-hint: "[--no-integration] [--no-run]"
 allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 ---
 
@@ -15,18 +15,10 @@ Give this repo the unit, integration and JS test layers in one pass, with real t
 
 | Option | Effect |
 |---|---|
-| `--php=<dir>` / `--js=<dir>` | Where the PHP and JS tests live. Default `tests/php` and `tests/js`. |
-| `--js-runner=<r>` | `vitest`, `jest`, `wp-scripts`, `node-test` or `none`. Default: the runner `package.json` already uses (`node-test` for a `node --test` script), otherwise Vitest when there is JS source, otherwise none. With `node-test` or `none`, an existing `test:js`, `test:unit` or `test` script becomes `commands.test-js`. |
-| `--wc` | Load WooCommerce in the integration site though `requires.wc` is unset (a theme or add-on that works with it). |
 | `--no-integration` | Skip the integration layer (no Docker, no wp-env tests site). |
-| `--adopt` / `--fresh` | Force adopting the existing PHPUnit/JS setup, or scaffolding alongside it. Default: adopt when `yayh test detect` finds a phpunit config or a JS runner with tests. |
-| `--depth=full` (default) / `quick` | Scout the areas in parallel with `yay:test-scout` agents, or read them yourself (fine for a small plugin). |
-| `--agents=N` | Maximum parallel scouts (default 3, maximum 5). |
-| `--max-tests=N` | Baseline test classes or files to write (default 8, across all layers). |
-| `--no-ci` | Don't write `.github/workflows/tests.yml`. |
 | `--no-run` | Write everything, but don't install packages or run anything. Tests are marked **not run**. |
-| `--no-branch` | Commit on the current branch instead of creating `test/test-init` (never on the base branch). |
-| `--no-pr` | Stop after the commit and print the push and PR commands. |
+
+Defaults the skill decides, unless the user says otherwise: PHP tests in `tests/php`, JS tests in `tests/js`; the JS runner is the one `package.json` already uses (`node-test` for a `node --test` script), otherwise Vitest when there is JS source, otherwise none (with `node-test` or none, an existing `test:js`, `test:unit` or `test` script becomes `commands.test-js`); an existing PHPUnit/JS setup (`yayh test detect` finds a phpunit config or a JS runner with tests) is adopted, otherwise one is scaffolded; a small plugin is read without scouts (quick depth), a larger one gets up to 3 `yay:test-scout` agents (full depth); up to 8 baseline test classes or files across all layers; `.github/workflows/tests.yml` is written; WooCommerce loads in the integration site when `requires.wc` is set, or when the plugin works with it (a theme or add-on); the work goes on its own branch and PR.
 
 ## Steps
 
@@ -34,24 +26,24 @@ Give this repo the unit, integration and JS test layers in one pass, with real t
 - `yayh config validate` must pass. If there is no config, stop: `/yay:harness-init` comes first.
 - `yayh test status` and `yayh test detect`. Note the phpunit configs, the Composer dev packages (Brain Monkey, WP_Mock, wp-phpunit), existing `*Test.php` dirs, the JS runner, test scripts and CI.
 - **Already set up** (`unit yes`): this is a re-run. Skip steps 4–5 and read `docs/knowledge/testing.md`'s **Coverage** table and `yayh test list`. Steps 2–3 find risky units the table doesn't cover yet, and steps 6–7 cover only those.
-- Branch: if you're on `git.baseBranch`, run `git switch -c "$(yayh git branch-name test "test init")"` (unless `--no-branch`). The tree must be clean, apart from untracked files that aren't yours to commit.
+- Branch: if you're on `git.baseBranch`, run `git switch -c "$(yayh git branch-name test "test init")"`. The tree must be clean, apart from untracked files that aren't yours to commit.
 
 ### 2. Map the code (always, yourself)
 - `yayh code index`, `docs/knowledge/helpers.md`, `architecture.md` and `known-issues.md`, the project block, and `yayh config get editions`, `requires` and `generatedPaths`.
 - `git log --oneline --grep='fix' -60`: files with bug-fix history are where regressions come back.
 - Split the code into **2–5 areas** by what it does: rules and pricing, settings and storage, REST and AJAX, WooCommerce integration, admin JS, storefront JS. Leave out generated paths, `vendor/`, and tests.
 
-### 3. Scout (`--depth=full`)
-Spawn one `yay:test-scout` per area, **all in one message**, up to `--agents`, with the Agent tool's `model` and `effort` both set from `yayh model resolve scout` (model routing: `${CLAUDE_PLUGIN_ROOT}/reference/models.md`). Each brief has the area's paths, the repo facts (editions, PHP floor, `requires.wc`, generated paths), and the knowledge docs covering it.
+### 3. Scout (full depth)
+Spawn one `yay:test-scout` per area, **all in one message**, up to 3, with the Agent tool's `model` and `effort` both set from `yayh model resolve scout` (model routing: `${CLAUDE_PLUGIN_ROOT}/reference/models.md`). Each brief has the area's paths, the repo facts (editions, PHP floor, `requires.wc`, generated paths), and the knowledge docs covering it.
 
-Wait for every report. Treat the reports as claims: before you write a test, open the cited lines of every `critical` unit's `cases`. An expected value you can't confirm becomes an open question, not a test. With `--depth=quick`, do the scout's job yourself, area by area.
+Wait for every report. Treat the reports as claims: before you write a test, open the cited lines of every `critical` unit's `cases`. An expected value you can't confirm becomes an open question, not a test. At quick depth, do the scout's job yourself, area by area.
 
 ### 4. Adopt or scaffold
 - **Adopt** (an existing setup):
   - Don't rewrite its files. Map its commands into `.yay/config.json`: `commands.test-unit` (the phpunit run without WordPress), `test-integration` (with the WordPress test suite), `test-js`, and `test`, plus the `tests.*` dirs.
   - An integration suite that runs against a local MySQL or `bin/install-wp-tests.sh` stays as it is. Map it, and list it under **Decided**.
   - An existing WP_Mock setup counts as the unit layer; don't add Brain Monkey alongside it.
-- **Fresh:** `yayh test scaffold php=<dir> js=<dir> [js-runner=<r>] [--no-integration] [--no-ci] [--wc]`. It prints `created`/`exists`/`updated`/`config` lines, never overwrites, and only adds missing config keys. For integration, it turns on wp-env's tests site in `<e2e.dir>/.wp-env.json`, and creates the e2e package if there isn't one.
+- **Fresh:** `yayh test scaffold php=<dir> js=<dir> [js-runner=<r>] [--no-integration] [--no-ci] [--wc]` (`--wc` when the plugin works with WooCommerce but `requires.wc` is unset; `--no-ci` only when the user asked for no CI workflow). It prints `created`/`exists`/`updated`/`config` lines, never overwrites, and only adds missing config keys. For integration, it turns on wp-env's tests site in `<e2e.dir>/.wp-env.json`, and creates the e2e package if there isn't one.
 - Install what its `deps` lines name (skip with `--no-run`). That's `composer require --dev …` for PHP, and the package manager's add command for JS. If `composer.json` has no autoload for the plugin's classes, don't add one; the tests `require_once` what they need.
 - **Packaging:** check that the release zip is built with `composer install --no-dev` (commands.package, the build script, or the `.distignore`). If it isn't, fix it, because PHPUnit must never ship. Also check that `tests/` is excluded, as it usually already is. List the change under **Decided**.
 
@@ -62,7 +54,7 @@ Wait for every report. Treat the reports as claims: before you write a test, ope
 - Fix any setup failure before writing more tests. It's usually autoload, a missing `ABSPATH` guard, or the main file needing a build. Write the fix down for step 8's traps.
 
 ### 6. Write the baseline tests
-Pick the units from step 3 by priority (`critical` first, then `important`), up to `--max-tests` test classes or files, at the layer each scout picked by the ladder. Keep them mostly unit; integration only where the risk really is WordPress or WooCommerce.
+Pick the units from step 3 by priority (`critical` first, then `important`), up to 8 test classes or files, at the layer each scout picked by the ladder. Keep them mostly unit; integration only where the risk really is WordPress or WooCommerce.
 - Follow `reference/testing.md`'s writing rules: one class per unit, mirroring its path; `snake_case` behaviour names; 2–4 cases from the scout's cited `cases`; stub only the WordPress calls around the logic; add a shared stub or factory to `TestCase` or the bootstrap only when two tests need it.
 - Tag the baseline tests `@group baseline` (PHP) or `@baseline` (JS). They describe today's behaviour, so they must pass on the current code.
 
@@ -95,7 +87,7 @@ Stage by path (never `git add -A`):
 - new bug artifacts
 - the packaging fix
 
-Commit once: `test: set up unit, integration and JS tests` (on a re-run, `test: cover <units>`), with one body line per test file. Push and open the PR as `/yay:implement` does, by default; with `--no-pr`, print the commands instead. The PR body lists the layers, the tests with their results, and any bugs found.
+Commit once: `test: set up unit, integration and JS tests` (on a re-run, `test: cover <units>`), with one body line per test file. Push and open the PR as `/yay:implement` does. The PR body lists the layers, the tests with their results, and any bugs found.
 
 ### 10. Report
 - which layers were adopted or scaffolded, and the files
@@ -113,6 +105,6 @@ Commit once: `test: set up unit, integration and JS tests` (on a re-run, `test: 
 ## Don'ts
 - Don't overwrite existing test files, configs or hand-tuned `commands.test*`.
 - Don't invent expected values. Every case is backed by code, docs or history, or it becomes an open question.
-- Don't write tests for trivial getters or glue, and don't go over `--max-tests`; the Coverage table keeps the rest.
+- Don't write tests for trivial getters or glue, and don't go over 8; the Coverage table keeps the rest.
 - Don't run integration tests in the dev site (`cli`): the WordPress test suite wipes its tables. Use `yayh test run integration` (`tests-cli`).
 - Don't edit product code here. A bug you find becomes a `B-<n>`.
