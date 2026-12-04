@@ -1,7 +1,7 @@
 ---
 id: P-12
 title: Plan acceptance, items in another repo, and PR stages
-status: in-progress
+status: done
 from: BS-8
 roadmap:
 design:
