@@ -17,7 +17,7 @@ Scripts do the work; you only decide what a script can't know. Never open a plan
    - A note that doesn't say how to reach the state: ask the user; don't guess.
 4. `yayh whats-new run <v> [--no-before] [--keep-site]`. It prints only FAIL/WARN lines and the summary; exit 3 means no site (Docker, e2e setup): say so and stop.
 5. **Read `$D/sheet.jpg` once.** Fix each FAIL row and each shot that shows the wrong screen, an error or no visible change, then `run <v> --only=<id,…>`. A fix that still can't be shown: change its `before:`/`after:` to `before-text:`/`after-text:` and note why.
-6. **Edit every `TODO` in `$D/page.md`** in the page's language and merchant words, no ids: headings, `how:` (the steps a merchant would take), alt texts (what the shot shows), and `setting:` paths as the admin menu reads.
+6. **Edit every `TODO` in `$D/page.md`** in the page's language and merchant words, no ids: headings, `how:` (the steps a merchant would take), alt texts (what the shot shows), and `setting:` paths as the admin menu reads. Keep the `## Fixed` heading and the `key:` names as they are.
 7. `yayh whats-new render <v>`; fix every FAIL it prints.
 8. **Publish** `$D/index.html` and `$D/img/` with the Artifact tool (`publish_files`, `icon: "note"`, private). If `docs/releases/<v>.md` has `published:`, republish to that artifact; else save the URL with `yayh fm set docs/releases/<v>.md published <url>`.
 9. **Report**: the link, counts (features, fixes with shots, fixes as text), and each fix shown as text with its reason. **Next:** share the page; `/yay:archive` after the release.

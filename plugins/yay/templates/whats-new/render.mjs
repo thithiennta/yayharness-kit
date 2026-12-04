@@ -61,7 +61,7 @@ for ( ; i < lines.length; i++ ) {
 	let m;
 	if ( ( m = l.match( /^## (.*)$/ ) ) ) {
 		const h = m[ 1 ].trim();
-		if ( /^fixed$/i.test( h ) ) { section = 'fixes'; cur = null; continue; }
+		if ( /^(fixed|đã sửa)$/i.test( h ) ) { section = 'fixes'; cur = null; continue; }
 		if ( /^also in\b/i.test( h ) ) { section = 'also'; cur = { title: h, line: n }; continue; }
 		section = 'features';
 		cur = { ...head( h ), line: n, text: [], keys: {} };

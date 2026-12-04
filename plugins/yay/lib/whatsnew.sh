@@ -39,7 +39,7 @@ yay_whatsnew_prev() {
   local v="${1:?usage: yayh whats-new prev <version>}" tag t
   tag="$(yay_tag_for "$v")"
   if yay_git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
-    t="$(yay_git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)"
+    t="$(yay_git describe --tags --abbrev=0 --match "$(yay_fill "$(yay_config_get git.tagFormat)" 'version=[0-9]*')" "$tag^" 2>/dev/null || true)"
   else t="$(yay_last_tag)"; fi
   [ -n "$t" ] || yay_die "no release tag before $v"
   yay_version_of_tag "$t"
@@ -54,8 +54,8 @@ yay_whatsnew_zip() {
   z="$(awk -F'\t' -v e="$e" '$1 == e { print $2 }' "$(_yay_bundle_root)/$slug-$v/MANIFEST.txt" 2>/dev/null || true)"
   [ -z "$z" ] || { printf '%s\n' "$(_yay_bundle_root)/$slug-$v/$z"; return; }
   z="$( (yay_zip_path edition="$e" version="$v") 2>/dev/null || true)"
-  [ -z "$z" ] || { printf '%s/%s\n' "$root" "$z"; return; }
-  cache="$root/release/whats-new/zips/$slug-$e-$v.zip"
+  case "$z" in *"$v"*) printf '%s/%s\n' "$root" "$z"; return ;; esac
+  cache="$root/release/whats-new/zips/$slug${e:+-$e}-$v.zip"
   [ ! -f "$cache" ] || { printf '%s\n' "$cache"; return; }
   tag="$(yay_tag_for "$v")"
   yay_git rev-parse -q --verify "refs/tags/$tag" >/dev/null || yay_die "no zip for $v and no tag $tag to build one from"
@@ -79,7 +79,7 @@ yay_whatsnew_zip() {
 # and the seed. Sets the caller's site, wpenv, url, folder and main. Returns like _yay_ui_site_up.
 _wn_site_up() {
   local zip="$1" out="$2" fresh="${3:-}" t
-  _yay_ui_site_up "$zip" "$out" whats-new --playwright || return $?
+  _yay_ui_site_up "$zip" "$out" whats-new --playwright "$([ -n "$fresh" ] || echo --keep-active)" || return $?
   if [ -n "$fresh" ]; then (cd "$site" && "$wpenv" clean development >"$out/wp-env-clean.log" 2>&1) || true; fi
   if [ "$(yay_kind)" = theme ]; then _yay_ui_cli wp theme activate "$folder" >/dev/null || true
   else
@@ -129,36 +129,42 @@ _wn_note() {
 # yay_whatsnew_prepare <v> [--lang=en|vi]: shots.tsv and the draft page.md in
 # release/whats-new/<v>/ (kept when they exist), then the item table.
 yay_whatsnew_prepare() {
-  local v="" lang=en a dir items prev theme lead i=0 kind id tier title key
+  local v="" lang=en a dir items prev theme lead i=0 kind id tier title key seen=" " shots page
   for a in "$@"; do case "$a" in --lang=*) lang="${a#--lang=}" ;; -*) yay_die "usage: yayh whats-new prepare <version> [--lang=en|vi]" ;; *) v="$a" ;; esac; done
   [ -n "$v" ] || yay_die "usage: yayh whats-new prepare <version> [--lang=en|vi]"
   case "$lang" in en|vi) ;; *) yay_die "--lang is en or vi" ;; esac
   items="$(yay_whatsnew_items "$v")" || return $?
+  [ -n "$items" ] || { printf 'yayh: no New, Improved or Fixed bullets in docs/releases/%s.md\n' "$v" >&2; return 3; }
   dir="$(_wn_dir "$v")"; mkdir -p "$dir/img"
   if [ ! -f "$dir/shots.tsv" ] || [ ! -f "$dir/page.md" ]; then
     prev="$(yay_whatsnew_prev "$v" 2>/dev/null || true)"
     theme="$(yay_config_get release.showcaseTheme 2>/dev/null || echo brandy)"
     lead="$(awk 'NR == 1 && /^---$/ { fm = 1; next } fm { if (/^---$/) fm = 0; next }
       /^#/ || /^\*\*/ || /^[ \t]*[-*][ \t]/ { exit } /[^[:space:]]/ { print; exit }' "$(yay_repo_root)/docs/releases/$v.md")"
-    printf 'id\tphase\tas\tpath\tcrop\tmark\tsteps\tnote\n' > "$dir/shots.tsv"
+    shots="$(yay_mktemp)"; page="$(yay_mktemp)"
+    printf 'id\tphase\tas\tpath\tcrop\tmark\tsteps\tnote\n' > "$shots"
     { printf -- '---\ntitle: %s %s\nversion: %s\nprevious: %s\nlang: %s\ntheme: %s\nlead: %s\n---\n' \
-        "$(yay_config_get plugin.name)" "$v" "$v" "${prev:-TODO}" "$lang" "$theme" "${lead:-TODO}"; } > "$dir/page.md"
+        "$(yay_config_get plugin.name)" "$v" "$v" "${prev:-TODO}" "$lang" "$theme" "${lead:-TODO}"; } > "$page"
     local fixes=""
     while IFS=$'\t' read -r kind id tier title; do
       i=$((i + 1)); key="$id"; [ "$id" != TODO ] || key="item-$i"
+      case "$seen" in *" $key "*) key="$key-$i" ;; esac; seen="$seen$key "
       if [ "$kind" = fix ]; then
         printf '%s\tbefore\tTODO\tTODO\tTODO\tTODO\tTODO\t%s\n%s\tafter\tTODO\tTODO\tTODO\tTODO\tTODO\t%s\n' \
-          "$key" "$(_wn_note "$id" "$title")" "$key" "$(_wn_note "$id" "$title")" >> "$dir/shots.tsv"
+          "$key" "$(_wn_note "$id" "$title")" "$key" "$(_wn_note "$id" "$title")" >> "$shots"
         fixes="$fixes$(printf '\n### TODO {#%s}\nbug: %s\nhow: TODO\nbefore: img/%s-before.jpg | TODO\nafter: img/%s-after.jpg | TODO\n' \
           "$(yay_slugify "$key")" "$title" "$key" "$key")"
       else
         printf '%s\tafter\tTODO\tTODO\tTODO\tTODO\tTODO\t%s\n%s\tsetting\tadmin\tTODO\tTODO\tTODO\tTODO\t%s\n' \
-          "$key" "$(_wn_note "$id" "$title")" "$key" "$(_wn_note "$id" "$title")" >> "$dir/shots.tsv"
+          "$key" "$(_wn_note "$id" "$title")" "$key" "$(_wn_note "$id" "$title")" >> "$shots"
         printf '\n## TODO {#%s} [%s]\n%s\nresult: img/%s-after.jpg | TODO\nsetting: TODO | img/%s-setting.jpg | TODO\n' \
-          "$(yay_slugify "$key")" "$tier" "$title" "$key" "$key" >> "$dir/page.md"
+          "$(yay_slugify "$key")" "$tier" "$title" "$key" "$key" >> "$page"
       fi
     done <<<"$items"
-    [ -z "$fixes" ] || printf '\n## Fixed\n%s\n' "$fixes" >> "$dir/page.md"
+    [ -z "$fixes" ] || printf '\n## Fixed\n%s\n' "$fixes" >> "$page"
+    [ -f "$dir/shots.tsv" ] || mv "$shots" "$dir/shots.tsv"
+    [ -f "$dir/page.md" ] || mv "$page" "$dir/page.md"
+    rm -f "$shots" "$page"
   fi
   printf 'kind\tid\ttier\tshots\ttitle\n'
   while IFS=$'\t' read -r kind id tier title; do
@@ -224,7 +230,7 @@ yay_whatsnew_run() {
       res="$(printf 'FAIL\tshoot\tshoot.mjs stopped (see %s)' "$log")"; printf '%s\n' "$res"
     fi
     fails="$fails$(printf '%s\n' "$res" | awk -F'\t' '$1 == "FAIL" { print $2 }')"$'\n'
-    n=$((n + $(grep -c . "$out/rows.tsv")))
+    n=$((n + $(awk -F'\t' -v d="$dir/img" '{ f = d "/" $1 "-" $2 ".jpg"; if ((getline x < f) >= 0) { k++; close(f) } } END { print k + 0 }' "$out/rows.tsv")))
   done
   rm -f "$out/rows.tsv"
   f="$(printf '%s' "$fails" | sort -u | grep -c . || true)"
@@ -233,7 +239,7 @@ yay_whatsnew_run() {
   grep -E '^(FAIL|WARN)' <<<"$res" || true
   _wn_shoot --sheet "$dir/img" "$dir/sheet.jpg" || printf 'WARN\tsheet\tno contact sheet (see %s)\n' "$log"
   [ -n "$keep" ] || (cd "$site" && "$wpenv" stop >/dev/null 2>&1) || true
-  printf 'shots\t%s taken, %s failed\t%s/sheet.jpg\n' "$((n - f))" "$f" "$dir"
+  printf 'shots\t%s taken, %s failed\t%s/sheet.jpg\n' "$n" "$f" "$dir"
   [ "$f" -eq 0 ] && [ "$fatal" -eq 0 ]
 }
 

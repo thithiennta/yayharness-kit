@@ -116,3 +116,18 @@ test_check_fails_and_render_writes_the_page() {
   assert_contains "$out" '<figcaption>Trước (1.4.2)</figcaption>'
   assert_contains "$out" 'Bật ở đâu'
 }
+
+test_prepare_edge_cases() {
+  export YAY_REPO; YAY_REPO="$(_wrepo)"
+  local d="$YAY_REPO/release/whats-new/1.3.0"
+  printf -- '- More stars. <!-- P-4 -->\n' > "$T_TMP/more"
+  sed -i.bak "/^## Improved/r $T_TMP/more" "$YAY_REPO/docs/releases/1.3.0.md"
+  "$YAYH" whats-new prepare 1.3.0 >/dev/null
+  assert_contains "$(cat "$d/shots.tsv")" "$(printf 'P-4-3\tafter')"
+  echo filled >> "$d/shots.tsv"; rm "$d/page.md"
+  "$YAYH" whats-new prepare 1.3.0 >/dev/null
+  assert_contains "$(tail -1 "$d/shots.tsv")" filled
+  assert_file "$d/page.md"
+  printf -- '---\nversion: 2.0.0\n---\n## New\nA paragraph, no bullets.\n' > "$YAY_REPO/docs/releases/2.0.0.md"
+  assert_exit 3 "$YAYH" whats-new prepare 2.0.0
+}
