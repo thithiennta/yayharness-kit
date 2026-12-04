@@ -130,6 +130,12 @@ const col = (it) => STAGE[it.stage] || "todo";
 const isDone = (it) => col(it) === "done";
 const live = (it) => it.session && it.session !== "-";
 const URGENT = /^(waiting|stalled|idle)$/;
+// The run going on this plugin that sprint n can join (same plugin, not one of its sprints yet), or null.
+const runJoin = (r, n) => {
+  const x = data.run && data.run.live && data.run.repo === r.slug ? data.run : null;
+  const m = x && x.scope.match(/^sprint=(.*)$/);
+  return x && !(m && m[1].split(",").includes(n)) ? x : null;
+};
 const runGate = (it) => (data.run && data.run.live && data.run.repo === it.repo && data.run.items.find((x) => x.id === it.id && x.state === "waiting")) || null;
 // A session waiting on you; one that finished with its PR open leaves the PR to review, not a turn to take.
 const asks = (it) => (URGENT.test(it.session) && !(it.session === "idle" && col(it) === "review")) || !!runGate(it);
@@ -360,21 +366,23 @@ function behindLine(r) {
 }
 function runMenu(b) {
   const r = repo(b.dataset.repo), n = b.dataset.sp;
-  const modes = runModes(data.items.filter((i) => i.repo === r.slug && spOf(i) === n));
+  const join = runJoin(r, n), modes = runModes(data.items.filter((i) => i.repo === r.slug && spOf(i) === n));
+  if (join) for (const m of Object.keys(modes)) if (m !== join.mode) delete modes[m];
   menu(b, [`${r.name} · ${n === "later" ? "Later" : "Sprint " + n}`, ...Object.entries(modes).map(([m, c]) => ({ icon: ic.play, label: `${RUN[m][0]} · ${c}`, run: () => runAsk(r, n, m) }))]);
 }
 async function runAsk(r, n, mode) {
-  const body = { repo: r.slug, mode, sprint: n };
+  const body = { repo: r.slug, mode, sprint: n }, join = runJoin(r, n);
   let p;
   toast(`Checking ${r.name}'s ${n === "later" ? "Later items" : "Sprint " + n}…`, null, 60000);
   try { p = await api.run(body); } catch (err) { return toast(err.message); }
   $("toast").hidden = true;
   const chain = (id) => p.chains.filter((c) => c.id === id).map((c) => ` <i>builds on ${esc(c.dep)}</i>`).join("");
-  ask(`${RUN[mode][0]}: ${r.name}, ${n === "later" ? "Later" : "Sprint " + n}`,
-    `<p>${p.items.length} item${p.items.length === 1 ? "" : "s"}, one at a time, each in its own Claude session. When one asks you something or stops short, the run waits for you.</p>
+  const many = `${p.items.length} item${p.items.length === 1 ? "" : "s"}`;
+  ask(`${join ? "Add to the run" : RUN[mode][0]}: ${r.name}, ${n === "later" ? "Later" : "Sprint " + n}`,
+    `<p>${join ? `${many} join the run going, alongside its other items.` : mode === "items" ? `${many}, all at once up to your session limit, each in its own Claude session, until each PR is ready to merge. It stops only where you decide.` : `${many}, one at a time, each in its own Claude session. When one asks you something or stops short, the run waits for you.`}</p>
     <ol class="run-list">${p.items.map((i) => `<li><b>${esc(i.id)}</b> ${esc(i.title)}${chain(i.id)}</li>`).join("")}</ol>
     ${p.skips.length ? `<p>Skipped: ${p.skips.map((s) => `${esc(s.id)} (${esc(s.reason)})`).join(", ")}</p>` : ""}`,
-    "Start the run", async () => {
+    join ? "Add to the run" : "Start the run", async () => {
       try { const res = await api.run({ ...body, yes: true }); toast(res.added ? "Added to the run going" : `Run started: ${RUN[mode][0].toLowerCase()}`); } catch (err) { toast(err.message); }
       refresh(true);
     });
@@ -414,7 +422,7 @@ function plugCard(r, items) {
     const name = n === "later" ? "Later" : n === "-" ? "No sprint" : `Sprint ${n}`;
     const sum = n === "later" || n === "-" ? `${all.length} item${all.length === 1 ? "" : "s"}` : done === all.length ? "Done" : `${done}/${all.length} done`;
     const k = n !== "later" && n !== "-" && done === all.length ? "done" : n === r.current ? "work" : ended ? "need" : "todo";
-    const canRun = n !== "-" && !(data.run && data.run.live) && Object.keys(runModes(rows)).length;
+    const canRun = n !== "-" && (!(data.run && data.run.live) || (runJoin(r, n) && runModes(rows)[data.run.mode])) && Object.keys(runModes(rows)).length;
     return `<div class="chunk${isOpen ? " open" : ""}"><div class="ch-bar"><button class="ch-head" data-do="fold" data-g="${esc(g)}" aria-expanded="${isOpen}"${rows.length ? "" : " disabled"}>
       <svg class="chev" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg>${dot(k)}<b>${name}</b><span>${sum}</span>${sp ? `<span class="ch-dates">${fmt(sp.start)} – ${fmt(sp.end)}${n === r.current ? " · now" : ""}</span>` : ""}</button>${canRun ? `<button class="btn sm ghost" data-do="runmenu" data-repo="${esc(r.slug)}" data-sp="${esc(n)}" aria-haspopup="menu" title="Run this sprint one item at a time">${ic.play}Run</button>` : ""}</div>
       ${isOpen ? `<div class="ch-list">${rows.map(itemRow).join("")}</div>` : ""}</div>`;
