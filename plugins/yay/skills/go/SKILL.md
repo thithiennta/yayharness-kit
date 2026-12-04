@@ -37,6 +37,7 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 | something built or changed: "add…", "make…", "rename…", "build R-12" | `/yay:implement "<requirement>"` or `<id>` (it picks the lane: tiny, or a plan). Add `--explore` when they say "from scratch", "explore first" or "end to end", or ask to compare approaches. |
 | an urgent task off the roadmap written up as a GitHub issue: "create an issue", "open an issue for…", "tạo issue" | `/yay:issue "<their words>"` |
 | to know why something breaks: a symptom, an error, a log | `/yay:debug "<symptom>"` |
+| a whole sprint kept moving, "run sprint 4", "finish the sprint for me" | `yayh session run items --sprint=<n>` (show its list, then `--yes` on their OK): every item at once, stopping only at gates |
 | a bug fixed: a `B-<n>`, or a bug whose cause is already clear | `/yay:fix B-<n>`; an unexplained bug goes to `/yay:debug` first |
 | tests for a behaviour, or failing tests explained | `/yay:test "<behaviour>"` / `--triage` |
 | a browser test for a flow | `/yay:e2e "<flow>"` |

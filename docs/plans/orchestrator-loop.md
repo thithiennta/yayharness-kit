@@ -150,7 +150,7 @@ Done means:
   - Changed while building: the strip counts working items and gives each waiting item its own row (gate rows) rather than listing every working one; the journal opens from a **Log** button on the strip instead of a drawer tab; a run's gate also makes the item count as needing you in the rail, with the gate's reason as its why line.
   - Files: `plugins/yay/board/server.js`, `plugins/yay/board/app.js`, `plugins/yay/board/style.css`, `tests/unit/test_board_web.sh`
 
-- [ ] T8 **Docs** in `plugins/yay/reference/board.md`, `plugins/yay/CHANGELOG.md` [size: S] [after: T7] [risk: 1]
+- [x] T8 **Docs** in `plugins/yay/reference/board.md`, `plugins/yay/CHANGELOG.md` [size: S] [after: T7] [risk: 1]
   - `reference/board.md`: the run section is rewritten for the orchestrator.
   - `templates/docs/yay-workflow.md`, `skills/go/SKILL.md`: one line saying `yayh session run items` keeps a sprint moving.
   - `CHANGELOG.md` Unreleased.
