@@ -42,7 +42,7 @@ Done means:
   - Files: `plugins/yay/lib/artifact.sh`, `plugins/yay/templates/artifacts/plan.md`, `plugins/yay/bin/yayh`, `tests/unit/test_artifact.sh`
 
 - [x] T2 **`repo:` on roadmap items** [size: M] [after: T1]
-  - `yay_roadmap_check` accepts `- repo: <slug>` when `yay_roadmap_peers` lists that slug as harnessed (`yes`). Otherwise it errors: "R-<n> repo: <slug> is not a harnessed plugin next to this repo".
+  - `yay_roadmap_check` accepts `- repo: <slug>` when `yay_roadmap_peers` lists that slug as harnessed (`yes`). Otherwise it warns: "R-<n> repo: <slug> is not a harnessed plugin checked out next to this repo" (not for shipped, done or dropped items). Changed in review from an error: a teammate without the peer checked out would get a permanent error.
   - The peer lookup moves out of `_yay_session_repo` (`lib/session.sh:14`) into `yay_peer_repo <slug|dir>` in `lib/roadmap.sh`. `_yay_session_repo` calls it.
   - New `yay_roadmap_code_repo <R-n>` prints the item's code repo path: its `repo:` peer, else this repo.
   - `yay_roadmap_queue`, for an item with `repo:`:

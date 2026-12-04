@@ -41,7 +41,7 @@ A named item is **unclear** when its title, read with the evidence (bugs, backlo
 
 ## Code in another plugin (`- repo:`)
 
-An item whose code lives in another harnessed plugin next to this one (a theme feature built in its blocks plugin) gets `- repo: <that plugin's slug>`. It stays on this roadmap, and its brainstorm stays here. Its plan is written in that plugin with `roadmap: <this slug>:R-<n>`, and its branch and PR are there. `yayh roadmap check` errors when the slug isn't a harnessed plugin checked out next to this repo, and `yayh roadmap repo R-<n>` prints where the code lives. Use it only when every task of the item is in the other plugin; work that spans both is two items with a `depends:`.
+An item whose code lives in another harnessed plugin next to this one (a theme feature built in its blocks plugin) gets `- repo: <that plugin's slug>`. It stays on this roadmap, and its brainstorm stays here. Its plan is written in that plugin with `roadmap: <this slug>:R-<n>`, and its branch and PR are there. `yayh roadmap check` warns when the slug isn't a harnessed plugin checked out next to this repo (not for shipped, done or dropped items), and `yayh roadmap repo R-<n>` prints where the code lives. Use it only when every task of the item is in the other plugin; work that spans both is two items with a `depends:`.
 
 ## Multi-agent (`--multi-agent`)
 
