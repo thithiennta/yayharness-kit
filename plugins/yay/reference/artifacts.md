@@ -215,8 +215,9 @@ version: 1.4.0
 date: 2026-11-24
 editions: [free, pro]
 tag: v1.4.0
+published:
 ```
-Body: customer-facing notes (headline, New, Improved, Fixed). No commit hashes or internal IDs.
+Body: customer-facing notes (headline, New, Improved, Fixed). No commit hashes or internal IDs in the text: each New/Improved/Fixed bullet ends with a hidden comment naming its artifacts, `<!-- P-4 -->` or `<!-- B-7 R-12 -->`, which `yayh whats-new items` reads. `published:` holds the `/yay:whats-new` page URL once it's published.
 
 ### Knowledge docs: `docs/knowledge/*.md`
 ```

@@ -37,6 +37,8 @@ JSON, not YAML, so hooks can read it with `jq`, `node` or `php` and nothing to i
 | `release.stableTag` | `version` \| `trunk` | `version` (default): the readme's Stable tag must equal the release. `trunk`: it stays `trunk`. |
 | `release.sizeChangePct` / `release.sizeChangeKb` / `release.largeFileKb` | number | When `yayh release size` calls a zip UNUSUAL, so a release asks: the size or file count moved more than 25% or 1024 KB against the last release, or a file is over 2048 KB. |
 | `release.uiPort` | int | Port of the UI check's own wp-env site. Default: the e2e base port + 4. |
+| `release.showcaseTheme` | string | The wordpress.org theme slug `/yay:whats-new` takes its shots on. Default `brandy`; when it can't be installed, `twentytwentyfive`. Its pages and images go to `release/whats-new/` (keep it gitignored, like `release/bundles`). |
+| `release.showcasePlugins` | string[] | wordpress.org plugin slugs the showcase theme needs, active on that site. Default `["brandy-blocks"]` with Brandy, else none. |
 | `site.wpPath` | string | Per developer, so put it in `.yay/local.json`, never in the shared config. It's the WordPress root of the local site; `/yay:debug` uses it for WP-CLI and logs. When the repo sits in `<wp>/wp-content/plugins/` it's derived automatically, and worktrees work too. |
 | `site.url` | string | Per developer. The local site's URL, for repro steps. |
 | `site.debugLog` | string | Per developer. Defaults to `<wpPath>/wp-content/debug.log`. |
