@@ -65,7 +65,7 @@ test_the_advisor_is_asked_once_and_a_two_way_answer_is_applied() { # P-13
   assert_eq "1" "$(awk -F '\t' '$2 == "R-1" { print $6 }' "$YAY_HOME/run.tsv")" "it counts as a try"
   _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
   assert_contains "$(_rrow R-1)" "the same step failed twice" "never a second advice for the same state"
-  assert_eq 1 "$(grep -c 'advise-R-1' "$T_TMP/tmux.log")"
+  assert_eq 1 "$(grep -c 'new-window.*advise-R-1' "$T_TMP/tmux.log")"
 }
 
 test_a_one_way_or_unusable_answer_becomes_a_gate() { # P-13

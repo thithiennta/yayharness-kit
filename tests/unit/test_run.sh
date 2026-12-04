@@ -171,9 +171,9 @@ test_run_items_takes_each_item_through_every_step() { # P-11, P-13
   PATH="$(_rghpr):$PATH"; _rpr OPEN SUCCESS APPROVED CLEAN
   "$YAYH" session run --tick >/dev/null
   assert_eq "waiting	ready to merge: merging is yours (PR #30)" "$(_rrow R-1)" "the run goes on to the merge, and leaves it to you"
-  _rpr MERGED - APPROVED CLEAN
+  _rpr MERGED - APPROVED CLEAN; : > "$T_TMP/prs"
   "$YAYH" session run --tick >/dev/null
-  assert_eq "done	-" "$(_rrow R-1)"
+  assert_eq "done	-" "$(_rrow R-1)" "merged from the gate: done, not 'no PR open'"
 }
 
 test_run_follows_up_a_pr_and_stops_at_a_person() { # P-13
@@ -201,6 +201,40 @@ test_run_follows_up_a_pr_and_stops_at_a_person() { # P-13
   _rpr OPEN FAILURE "" BLOCKED; sed -i.bak 's/"login":"me"/"login":"bob"/' "$T_TMP/pr-30.json"; _rsess R-1 idle
   assert_not_contains "$("$YAYH" session run --tick)" "started" "never a follow-up on a teammate's branch"
   assert_eq "skipped	PR #30 is @bob's" "$(_rrow R-1)"
+}
+
+test_run_follow_ups_stop_when_the_same_failure_comes_back() { # P-13
+  _rrepo; _rone; PATH="$(_rghpr):$PATH"; export YAY_BOARD_ME=me
+  _rplan 3 R-1 done; "$YAYH" fm set "$YAY_REPO/docs/plans/p-3.md" pr 30
+  _rpr OPEN FAILURE "" BLOCKED
+  "$YAYH" session run items --sprint=1 --yes >/dev/null
+  "$YAYH" session run --tick >/dev/null
+  _rpr OPEN - "" UNKNOWN; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
+  assert_eq "running	its checks are running" "$(_rrow R-1)" "pushed: checks run (not a person's review)"
+  _rpr OPEN FAILURE "" BLOCKED; "$YAYH" session run --tick >/dev/null
+  assert_eq "running	asking the advisor" "$(_rrow R-1)" "the same failure: the follow-up didn't fix it"
+  printf 'action: follow-up\ndoor: two-way\nwhy: try once more\n' > "$YAY_HOME/runs/alpha-R-1-advice.out"
+  assert_contains "$("$YAYH" session run --tick)" "/yay:implement P-3 --pr"
+  _rpr OPEN - "" UNKNOWN; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
+  _rpr OPEN FAILURE "" BLOCKED; "$YAYH" session run --tick >/dev/null
+  assert_contains "$(_rrow R-1)" "the same step failed twice" "never an endless follow-up loop"
+}
+
+test_run_leaves_a_session_you_opened_alone() { # P-13
+  _rrepo; _rone
+  "$YAYH" session run items --sprint=1 --yes >/dev/null
+  printf 'yay-alpha-R-1\talpha/R-1\n' >> "$T_TMP/tmux.windows"; _rsess R-1 idle
+  assert_not_contains "$("$YAYH" session run --tick)" "started"
+  assert_eq "waiting	a session you opened is idle: finish or close it" "$(_rrow R-1)"
+}
+
+test_run_follows_the_kind_the_table_gives() { # P-13
+  local k; k="$T_TMP/kit"; cp -R "$ROOT/plugins/yay" "$k"
+  sed -i.bak 's/^| brainstorm | \* | free | \* | brainstorm | auto |/| brainstorm | * | free | * | brainstorm | gate |/' "$k/reference/orchestration.md"
+  _rrepo; _rone
+  "$k/bin/yayh" session run items --sprint=1 --yes >/dev/null
+  assert_not_contains "$("$k/bin/yayh" session run --tick)" "started" "a row turned into a gate starts nothing"
+  assert_eq "waiting	choosing the skill is a two-way door · Recommended: brainstorm" "$(_rrow R-1)"
 }
 
 test_run_items_run_side_by_side_within_the_slots() { # P-13
@@ -234,7 +268,9 @@ test_run_retries_a_stalled_step_once_then_stops_with_its_pane() { # P-13
   assert_contains "$out" "started	alpha/R-1	$R	/yay:brainstorm --from=R-1" "one fresh try"
   assert_eq "1" "$(awk -F '\t' '$2 == "R-1" { print $6 }' "$YAY_HOME/run.tsv")"
   printf 'line 1\nError: something broke\n' > "$T_TMP/pane"; _rsess R-1 stalled
-  assert_not_contains "$("$YAYH" session run --tick)" "started" "never a third time"
+  assert_not_contains "$("$YAYH" session run --tick)" "started" "its pane changed since the last tick: it still works"
+  assert_eq "running	-" "$(_rrow R-1)"
+  assert_not_contains "$("$YAYH" session run --tick)" "started" "the same pane: stalled, and never a third time"
   assert_eq "waiting	the same step failed twice: see $YAY_HOME/runs/alpha-R-1-brainstorm.txt" "$(_rrow R-1)"
   assert_contains "$(cat "$YAY_HOME/runs/alpha-R-1-brainstorm.txt")" "Error: something broke" "its pane is the evidence"
   _rbs 3 R-1 open; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null

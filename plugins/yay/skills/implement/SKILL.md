@@ -62,9 +62,9 @@ End with the **Next** line (`reporting.md`): `yayh next P-<n>`.
 
 ## PR follow-up (`--pr`)
 For a `done` plan whose PR is open (`pr:`), in its worktree (`git worktree list`; else `gh pr checkout <n>`):
-1. **Read it:** `gh pr checks <n>` (the failing ones' logs: `gh run view <id> --log-failed`) and `yayh pr comments <n> --since=<the last commit's time>`. Without gh, run the configured checks (`yayh check --quick`, the test commands) and read the comments the request quotes.
+1. **Read it:** `gh pr checks <n>` (the failing ones' logs: `gh run view <id> --log-failed`) and `yayh pr comments <n>`: a person's comment with no later reply from the PR's author is open; a bot's counts when it is newer than the last commit. Without gh, run the configured checks (`yayh check --quick`, the test commands) and read the comments the request quotes.
 2. **Fix** each failing check, and what each **bot** comment asks when it is right (else answer it with the reason). Run the checks again; commit each fix as `fix(<scope>): P-<n> …` with the trailer; push.
-3. **Rebase** onto the base only when `git rebase` finishes without a conflict; else `git rebase --abort`.
+3. **Behind the base:** `git merge origin/<base>` only when it merges without a conflict (else `git merge --abort`), then push. Never rebase or force-push a PR branch.
 4. **Never** reply to or act on a **human** comment, resolve their threads, merge, or retarget: list them for the person, and stop. A conflict too.
 5. Report: what failed and how it is fixed, each bot comment and what you did, the human comments and the conflict left for the person, and the **Next** line.
 

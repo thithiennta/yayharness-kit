@@ -37,10 +37,11 @@ _yay_orch_stage() {
 }
 
 # _yay_orch_pr <dir> <n> -> the rules' PR state of PR #n in <dir> (reference/orchestration.md), and its author:
-# "state author". Comments count only when newer than its last commit; yours (the PR's author) never do.
+# "state author". A person's comment counts until the PR's author answers after it; a bot's only when newer than
+# the head commit.
 # Cached for a minute in $YAY_HOME/cache/orch/.
 _yay_orch_pr() {
-  local dir="$1" n="$2" c st more ms last author since cm
+  local dir="$1" n="$2" c st more ms head last="" author cm
   c="$(yay_home)/cache/orch/$(_yay_board_key "$dir")-$n"
   if [ -f "$c" ] && [ "$(yay_file_age "$c")" -lt 60 ]; then cat "$c"; return 0; fi
   st="$(yay_pr_state "$dir" "$n")"
@@ -48,19 +49,21 @@ _yay_orch_pr() {
     merged|closed|unknown) printf '%s\t-\n' "$st"; return 0 ;;
     *" gone") printf 'base-merged\t-\n'; return 0 ;;
   esac
-  more="$(cd "$dir" && gh pr view "$n" --json mergeStateStatus,commits,author --jq '[.mergeStateStatus, (.commits[-1].committedDate // ""), .author.login] | @tsv' 2>/dev/null)" || more=""
-  IFS="$YAY_TAB" read -r ms last author <<EOT
-$more
-EOT
-  since="${last:-1970-01-01T00:00:00Z}"
-  cm="$(yay_pr_comments "$n" --since="$since" --repo="$dir" | awk -F '\t' -v a="${author:-}" '$1 != a { print $2 }' | sort -u | tr '\n' ' ')"
+  more="$(cd "$dir" && gh pr view "$n" --json mergeStateStatus,headRefOid,author --jq '[.mergeStateStatus, .headRefOid, .author.login] | @tsv' 2>/dev/null)" || more=""
+  ms="${more%%	*}"; more="${more#*	}"; head="${more%%	*}"; author="${more#*	}"
+  [ -z "$head" ] || last="$(cd "$dir" && gh api "repos/{owner}/{repo}/commits/$head" --jq '.commit.committer.date' 2>/dev/null || true)"
+  cm="$(yay_pr_comments "$n" --repo="$dir" | awk -F '\t' -v a="${author:-}" -v since="${last:-1970-01-01T00:00:00Z}" '
+    $1 == a { said = $4; next }
+    $2 == "human" { heard = $4 }
+    $2 == "bot" && $4 > since { bot = 1 }
+    END { if (heard != "" && heard > said) printf "human "; if (bot) printf "bot" }')"
   case "$st|$ms|$cm" in
     *"|DIRTY|"*) st=conflict ;;
     "open fail "*) st=checks-failing ;;
+    "open pending "*|*"|UNKNOWN|"*|*"||"*) st=checks-pending ;;
     "open "*" changes "*|*"human"*|*"|BLOCKED|"*) st=human-review ;;
     *"bot"*) st=bot-comments ;;
     *"|BEHIND|"*) st=behind ;;
-    "open pending "*|*"|UNKNOWN|"*|*"||"*) st=checks-pending ;;
     *) st=ready ;;
   esac
   mkdir -p "$(dirname "$c")"; printf '%s\t%s\n' "$st" "${author:--}" | tee "$c"
@@ -80,7 +83,8 @@ _yay_orch_advice_file() { printf '%s/runs/%s-%s-advice.%s\n' "$(yay_home)" "$1" 
 yay_orch_advise() {
   local repo="$1" slug="$2" id="$3" prompt out m model effort pane path
   prompt="$(_yay_orch_advice_file "$slug" "$id" md)"; out="$(_yay_orch_advice_file "$slug" "$id" out)"
-  mkdir -p "$(dirname "$prompt")"; rm -f "$out"
+  mkdir -p "$(dirname "$prompt")"; rm -f "$out" "$out.tmp"
+  tmux kill-window -t "=$YAY_RUN_SESSION:=advise-$id" 2>/dev/null || true
   pane="$(tmux capture-pane -p -t "$(_yay_session_of "$slug/$id" 2>/dev/null):=$slug/$id" -S -40 2>/dev/null | tail -40 || true)"
   path="$(YAY_REPO="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || echo "$repo")" yay_artifact_resolve "$5" 2>/dev/null || echo -)"
   { printf 'You advise the orchestrator of a yay sprint run. Decide its next action for one item. Do not ask anything: answer from what is here, and read the files named if you need to.\n\n'

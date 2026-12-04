@@ -277,17 +277,18 @@ _yay_orch_cmd() {
   esac
 }
 
-# _yay_orch_decide <repo> <slug> <sessions> <n> <id> <tries> <step> <stamp> -> "prio n id action kind why stage art
-# pr session note tries step state": one item's state looked up in the rules.
+# _yay_orch_decide <repo> <slug> <sessions> <n> <id> <tries> <step> <stamp> <last art> <pane hash> -> "prio n id action
+# kind why stage art pr session note tries step state hash": one item's state looked up in the rules.
 _yay_orch_decide() {
-  local repo="$1" slug="$2" sessions="$3" n="$4" id="$5" tries="$6" step="$7" stamp="$8" x st art pr author code prn cur sess note act kind why
+  local repo="$1" slug="$2" sessions="$3" n="$4" id="$5" tries="$6" step="$7" stamp="$8" last="${9:--}" seen="${10:--}" x st art pr author code prn cur sess note act kind why hash=-
   x="$(_yay_orch_stage "$repo" "$id")"; st="${x%%	*}"; art="${x#*	}"
   pr=-; author=-; prn=""
   code="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || echo "$repo")"
   if [ "$st" = review ]; then
     prn="$(yay_fm_get "$(YAY_REPO="$code" yay_plan_file "$art" 2>/dev/null || echo /dev/null)" pr 2>/dev/null || true)"
     case "$prn" in ''|*[!0-9]*) pr=unknown ;; *) x="$(_yay_orch_pr "$code" "$prn")"; pr="${x%%	*}"; author="${x#*	}" ;; esac
-  elif [ "$st" = done ] && [ "$step" = build ] && yay_gh_logged_in && [ -z "$(_yay_run_item_pr "$repo" "$id")" ]; then pr=none; fi
+  elif [ "$st" = done ] && [ "$step" = build ] && yay_gh_logged_in && [ -z "$(_yay_run_item_pr "$repo" "$id")" ] \
+    && [ -z "$(yay_fm_get "$(YAY_REPO="$code" yay_plan_file "$last" 2>/dev/null || echo /dev/null)" pr 2>/dev/null || true)" ]; then pr=none; fi
   cur="$st|$pr"
   # A follow-up that just ended: read its PR again before calling it stuck.
   if [ "$stamp" = "$cur" ] && [ -n "$prn" ] && { [ "$step" = follow-up ] || [ "$step" = rebase ]; }; then
@@ -297,8 +298,19 @@ _yay_orch_decide() {
   fi
   x="$(printf '%s\n' "$sessions" | awk -F '\t' -v OFS='\t' -v s="$slug" -v i="$id" '$10 == s && $3 == i && $4 != "ended" { print $4, $7; exit }')"
   sess="${x%%	*}"; note="${x#*	}"; [ -n "$x" ] || note=-
-  [ "$stamp" = "$cur" ] || tries=0
+  # The item moved: tries start over. A PR still settling (checks, comments, base) hasn't moved it yet, so a
+  # follow-up that leaves the same failure counts as a failed try.
+  if [ "$stamp" != "$cur" ]; then
+    case "${stamp%%|*}|$pr" in "$st|checks-pending"|"$st|checks-failing"|"$st|bot-comments"|"$st|behind"|"$st|unknown") ;; *) tries=0 ;; esac
+  fi
   if ! _yay_session_window "$slug/$id"; then sess=gone; fi
+  if [ "$sess" = stalled ]; then
+    # Quiet hooks aren't proof: a long test run prints but calls no tool. Stalled only when its pane didn't change.
+    x="$(tmux capture-pane -p -t "$(_yay_session_of "$slug/$id" 2>/dev/null):=$slug/$id" 2>/dev/null || true)"
+    if [ -n "$x" ]; then hash="$(printf '%s' "$x" | cksum | cut -d' ' -f1)"; [ "$hash" = "$seen" ] || sess=running; fi
+  fi
+  # A session you opened yourself and left idle is yours to finish: the run never replaces it.
+  if [ "$sess" = idle ] && [ "$step" = - ]; then sess=waiting; [ "$note" != - ] || note="a session you opened is idle: finish or close it"; fi
   case "$sess" in
     waiting|stalled|running) ;;
     idle|gone) if [ "$step" != - ] && [ "$stamp" = "$cur" ]; then [ "$sess" = idle ] && sess=stuck; else sess=free; fi ;;
@@ -310,7 +322,7 @@ _yay_orch_decide() {
   fi
   if [ "$st" = gone ]; then printf '%s\t%s\t%s\t%s\n' 9 "$n" "$id" "gone"; return 0; fi
   x="$(yay_orch_rule "$st" "$pr" "$sess" "$tries")"; act="${x%%	*}"; x="${x#*	}"; kind="${x%%	*}"; why="${x#*	}"
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(_yay_orch_prio "$st")" "$n" "$id" "$act" "$kind" "$why" "$st" "$art" "$pr" "$sess" "${note:--}" "$tries" "$step" "$cur"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(_yay_orch_prio "$st")" "$n" "$id" "$act" "$kind" "$why" "$st" "$art" "$pr" "$sess" "${note:--}" "$tries" "$step" "$cur" "${hash:--}"
 }
 
 # _yay_orch_tick -> one pass of an items run: every item's state (stage, PR, session, tries) looked up in the
@@ -322,12 +334,20 @@ _yay_orch_tick() {
   IFS="$YAY_TAB" read -r _ slug repo _ _ < "$f"
   awk -F '\t' '$1 == "item" && $3 != "done" && $3 != "skipped" { f = 1 } END { exit !f }' "$f" || return 1
   sessions="$(yay_board_sessions)"
-  plan="$(awk -F '\t' -v OFS='\t' '$1 == "item" && $3 != "done" && $3 != "skipped" { print NR, $2, $3, ($6 == "" ? 0 : $6), ($7 == "" ? "-" : $7), ($8 == "" ? "-" : $8) }' "$f" \
-  | while IFS="$YAY_TAB" read -r n id state tries step stamp; do _yay_orch_decide "$repo" "$slug" "$sessions" "$n" "$id" "$tries" "$step" "$stamp"; done \
+  plan="$(awk -F '\t' -v OFS='\t' '$1 == "item" && $3 != "done" && $3 != "skipped" { print NR, $2, $3, ($6 == "" ? 0 : $6), ($7 == "" ? "-" : $7), ($8 == "" ? "-" : $8), ($9 == "" ? "-" : $9), ($11 == "" ? "-" : $11) }' "$f" \
+  | while IFS="$YAY_TAB" read -r n id state tries step stamp last seen; do _yay_orch_decide "$repo" "$slug" "$sessions" "$n" "$id" "$tries" "$step" "$stamp" "$last" "$seen"; done \
   | sort -t "$YAY_TAB" -k1,1n -k2,2n)"
-  printf '%s\n' "$plan" | while IFS="$YAY_TAB" read -r _ _ id act kind why st art pr sess note tries step cur; do
+  printf '%s\n' "$plan" | while IFS="$YAY_TAB" read -r _ _ id act kind why st art pr sess note tries step cur hash; do
     [ -n "$id" ] || continue
+    [ "${hash:--}" = - ] || _yay_orch_col "$id" 11 "$hash"
     _ctx="$st	$pr	$sess	$act	$kind	$why"
+    # The table's kind decides: a row turned into a gate only recommends its action, and advice goes to the advisor.
+    case "$kind:$act" in
+      gate:gate:*|auto:*|advice:advise|:*) ;;
+      gate:advise) _yay_orch_set "$id" waiting "$why: open its session and see" "$tries"; continue ;;
+      gate:*) _yay_orch_set "$id" waiting "$why · Recommended: $act" "$tries"; continue ;;
+      advice:*) act=advise ;;
+    esac
     case "$act" in
       gone) _yay_orch_set "$id" waiting "it is no longer on the roadmap" "$tries" ;;
       theirs) _yay_orch_set "$id" skipped "$why" ;;
@@ -381,9 +401,11 @@ _yay_orch_advise_step() {
   esac
   act="${a%%	*}"; a="${a#*	}"; door="${a%%	*}"; awhy="${a#*	}"
   _ctx="$(printf '%s' "${_ctx:-}" | cut -f1-3)	$act	advice	$awhy ($door)"
-  if [ "$door" = one-way ] || [ "${act#gate:}" != "$act" ] || [ "$act" = advise ]; then
+  if [ "$door" = one-way ] || [ "${act#gate:}" != "$act" ] || [ "$act" = advise ] || { [ "$act" = done ] && [ "$st" != done ]; }; then
     _yay_orch_set "$id" waiting "$why · Recommended: $act (advisor): $awhy" "$tries"; return 0
   fi
+  # Applied once: the same state later asks again rather than replaying this answer.
+  _yay_orch_col "$id" 10 "applied"
   case "$act" in
     done) _yay_orch_set "$id" done "advisor: $awhy" ;;
     wait) _yay_orch_set "$id" running "advisor: $awhy" "$tries" ;;
