@@ -32,7 +32,9 @@ case "$ev" in
   Notification)
     case "$(hook_get notification_type)|$(hook_get message)" in
       idle_prompt*|*"waiting for your input"*) state=idle ;;
-      *) state=waiting; note="$(hook_get message)" ;;
+      *) state=waiting; note="$(hook_get message)"
+         # A question already says what it asks: the permission notice it raises doesn't replace it.
+         [ ! -f "$f" ] || [ "$(cut -f8 "$f")" != waiting ] || [ "$(cut -f10 "$f")" = - ] || note="$(cut -f10 "$f")" ;;
     esac ;;
   Stop) state=idle ;;
   SessionEnd) state=ended ;;
