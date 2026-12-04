@@ -2,7 +2,7 @@
 # Item briefs (/yay:roadmap --brief): one plain-language page per roadmap item that says
 # what it is, for developers and for Claude. docs/briefs/R-<n>-<slug>.md, front-matter
 # `item: R-<n>` (never `id:`, so R-<n> keeps resolving to the roadmap). Not the release
-# brief (yayh roadmap brief <x.y.z>). Reuses the report checker and page (lib/report.sh).
+# brief (yayh roadmap brief <x.y.z>). Uses the plain checker and page (lib/plain.sh).
 
 _brief_sections() {
   case "$1" in
@@ -46,13 +46,13 @@ yay_brief_new() {
   [ -n "$id" ] || yay_die "usage: yayh brief new <R-n> [--lang=en|vi]"
   _brief_item_ok "$id"
   [ -n "$lang" ] || lang="$(yay_config_get language en 2>/dev/null || echo en)"
-  _report_lang_ok "$lang"
+  _plain_lang_ok "$lang"
   # Read the whole list: an awk `exit` here SIGPIPEs the list under pipefail.
   title="$(yay_roadmap_list | awk -F '\t' -v id="$id" '$1 == id && t == "" { t = $5 } END { print t }')"
   [ -n "$title" ] || yay_die "no roadmap item $id (yayh roadmap add first)"
   if rel="$(yay_brief_path "$id")"; then yay_die "$id already has a brief: $rel"; fi
   root="$(yay_repo_root)"
-  rel="docs/briefs/$id-$(_report_slug "$title").md"
+  rel="docs/briefs/$id-$(_plain_slug "$title").md"
   mkdir -p "$root/docs/briefs"
   author="$(git -C "$root" config user.name 2>/dev/null || true)"
   tpl="$YAY_TEMPLATES/brief/brief.md"; [ "$lang" = en ] || tpl="$YAY_TEMPLATES/brief/$lang/brief.md"
@@ -87,19 +87,19 @@ yay_brief_check() {
   printf '%s' "$item" | grep -Eq '^R-[0-9]+$' || { echo "error: front-matter item '$item' is not a roadmap item id"; return 1; }
   st="$(yay_fm_get "$f" status 2>/dev/null || true)"
   case "$st" in draft|ready) ;; *) echo "error: front-matter status '$st' is not draft or ready"; return 1 ;; esac
-  lang="$(_report_lang_of "$f")"
-  yay_in_list "$lang" "$(printf '%s\n' $YAY_REPORT_LANGS)" || { echo "error: front-matter lang '$lang' is not one of: $YAY_REPORT_LANGS"; return 1; }
+  lang="$(_plain_lang_of "$f")"
+  yay_in_list "$lang" "$(printf '%s\n' $YAY_PLAIN_LANGS)" || { echo "error: front-matter lang '$lang' is not one of: $YAY_PLAIN_LANGS"; return 1; }
   lim="$(_brief_limits "$lang")"
   [ -n "$max" ] || max="${lim%% *}"
   case "$max" in *[!0-9]*) yay_die "--max-words must be a number" ;; esac
-  _plain_check "$f" brief "$max" "$lim" "$(_report_dev "$lang")" 0 "$(_brief_heading "$lang" 3)" 12 8 \
+  _plain_check "$f" brief "$max" "$lim" "$(_plain_dev "$lang")" 0 "$(_brief_heading "$lang" 3)" 12 8 \
     "$(_brief_heading "$lang" 6)" "$(_brief_heading "$lang" 5)" < <(_brief_sections "$lang") || { yay_links_path_warns "$f"; return 1; }
   yay_links_path_warns "$f"
 }
 
 # yay_brief_checks <R-n|path> -> how many - [ ] lines its Done when has (0 when none).
 yay_brief_checks() {
-  local f lang; f="$(_brief_file "$1")"; lang="$(_report_lang_of "$f")"
+  local f lang; f="$(_brief_file "$1")"; lang="$(_plain_lang_of "$f")"
   awk -v h="## $(_brief_heading "$lang" 6)" '$0 == h { on = 1; next } /^## / { on = 0 } on && /^[ \t]*[-*] \[[ xX]\][ \t]/ { n++ } END { print n + 0 }' "$f"
 }
 
@@ -111,11 +111,11 @@ yay_brief_render() {
   [ -n "$q" ] || yay_die "usage: yayh brief render <R-n|path> [--text]"
   f="$(_brief_file "$q")"
   yay_brief_check "$f" >&2 || yay_die "fix the errors above first (yayh brief check)"
-  lang="$(_report_lang_of "$f")"
-  if [ -n "$text" ]; then _plain_render "$f" "$lang" "$(_brief_heading "$lang" 1)" "$(_report_dev "$lang")"; return; fi
+  lang="$(_plain_lang_of "$f")"
+  if [ -n "$text" ]; then _plain_render "$f" "$lang" "$(_brief_heading "$lang" 1)" "$(_plain_dev "$lang")"; return; fi
   root="$(yay_repo_root)"; mkdir -p "$root/.yay/briefs"
   [ -f "$root/.yay/briefs/.gitignore" ] || printf '*\n' > "$root/.yay/briefs/.gitignore"
   html="$root/.yay/briefs/$(yay_fm_get "$f" item).html"
-  _plain_render "$f" "$lang" "$(_brief_heading "$lang" 1)" "$(_report_dev "$lang")" "$html"
+  _plain_render "$f" "$lang" "$(_brief_heading "$lang" 1)" "$(_plain_dev "$lang")" "$html"
   printf '%s\n' "${html#"$root"/}"
 }
