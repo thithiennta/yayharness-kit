@@ -209,6 +209,47 @@ yay_pr_open() {
   git -C "$root" push -q >&2
 }
 
+# yay_pr_state <repo> <n> -> merged | closed | open <ci> <review> <base>, or unknown without gh.
+# ci: pass|fail|pending|-; review: approved|changes|review; base: ok|gone (the branch it targets left origin).
+# Cached for 2 minutes in $YAY_HOME/cache/pr/.
+yay_pr_state() {
+  local repo="$1" n="$2" c out
+  c="$(yay_home)/cache/pr/$(printf '%s' "$repo" | cksum | cut -d' ' -f1)-$n"
+  if [ -f "$c" ] && [ "$(yay_file_age "$c")" -lt 120 ]; then cat "$c"; return 0; fi
+  command -v gh >/dev/null 2>&1 || { echo unknown; return 0; }
+  out="$(cd "$repo" && gh pr view "$n" --json state,statusCheckRollup,reviewDecision,baseRefName --jq '
+    ((.statusCheckRollup // []) | map(.conclusion // .state // "PENDING")) as $c
+    | if .state == "MERGED" then "merged" elif .state == "CLOSED" then "closed"
+      else ["open",
+        (if ($c | length) == 0 then "-"
+         elif any($c[]; . == "FAILURE" or . == "ERROR" or . == "TIMED_OUT" or . == "CANCELLED" or . == "ACTION_REQUIRED") then "fail"
+         elif all($c[]; . == "SUCCESS" or . == "NEUTRAL" or . == "SKIPPED") then "pass" else "pending" end),
+        (if .reviewDecision == "APPROVED" then "approved" elif .reviewDecision == "CHANGES_REQUESTED" then "changes" else "review" end),
+        .baseRefName] | join(" ") end' 2>/dev/null)" || { echo unknown; return 0; }
+  case "$out" in
+    open\ *)
+      # exit 2: origin answered and has no such branch; anything else (no origin, offline) isn't proof it's gone.
+      local rc=0; git -C "$repo" ls-remote --exit-code -q origin "refs/heads/${out##* }" >/dev/null 2>&1 || rc=$?
+      if [ "$rc" = 2 ]; then out="${out% *} gone"; else out="${out% *} ok"; fi ;;
+    merged|closed) ;;
+    *) echo unknown; return 0 ;;
+  esac
+  mkdir -p "$(dirname "$c")"; printf '%s\n' "$out" > "$c"; printf '%s\n' "$out"
+}
+
+# yay_pr_state_words <state> -> what a person reads: "checks failing", "changes requested", "ready to merge"…
+yay_pr_state_words() {
+  case "$1" in
+    merged) echo merged ;; closed) echo closed ;; unknown) echo "state unknown" ;;
+    "open "*" gone") echo "base branch merged: retarget" ;;
+    "open fail "*) echo "checks failing" ;;
+    "open "*" changes "*) echo "changes requested" ;;
+    "open pending "*) echo "checks running" ;;
+    "open "*" approved "*) echo "ready to merge" ;;
+    *) echo "waiting for review" ;;
+  esac
+}
+
 # yay_plan_done <P-n> [--no-commit] -> status done; when it's the roadmap item's last
 # open plan, the item's built date. Commits "docs(plan): P-<n> complete". TSV set lines.
 yay_plan_done() {

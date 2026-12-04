@@ -62,7 +62,7 @@ Done means:
   - Unit tests: the tag, the board column, built in the home repo.
   - Files: `plugins/yay/lib/artifact.sh`, `plugins/yay/lib/flow.sh`, `plugins/yay/lib/board.sh`, `plugins/yay/skills/plan/SKILL.md`, `plugins/yay/skills/implement/SKILL.md`, `tests/unit/test_flow.sh`, `tests/unit/test_board.sh`
 
-- [ ] T4 **The `review` stage and PR state** [size: M] [after: T3]
+- [x] T4 **The `review` stage and PR state** [size: M] [after: T3]
   - **Queue.** A plan that is `done` (or `in-progress`) with `pr:` set, whose PR is not merged, gives stage `review` (rank 4, the same as done for the run's goals, so P-11's runner doesn't change). Done or merged PRs stay `done`.
   - **PR state.** New `yay_pr_state <repo> <n>` prints `open fail|pending|pass changes|review|approved base-gone`, or `merged`, or `closed`.
     - It reads `gh pr view --json state,statusCheckRollup,reviewDecision,baseRefName`.

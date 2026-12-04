@@ -113,6 +113,39 @@ test_next_follows_each_chain() {
   assert_exit 1 "$YAYH" next P-99
 }
 
+_pr_stub() { # <dir> -> a gh whose `pr view <n> --json … --jq …` reads $dir/pr-<n>.json
+  cat > "$1/gh" <<EOS
+#!/usr/bin/env bash
+[ "\$1 \$2" = "pr view" ] || exit 1
+n="\$3"; while [ "\$#" -gt 0 ]; do [ "\$1" = --jq ] && exec jq -r "\$2" "$1/pr-\$n.json"; shift; done
+EOS
+  chmod +x "$1/gh"
+}
+
+test_a_finished_plan_with_an_open_pr_waits_on_review() {
+  # P-12
+  export YAY_REPO YAY_HOME; YAY_REPO="$(_srepo)"; YAY_HOME="$(mktemp -d "$T_TMP/home.XXXXXX")"
+  local t=--today=2026-11-12 d out; d="$(mktemp -d "$T_TMP/bin.XXXXXX")"; _pr_stub "$d"
+  printf -- '---\nid: P-9\ntitle: Coupon form\nstatus: done\nroadmap: R-2\npr: 41\n---\n' > "$YAY_REPO/docs/plans/coupon-form.md"
+  printf '{"state":"OPEN","statusCheckRollup":[{"conclusion":"FAILURE"}],"reviewDecision":"","baseRefName":"main"}' > "$d/pr-41.json"
+  out="$(PATH="$d:$PATH" "$YAYH" roadmap queue R-2)"
+  assert_contains "$out" "R-2	review	P-9"
+  assert_eq "gh pr view 41" "$(PATH="$d:$PATH" "$YAYH" next P-9 $t)" "not the next unrelated work"
+  assert_eq "gh pr view 41" "$(PATH="$d:$PATH" "$YAYH" next R-2 $t)"
+  assert_contains "$(PATH="$d:$PATH" "$YAYH" status $t)" "R-2	review	gh pr view 41	Coupons · PR #41 · checks failing"
+  for st in '"APPROVED"' '"CHANGES_REQUESTED"'; do
+    rm -rf "$YAY_HOME/cache/pr"
+    printf '{"state":"OPEN","statusCheckRollup":[{"conclusion":"SUCCESS"}],"reviewDecision":%s,"baseRefName":"main"}' "$st" > "$d/pr-41.json"
+    out="$out $(PATH="$d:$PATH" "$YAYH" status $t | grep 'R-2')"
+  done
+  assert_contains "$out" "ready to merge"
+  assert_contains "$out" "changes requested"
+  rm -rf "$YAY_HOME/cache/pr"; printf '{"state":"MERGED"}' > "$d/pr-41.json"
+  assert_contains "$(PATH="$d:$PATH" "$YAYH" roadmap queue R-2)" "R-2	done	P-9"
+  rm -rf "$YAY_HOME/cache/pr"; printf 'not json' > "$d/pr-41.json"
+  assert_contains "$(PATH="$d:$PATH" "$YAYH" roadmap queue R-2)" "R-2	done	P-9" "a state gh can't read counts as done"
+}
+
 test_status_before_the_first_sprint_shows_the_next_one() {
   export YAY_REPO; YAY_REPO="$(_srepo)"
   local out; out="$("$YAYH" status --today=2026-10-20)"

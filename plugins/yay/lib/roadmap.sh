@@ -840,12 +840,22 @@ _yay_queue_artifacts() {
         case "$rm" in "$own":R-[0-9]*) rm="${rm#"$own":}" ;; esac
       fi
       st="$(yay_fm_get "$f" status 2>/dev/null || echo -)"
-      printf '%s\t%s\t%s\t%s\t%s\n' "$kind" \
-        "$(yay_fm_get "$f" id 2>/dev/null || echo -)" "$st" "$rm" "$(yay_fm_get "$f" from 2>/dev/null || echo -)"
+      printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$kind" \
+        "$(yay_fm_get "$f" id 2>/dev/null || echo -)" "$st" "$rm" "$(yay_fm_get "$f" from 2>/dev/null || echo -)" \
+        "$(yay_fm_get "$f" pr 2>/dev/null || echo -)"
     done
   done <<EOT
 $(yay_worktree_roots)
 EOT
+}
+
+# _yay_queue_in_review <arts> <P-n> [<repo>] -> exit 0 when the finished plan's PR is still open: the work
+# waits on review, not done. A state gh can't read counts as done, as before.
+_yay_queue_in_review() {
+  local n; n="$(printf '%s\n' "$1" | awk -F '\t' -v p="$2" '$1 == "plan" && $2 == p && $6 ~ /^[0-9]+$/ { print $6; exit }')"
+  [ -n "$n" ] || return 1
+  case "$(yay_pr_state "${3:-$(yay_repo_root)}" "$n")" in open*) return 0 ;; esac
+  return 1
 }
 
 # yay_roadmap_queue R-n|P-n...
@@ -854,7 +864,8 @@ EOT
 # R-<n>/P-<m>, in plan order: each one after the plan before it,
 # and an item that depends on R-<n> runs after all of them.
 # stage: brainstorm (nothing yet) | decide (open brainstorm) | plan (decided brainstorm)
-#        | implement (draft or ready plan) | continue (plan in progress) | done | dropped
+#        | implement (draft or ready plan) | continue (plan in progress) | review (plan done, its PR open)
+#        | done | dropped
 # after: dependencies inside this queue (comma-separated, or -), built first.
 # waits: unmet dependencies outside this queue (other plugins, items not in scope), or -.
 yay_roadmap_queue() {
@@ -878,8 +889,9 @@ yay_roadmap_queue() {
   done
   [ -n "$norm" ] || yay_die "nothing to queue: name R-<n> or P-<n> items"
   f="$(yay_roadmap_file)"
-  local rows="" st ti deps stage art pst
+  local rows="" st ti deps stage art pst iarts crepo
   for id in $norm; do
+    iarts="$arts"; crepo=""
     case "$id" in
       R-*)
         [ -f "$f" ] || yay_die "no docs/roadmap.md"
@@ -888,7 +900,6 @@ yay_roadmap_queue() {
         st="$(yay_roadmap_get "$id" status 2>/dev/null || echo todo)"
         deps="$(yay_roadmap_get "$id" depends 2>/dev/null || true)"
         # An item whose code lives in another repo (- repo:): its plans are there.
-        local iarts="$arts" crepo
         if [ -n "$(yay_roadmap_get "$id" repo 2>/dev/null || true)" ]; then
           crepo="$(yay_roadmap_code_repo "$id")"
           [ "$crepo" = "$(cd "$(yay_repo_root)" && pwd -P)" ] || iarts="$arts
@@ -908,6 +919,7 @@ $(YAY_REPO="$crepo" _yay_queue_artifacts "$(yay_plugin_slug)")"
             [ -n "$pid" ] || continue
             k=$((k + 1))
             case "$pst2" in done) stage=done ;; in-progress) stage=continue ;; *) stage=implement ;; esac
+            [ "$stage" != done ] || ! _yay_queue_in_review "$iarts" "$pid" "$crepo" || stage=review
             local d2; d2="$(printf '%s' "$deps${prev:+,$prev}" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | { grep . || true; } | tr '\n' ',' | sed 's/,$//')"
             rows="$rows$id/$pid	$stage	$pid	${d2:--}	-	$ti ($pid, plan $k of $np)
 "
@@ -943,6 +955,9 @@ EOP
       *:*"	in-progress") stage=continue ;;
       *:?*"	"?*) stage=implement ;;
       *) stage=brainstorm ;;
+    esac
+    case "$stage:$st" in done:shipped*|done:done|done:dropped) ;; done:*)
+      case "$art" in P-*) ! _yay_queue_in_review "$iarts" "$art" "$crepo" || stage=review ;; esac ;;
     esac
     deps="$(printf '%s' "$deps" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | { grep . || true; } | tr '\n' ',' | sed 's/,$//')"
     rows="$rows$id	$stage	$art	${deps:--}	-	$ti

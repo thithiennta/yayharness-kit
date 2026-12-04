@@ -65,6 +65,21 @@ _yay_st_plan_next() {
   esac
 }
 
+# _yay_st_review <R-n|-> <P-n> [<pr>] -> "command<TAB>PR #n · <state>" for a finished plan whose PR is open,
+# else nothing. The plan of an item with - repo: is read in that repo.
+_yay_st_review() {
+  local item="$1" plan="$2" n="${3:-}" repo here st slug
+  here="$(cd "$(yay_repo_root)" && pwd -P)"; repo="$here"
+  case "$item" in R-[0-9]*) repo="$(yay_roadmap_code_repo "$item" 2>/dev/null || echo "$here")" ;; esac
+  [ -n "$n" ] && [ "$n" != - ] || n="$(YAY_REPO="$repo" _yay_st_arts 2>/dev/null | awk -F '\t' -v p="$plan" '$1 == "plan" && $2 == p { print $7; exit }')"
+  case "$n" in ''|-|*[!0-9]*) return 0 ;; esac
+  st="$(yay_pr_state "$repo" "$n")"
+  case "$st" in open*) ;; *) return 0 ;; esac
+  slug=""
+  [ "$repo" = "$here" ] || slug="$(git -C "$repo" remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##')"
+  printf 'gh pr view %s%s\tPR #%s · %s\n' "$n" "${slug:+ --repo $slug}" "$n" "$(yay_pr_state_words "$st")"
+}
+
 # _yay_st_stage_next <stage> <artifact> <R-n> -> the command for a roadmap queue stage.
 _yay_st_stage_next() {
   case "$1" in
@@ -152,7 +167,12 @@ yay_status() {
       [ "$after" = - ] || extra="$extra (after $after)"
       [ "$waits" = - ] || extra="$extra (waits on $waits)"
       [ "$art" = - ] || case "$art" in P-*) extra="$(_tasks "$art")$extra" ;; esac
-      _row "$pri" "$scope" "$qid" "$stage" "$(_yay_st_stage_next "$stage" "$art" "$qid")" "$qti$extra"
+      if [ "$stage" = review ]; then
+        local rv; rv="$(_yay_st_review "${qid%%/*}" "$art")"
+        _row 2 "$scope" "$qid" review "${rv%%	*}" "$qti · ${rv#*	}$extra"
+      else
+        _row "$pri" "$scope" "$qid" "$stage" "$(_yay_st_stage_next "$stage" "$art" "$qid")" "$qti$extra"
+      fi
       _cover "$qid" "$art" "${qid%%/*}"
     done <<EOT
 $( (yay_roadmap_queue $ids) 2>/dev/null || true)
@@ -175,7 +195,12 @@ EOT
         _row "$pri" bug "$id" "$stage" "$nx" "$ti" ;;
       plan)
         case " $covered " in *" $rm "*) continue ;; esac
-        nx="$(_yay_st_plan_next "$id" "$st")"; [ -n "$nx" ] || continue
+        nx="$(_yay_st_plan_next "$id" "$st")"
+        if [ -z "$nx" ]; then
+          [ "$st" = done ] && [ "$pr" != - ] || continue
+          nx="$(_yay_st_review - "$id" "$pr")"; [ -n "$nx" ] || continue
+          _row 2 plan "$id" review "${nx%%	*}" "$ti · ${nx#*	}"; continue
+        fi
         if [ "$st" = in-progress ]; then pri=2; stage=continue; else pri=7; stage=implement; fi
         _row "$pri" plan "$id" "$stage" "$nx" "$ti$(_tasks "$id")" ;;
       bs)
@@ -217,6 +242,9 @@ _yay_next_for() {
     R-[0-9]*)
       row="$(yay_roadmap_queue "$id" 2>/dev/null | sed -n 1p)" || return 0
       [ -n "$row" ] || return 0
+      if [ "$(printf '%s' "$row" | cut -f2)" = review ]; then
+        row="$(_yay_st_review "$id" "$(printf '%s' "$row" | cut -f3)")"; printf '%s\n' "${row%%	*}"; return 0
+      fi
       _yay_st_stage_next "$(printf '%s' "$row" | cut -f2)" "$(printf '%s' "$row" | cut -f3)" "$id"
       return 0 ;;
     UX-[0-9]*)
@@ -231,10 +259,16 @@ _yay_next_for() {
   row="$(printf '%s\n' "$arts" | awk -F '\t' -v i="$id" '$2 == i { print; exit }')"
   [ -n "$row" ] || yay_die "no $id in docs/ (any worktree)"
   k="$(printf '%s' "$row" | cut -f1)"; st="$(printf '%s' "$row" | cut -f3)"
-  if [ "$k" = plan ]; then _yay_st_plan_next "$id" "$st"; return 0; fi
+  if [ "$k" = plan ]; then
+    if [ "$st" = done ]; then row="$(_yay_st_review - "$id" "$(printf '%s' "$row" | cut -f7)")"; [ -z "$row" ] || { printf '%s\n' "${row%%	*}"; return 0; }; fi
+    _yay_st_plan_next "$id" "$st"; return 0
+  fi
   # a brainstorm or bug: follow the newest live plan made from it
   plan="$(printf '%s\n' "$arts" | awk -F '\t' -v i="$id" '$1 == "plan" && $5 == i && $3 != "dropped" { out = $2 "\t" $3 } END { print out }')"
-  if [ -n "$plan" ]; then _yay_st_plan_next "${plan%%	*}" "${plan#*	}"; return 0; fi
+  if [ -n "$plan" ]; then
+    if [ "${plan#*	}" = done ]; then row="$(_yay_st_review - "${plan%%	*}")"; [ -z "$row" ] || { printf '%s\n' "${row%%	*}"; return 0; }; fi
+    _yay_st_plan_next "${plan%%	*}" "${plan#*	}"; return 0
+  fi
   case "$k:$st" in
     bs:open|bs:decided) printf '/yay:plan --from=%s\n' "$id" ;;
     bug:open) printf '/yay:debug %s\n' "$id" ;;

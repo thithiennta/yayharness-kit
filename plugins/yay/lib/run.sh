@@ -55,7 +55,7 @@ _yay_run_select() {
   me=""; [ -z "$prs$claims" ] || me="$(_yay_board_me)"
   printf '%s\n' "$q" | awk -F '\t' -v OFS='\t' -v mode="$mode" '
     { id = $1; sub(/\/.*/, "", id) }
-    $2 == "done" || $2 == "dropped" || (id in seen) { next }
+    $2 == "done" || $2 == "review" || $2 == "dropped" || (id in seen) { next }
     { seen[id] = 1 }
     mode == "brainstorm" && $2 != "brainstorm" { next }
     mode == "plan" && $2 != "decide" && $2 != "plan" { next }
