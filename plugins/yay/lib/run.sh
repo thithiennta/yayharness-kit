@@ -231,6 +231,16 @@ _yay_orch_blocked() {
     done
 }
 
+# _yay_orch_evidence <slug> <id> <step> -> the file holding the last 20 lines of the item's pane (kept when the
+# window is gone): $YAY_HOME/runs/<slug>-<id>-<step>.txt.
+_yay_orch_evidence() {
+  local f lines
+  f="$(yay_home)/runs/$1-$2-$3.txt"; mkdir -p "$(dirname "$f")"
+  lines="$(tmux capture-pane -p -t "$(_yay_session_of "$1/$2" 2>/dev/null):=$1/$2" -S -20 2>/dev/null | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' | tail -20 || true)"
+  if [ -n "$lines" ]; then printf '%s\n' "$lines" > "$f"; elif [ ! -f "$f" ]; then echo "(its window was gone)" > "$f"; fi
+  printf '%s\n' "$f"
+}
+
 # _yay_orch_launch <repo> <slug> <id> <action> <art> <stage> -> starts the item's step in a fresh session;
 # prints why it didn't when it couldn't (exit 1).
 _yay_orch_launch() {
@@ -292,13 +302,14 @@ _yay_orch_tick() {
   printf '%s\n' "$plan" | while IFS="$YAY_TAB" read -r _ _ id act kind why st art pr sess note tries step cur; do
     [ -n "$id" ] || continue
     case "$act" in
-      gone) _yay_orch_set "$id" waiting "it is no longer on the roadmap" ;;
+      gone) _yay_orch_set "$id" waiting "it is no longer on the roadmap" "$tries" ;;
       done) _yay_orch_set "$id" done - ;;
-      wait) _yay_orch_set "$id" running "$([ "$sess" = running ] && echo - || echo "$why")" ;;
-      gate:answer) _yay_orch_set "$id" waiting "$([ "$note" != - ] && echo "$note" || echo "$why")" ;;
-      gate:accept-plan) _yay_orch_set "$id" waiting "accept $art: yayh plan accept $art" ;;
-      gate:*) _yay_orch_set "$id" waiting "$why$([ "$st" != review ] || printf ' (PR %s)' "$(yay_fm_get "$(YAY_REPO="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || echo "$repo")" yay_plan_file "$art" 2>/dev/null || echo /dev/null)" pr 2>/dev/null | sed 's/^/#/')")" ;;
-      advise) _yay_orch_set "$id" waiting "it needs you: open its session and see" ;;
+      wait) _yay_orch_set "$id" running "$([ "$sess" = running ] && echo - || echo "$why")" "$tries" ;;
+      gate:answer) _yay_orch_set "$id" waiting "$([ "$note" != - ] && echo "$note" || echo "$why")" "$tries" ;;
+      gate:accept-plan) _yay_orch_set "$id" waiting "accept $art: yayh plan accept $art" "$tries" ;;
+      gate:failed-twice) _yay_orch_set "$id" waiting "the same step failed twice: see $(_yay_orch_evidence "$slug" "$id" "$step")" "$tries" ;;
+      gate:*) _yay_orch_set "$id" waiting "$why$([ "$st" != review ] || printf ' (PR %s)' "$(yay_fm_get "$(YAY_REPO="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || echo "$repo")" yay_plan_file "$art" 2>/dev/null || echo /dev/null)" pr 2>/dev/null | sed 's/^/#/')")" "$tries" ;;
+      advise) _yay_orch_set "$id" waiting "it needs you: open its session and see" "$tries" ;;
       *)
         [ "$act" != retry ] || { act="$step"; tries=$((tries + 1)); }
         local why_not; why_not="$(_yay_orch_blocked "$repo" "$id" "$act" "$art")"

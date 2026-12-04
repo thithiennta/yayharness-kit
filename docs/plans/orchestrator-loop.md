@@ -108,7 +108,7 @@ Done means:
     - an old `run.tsv` without the column.
   - Files: `plugins/yay/lib/run.sh`, `tests/unit/test_run.sh`
 
-- [ ] T4 **Failure ladder** in `plugins/yay/lib/run.sh`, `plugins/yay/lib/orchestrate.sh` [size: S] [after: T3] [risk: 2]
+- [x] T4 **Failure ladder** in `plugins/yay/lib/run.sh`, `plugins/yay/lib/orchestrate.sh` [size: S] [after: T3] [risk: 2]
   - A session that stalls, or whose window is gone without progress, gets `retry`: its step is relaunched once in a fresh session, and `attempts` goes up by one.
   - A second failure of the same step becomes `gate:failed-twice`, with the last 20 lines of its pane (`tmux capture-pane`) saved to `~/.yay/runs/<slug>-<id>-<step>.txt`.
   - A step is never rerun with the same failing result more than once.

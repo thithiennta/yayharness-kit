@@ -221,6 +221,23 @@ test_run_items_run_side_by_side_within_the_slots() { # P-13
   assert_contains "$("$YAYH" session run --skip=R-2 2>&1)" "R-2 isn't waiting for you"
 }
 
+test_run_retries_a_stalled_step_once_then_stops_with_its_pane() { # P-13
+  local out; _rrepo; _rone
+  "$YAYH" session run items --sprint=1 --yes >/dev/null
+  "$YAYH" session run --tick >/dev/null
+  _rsess R-1 stalled
+  out="$("$YAYH" session run --tick)"
+  assert_contains "$out" "started	alpha/R-1	$R	/yay:brainstorm --from=R-1" "one fresh try"
+  assert_eq "1" "$(awk -F '\t' '$2 == "R-1" { print $6 }' "$YAY_HOME/run.tsv")"
+  printf 'line 1\nError: something broke\n' > "$T_TMP/pane"; _rsess R-1 stalled
+  assert_not_contains "$("$YAYH" session run --tick)" "started" "never a third time"
+  assert_eq "waiting	the same step failed twice: see $YAY_HOME/runs/alpha-R-1-brainstorm.txt" "$(_rrow R-1)"
+  assert_contains "$(cat "$YAY_HOME/runs/alpha-R-1-brainstorm.txt")" "Error: something broke" "its pane is the evidence"
+  _rbs 3 R-1 open; _rsess R-1 idle; "$YAYH" session run --tick >/dev/null
+  assert_eq "waiting	pick a direction in its brainstorm" "$(_rrow R-1)" "the item moved: the tries start over"
+  assert_eq "0" "$(awk -F '\t' '$2 == "R-1" { print $6 }' "$YAY_HOME/run.tsv")"
+}
+
 test_run_stacks_an_item_on_its_dependencys_open_pr() { # P-11
   local out; _rrepo
   cat > "$YAY_REPO/docs/roadmap.md" <<'EOT'
