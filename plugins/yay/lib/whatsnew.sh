@@ -106,3 +106,64 @@ yay_whatsnew_site() {
   _wn_site_up "$zip" "$out" "$fresh" || return $?
   printf 'url\t%s\n' "$url"
 }
+
+# _wn_text <ID>: an artifact's text, from docs/ or, once archived, from git.
+_wn_text() {
+  local p row
+  if p="$(yay_artifact_resolve "$1" 2>/dev/null)"; then cat "$(yay_repo_root)/$p"; return; fi
+  row="$(yay_archive_find "$1" 2>/dev/null)" || return 0
+  yay_git show "$(printf '%s' "$row" | cut -f6):$(printf '%s' "$row" | cut -f5)" 2>/dev/null || true
+}
+
+# _wn_note <ID> <fallback>: what the agent needs to set up a shot, one line, at most 300 chars:
+# a plan's Verify, a bug's Repro steps, else the fallback.
+_wn_note() {
+  local h n
+  case "$1" in P-*) h=Verify ;; B-*) h="Repro steps" ;; *) h="" ;; esac
+  n=""; [ -z "$h" ] || n="$(_wn_text "$1" | awk -v h="## $h" '
+      $0 == h { on = 1; next } /^## / { on = 0 } on && /[^[:space:]]/ && !/^<!--/ {
+        sub(/^[ \t]*([-*]|[0-9]+\.)[ \t]+/, ""); printf "%s%s", (k++ ? " / " : ""), $0 }')"
+  [ -n "$n" ] || n="$2"
+  printf '%s' "$n" | tr '\t\n' '  ' | cut -c1-300
+}
+
+# yay_whatsnew_prepare <v> [--lang=en|vi]: shots.tsv and the draft page.md in
+# release/whats-new/<v>/ (kept when they exist), then the item table.
+yay_whatsnew_prepare() {
+  local v="" lang=en a dir items prev theme lead i=0 kind id tier title key
+  for a in "$@"; do case "$a" in --lang=*) lang="${a#--lang=}" ;; -*) yay_die "usage: yayh whats-new prepare <version> [--lang=en|vi]" ;; *) v="$a" ;; esac; done
+  [ -n "$v" ] || yay_die "usage: yayh whats-new prepare <version> [--lang=en|vi]"
+  case "$lang" in en|vi) ;; *) yay_die "--lang is en or vi" ;; esac
+  items="$(yay_whatsnew_items "$v")" || return $?
+  dir="$(_wn_dir "$v")"; mkdir -p "$dir/img"
+  if [ ! -f "$dir/shots.tsv" ] || [ ! -f "$dir/page.md" ]; then
+    prev="$(yay_whatsnew_prev "$v" 2>/dev/null || true)"
+    theme="$(yay_config_get release.showcaseTheme 2>/dev/null || echo brandy)"
+    lead="$(awk 'NR == 1 && /^---$/ { fm = 1; next } fm { if (/^---$/) fm = 0; next }
+      /^#/ || /^\*\*/ || /^[ \t]*[-*][ \t]/ { exit } /[^[:space:]]/ { print; exit }' "$(yay_repo_root)/docs/releases/$v.md")"
+    printf 'id\tphase\tas\tpath\tcrop\tmark\tsteps\tnote\n' > "$dir/shots.tsv"
+    { printf -- '---\ntitle: %s %s\nversion: %s\nprevious: %s\nlang: %s\ntheme: %s\nlead: %s\n---\n' \
+        "$(yay_config_get plugin.name)" "$v" "$v" "${prev:-TODO}" "$lang" "$theme" "${lead:-TODO}"; } > "$dir/page.md"
+    local fixes=""
+    while IFS=$'\t' read -r kind id tier title; do
+      i=$((i + 1)); key="$id"; [ "$id" != TODO ] || key="item-$i"
+      if [ "$kind" = fix ]; then
+        printf '%s\tbefore\tTODO\tTODO\tTODO\tTODO\tTODO\t%s\n%s\tafter\tTODO\tTODO\tTODO\tTODO\tTODO\t%s\n' \
+          "$key" "$(_wn_note "$id" "$title")" "$key" "$(_wn_note "$id" "$title")" >> "$dir/shots.tsv"
+        fixes="$fixes$(printf '\n### TODO {#%s}\nbug: %s\nhow: TODO\nbefore: img/%s-before.jpg | TODO\nafter: img/%s-after.jpg | TODO\n' \
+          "$(yay_slugify "$key")" "$title" "$key" "$key")"
+      else
+        printf '%s\tafter\tTODO\tTODO\tTODO\tTODO\tTODO\t%s\n%s\tsetting\tadmin\tTODO\tTODO\tTODO\tTODO\t%s\n' \
+          "$key" "$(_wn_note "$id" "$title")" "$key" "$(_wn_note "$id" "$title")" >> "$dir/shots.tsv"
+        printf '\n## TODO {#%s} [%s]\n%s\nresult: img/%s-after.jpg | TODO\nsetting: TODO | img/%s-setting.jpg | TODO\n' \
+          "$(yay_slugify "$key")" "$tier" "$title" "$key" "$key" >> "$dir/page.md"
+      fi
+    done <<<"$items"
+    [ -z "$fixes" ] || printf '\n## Fixed\n%s\n' "$fixes" >> "$dir/page.md"
+  fi
+  printf 'kind\tid\ttier\tshots\ttitle\n'
+  while IFS=$'\t' read -r kind id tier title; do
+    printf '%s\t%s\t%s\t%s\t%s\n' "$kind" "$id" "$tier" "$([ "$kind" = fix ] && echo "before+after" || echo "result+setting")" "$title"
+  done <<<"$items"
+  printf 'files\t%s/shots.tsv\t%s/page.md\n' "$dir" "$dir"
+}

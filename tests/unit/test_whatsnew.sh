@@ -48,3 +48,21 @@ test_zip_uses_the_cache() {
   assert_eq "$z" "$("$YAYH" whats-new zip 1.2.3)"
   assert_fails "$YAYH" whats-new zip 0.0.1
 }
+
+test_prepare_writes_shots_and_draft() {
+  export YAY_REPO; YAY_REPO="$(_wrepo)"
+  mkdir -p "$YAY_REPO/docs/plans" "$YAY_REPO/docs/bugs"
+  printf -- '---\nid: P-4\ntitle: Stars\n---\n# P-4 Stars\n\n## Verify\n- Open a review email as customer and click the third star\n- The product page shows 3 stars\n' > "$YAY_REPO/docs/plans/stars.md"
+  printf -- '---\nid: B-7\ntitle: Form\n---\n# B-7 Form\n\n## Repro steps\n1. Buy twice as customer\n2. Open My Account > Reviews\n' > "$YAY_REPO/docs/bugs/form.md"
+  local out d; out="$("$YAYH" whats-new prepare 1.3.0)"; d="$YAY_REPO/release/whats-new/1.3.0"
+  assert_contains "$out" "$(printf 'fix\tB-7\tFree & Pro\tbefore+after')"
+  assert_contains "$(cat "$d/shots.tsv")" "$(printf 'P-4\tafter\tTODO\tTODO\tTODO\tTODO\tTODO\tOpen a review email as customer and click the third star / The product page shows 3 stars')"
+  assert_contains "$(cat "$d/shots.tsv")" "$(printf 'B-7\tbefore\tTODO\tTODO\tTODO\tTODO\tTODO\tBuy twice as customer / Open My Account > Reviews')"
+  assert_contains "$(cat "$d/shots.tsv")" "$(printf 'item-3\tafter')"
+  assert_contains "$(cat "$d/page.md")" "previous: 1.2.3"
+  assert_contains "$(cat "$d/page.md")" "lead: Rate from the email."
+  assert_contains "$(cat "$d/page.md")" "## TODO {#p-5} [Pro]"
+  assert_contains "$(cat "$d/page.md")" "$(printf 'bug: The review form shows for every order again.\nhow: TODO\nbefore: img/B-7-before.jpg | TODO')"
+  echo keep >> "$d/page.md"; "$YAYH" whats-new prepare 1.3.0 >/dev/null
+  assert_contains "$(tail -1 "$d/page.md")" keep
+}

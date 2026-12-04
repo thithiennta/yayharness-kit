@@ -56,15 +56,16 @@ Done means:
     - pretty permalinks;
     - a `customer` user (password `password`);
     - with WooCommerce: the Woo setup lines from `templates/e2e/bin/setup-env.sh`, the Woo sample products (`wp import …/woocommerce/sample-data/sample_products.xml`, only when there are fewer than 5 products) and one completed order for `customer`.
-- [ ] T3 **Prepare**, `yayh whats-new prepare <v> [--lang=en|vi]` in `plugins/yay/lib/whatsnew.sh` (new, from T2) [size: S] [after: T2]
+- [x] T3 **Prepare**, `yayh whats-new prepare <v> [--lang=en|vi]` in `plugins/yay/lib/whatsnew.sh` (new, from T2) [size: S] [after: T2]
   - It writes `release/whats-new/<v>/shots.tsv` with the columns `id phase as path crop mark steps note`.
-    - A fix gets a `before` and an `after` row. A feature gets an `after` row, and a `setting` row when the feature has a setting.
+    - A fix gets a `before` and an `after` row. A feature gets an `after` row and a `setting` row. The script can't tell whether a feature has a setting, so the agent deletes the row (and the page's `setting:` line) when it has none.
     - The `path`, `crop`, `mark` and `steps` cells are `TODO`. `note` holds the plan's Verify lines or the bug's repro steps, cut to 300 characters, so the agent doesn't open those files.
   - It writes the draft `page.md`:
     - front-matter: `title` (`plugin.name` + version), `version`, `previous` (`git describe --tags --abbrev=0 v<v>^`, or `yay_last_tag` when untagged), `lang`, `theme`;
     - a section per item, using the notes line as its text;
     - `result:` / `setting:` / `before:` / `after:` lines pointing to `img/<id>-<phase>.jpg`;
     - each fix's `bug:` is the notes line, and its `how:` is `TODO`.
+    - headings and alt texts are `TODO` too (`## TODO {#p-4} [Pro]`): they need merchant words.
   - It prints the item table: kind, id, tier, title, number of shots.
 - [ ] T4 **Run: every shot in one call**, `yayh whats-new run <v> [--only=<id,…>] [--no-before] [--keep-site]` in `plugins/yay/lib/whatsnew.sh` (new, from T2), plus `plugins/yay/templates/whats-new/shoot.mjs` (new) [size: M] [after: T3] [tier: deep]
   - Order:

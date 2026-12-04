@@ -344,6 +344,9 @@ Versions, changelog, build
                                    that version's zip: the bundle's, the built one, or built from its tag
   whats-new site <zip> [--fresh]   the release site with the zip, the showcase theme and a sample store
   whats-new stop                   stop that site
+  whats-new prepare <version> [--lang=en|vi]
+                                   release/whats-new/<v>/shots.tsv and a draft page.md (TODO where the agent
+                                   decides), then the item table
   wporg site <zip> out=<dir> [--keep] [--no-pcp]
                                    WordPress.org runtime checks on that site: Plugin Check (T1), clean activation
                                    (Q11), lifecycle (Q7), debug.log (Q6), runtime requirements (Q10); writes site.tsv
@@ -669,7 +672,8 @@ case "$cmd" in
       zip) yay_whatsnew_zip "$@" ;;
       site) yay_whatsnew_site "$@" ;;
       stop) yay_release_ui_stop ;;
-      *) yay_die "usage: yayh whats-new items|prev|zip|site|stop" ;;
+      prepare) yay_whatsnew_prepare "$@" ;;
+      *) yay_die "usage: yayh whats-new items|prev|zip|site|stop|prepare" ;;
     esac ;;
   wporg)
     sub="${1:-}"; shift || true
