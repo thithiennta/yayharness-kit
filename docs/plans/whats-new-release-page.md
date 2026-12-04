@@ -113,7 +113,7 @@ Done means:
   - A go row → `/yay:whats-new`.
   - Release `--tag-only`: the Next line offers `/yay:whats-new <version>`.
   - README skill list, and CHANGELOG Unreleased.
-- [ ] T8 **Eval**, `plugins/yay/evals/whats-new-dry-run/` (new), modelled on `plugins/yay/evals/changelog-next-release/` [size: S] [after: T6]
+- [x] T8 **Eval**, `plugins/yay/evals/whats-new-dry-run/` (new), modelled on `plugins/yay/evals/changelog-next-release/` [size: S] [after: T6]
   - A fixture repo with notes carrying id comments, one plan and one bug.
   - Prompt: "make the what's new page for 1.5.0 --dry-run".
   - Graders: it called `prepare`, the table maps the feature to P-n and the fix to B-n, it read no plan or bug file, and it wrote no `index.html`.
