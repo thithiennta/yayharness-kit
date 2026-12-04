@@ -82,7 +82,7 @@ test_run_lists_each_modes_items_in_depends_order_with_skips() { # P-11
   assert_eq "item	R-1	brainstorm	One
 skip	R-7	claimed by @bob
 skip	R-8	@bob has PR #21 open on it
-skip	R-9	its session is open here" "$out" "your own claim and PR don't skip an item"
+skip	R-9	its session is open here: yayh session stop R-9" "$out" "your own claim and PR don't skip an item"
   assert_eq "item	R-3	plan	Three
 item	R-2	decide	Two
 chain	R-2	R-3" "$("$YAYH" session run plan --sprint=1)" "depends order"
@@ -222,6 +222,14 @@ test_run_follow_ups_stop_when_the_same_failure_comes_back() { # P-13
 
 test_run_leaves_a_session_you_opened_alone() { # P-13
   _rrepo; _rone
+  printf 'yay-alpha-R-1\talpha/R-1\n' > "$T_TMP/tmux.windows"
+  assert_eq "item	R-1	brainstorm	One" "$("$YAYH" session run items --sprint=1)" "an items run takes an item whose session is open"
+  assert_exit 1 "$YAYH" session run brainstorm --sprint=1
+  assert_contains "$("$YAYH" session run brainstorm --sprint=1 2>&1)" "every item is skipped above"
+  "$YAYH" session run items --sprint=1 --yes >/dev/null
+  assert_not_contains "$("$YAYH" session run --tick)" "started"
+  assert_eq "waiting	a session you opened is idle: finish or close it" "$(_rrow R-1)" "a window no hook reported on is yours"
+  "$YAYH" session run --stop >/dev/null; rm -f "$YAY_HOME/run.tsv" "$T_TMP/tmux.windows"
   "$YAYH" session run items --sprint=1 --yes >/dev/null
   printf 'yay-alpha-R-1\talpha/R-1\n' >> "$T_TMP/tmux.windows"; _rsess R-1 idle
   assert_not_contains "$("$YAYH" session run --tick)" "started"
