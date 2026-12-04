@@ -157,14 +157,14 @@ Done means:
   - Files: `plugins/yay/reference/board.md`, `plugins/yay/templates/docs/yay-workflow.md`, `plugins/yay/skills/go/SKILL.md`, `plugins/yay/CHANGELOG.md`
 
 ## Verify
-- `bash tests/run.sh unit` → exit 0
-- The rule function matches every row of `reference/orchestration.md` (unit)
-- Two independent items run at once; a gate frees its slot; a dependent item waits; a shared file serializes (unit)
-- A stall is retried once, then gated with the saved pane (unit)
-- The advisor's two-way answer is applied, a one-way answer becomes a gate, and a bad answer becomes a gate (unit)
-- The journal has one line per decision (unit)
-- `implement --pr` fixes a failing check and leaves a human comment untouched (eval)
-- `plugins/yay/bin/yayh plan check docs/plans/orchestrator-loop.md` → exit 0
+- ✅ `bash tests/run.sh unit` → exit 0
+- ✅ The rule function matches every row of `reference/orchestration.md` (unit) — proof: `./tests/run.sh` test_orchestrate.sh test_every_rule_row_is_well_formed_and_the_first_match_wins + test_the_gate_table_bs8_approved → ok
+- ✅ Two independent items run at once; a gate frees its slot; a dependent item waits; a shared file serializes (unit) — proof: `./tests/run.sh` test_run.sh test_run_items_run_side_by_side_within_the_slots → ok
+- ✅ A stall is retried once, then gated with the saved pane (unit) — proof: `./tests/run.sh` test_run.sh test_run_retries_a_stalled_step_once_then_stops_with_its_pane → ok
+- ✅ The advisor's two-way answer is applied, a one-way answer becomes a gate, and a bad answer becomes a gate (unit) — proof: `./tests/run.sh` test_orchestrate.sh test_the_advisor_is_asked_once_and_a_two_way_answer_is_applied + test_a_one_way_or_unusable_answer_becomes_a_gate → ok
+- ✅ The journal has one line per decision (unit) — proof: `./tests/run.sh` test_run.sh test_run_journals_each_decision_once → ok
+- ⏭️ `implement --pr` fixes a failing check and leaves a human comment untouched (eval) — not run: eval case `plugins/yay/evals/implement-pr-follow-up/` written, its scaffold checked (the test fails as intended); scoring it needs a `claude plugin eval` run
+- ✅ `plugins/yay/bin/yayh plan check docs/plans/orchestrator-loop.md` → exit 0
 - Manual, on Brandy, sprint 4, after P-12:
   - `yayh session run items --sprint=4 --yes` takes R-14 through to its PR.
   - It stops at R-15's accept-plan gate while R-14's follow-up keeps going.
