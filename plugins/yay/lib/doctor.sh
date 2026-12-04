@@ -25,10 +25,6 @@ yay_doctor() {
   if ! command -v gh >/dev/null 2>&1; then _yay_doc warn gh "not installed: PRs stay local" "brew install gh && gh auth login"
   elif yay_gh_logged_in; then _yay_doc ok gh "logged in"
   else _yay_doc warn gh "not logged in: PRs stay local" "gh auth login"; fi
-  if command -v tmux >/dev/null 2>&1; then _yay_doc ok tmux "$(tmux -V 2>/dev/null)"
-  else _yay_doc warn tmux "not installed: yayh session and the board can't start Claude sessions" "brew install tmux"; fi
-  if command -v fzf >/dev/null 2>&1; then _yay_doc ok fzf "$(fzf --version 2>/dev/null | cut -d' ' -f1)"
-  else _yay_doc warn fzf "not installed: yayh board falls back to a numbered menu" "brew install fzf"; fi
 
   root="$(yay_repo_root 2>/dev/null)" || { _yay_doc fail repo "not inside a git repo" "cd into the plugin repo"; [ "$YAY_DOCTOR_FAILS" -eq 0 ]; return; }
   if git -C "$root" remote get-url origin >/dev/null 2>&1; then _yay_doc ok remote "origin: $(git -C "$root" remote get-url origin)"

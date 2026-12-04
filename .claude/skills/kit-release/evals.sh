@@ -2,9 +2,8 @@
 # Run the eval cases the gate picked, once each, three at a time, and compare each
 # with its last score in plugins/yay/evals/scores.tsv:
 #   .claude/skills/kit-release/evals.sh <case>...
-# A case that scores below its last score is re-run once, and the re-run's score
-# counts (a single run is noisy): 1 run when it's 0.25 or less below, 2 runs when
-# it's further below (a drop must hold up before it blocks the release). Prints one tab-separated line per case:
+# A case that scores below its last score is re-run once with 2 runs, and the
+# re-run's score counts (a single run is noisy). Prints one tab-separated line per case:
 #   <case>  <last score|new>  <score>  <runs>  ok|new|lower|drop
 # lower: below the last score by 0.25 or less. drop: by more than 0.25 (blocks the release).
 # Then "cost <usd>". Changes nothing in the repo except evals/results/.
@@ -34,10 +33,8 @@ for c in "$@"; do
   read -r s usd <<< "$(_score "$c" 1)"; cost="$(echo "$cost + ${usd:-0}" | bc)"; runs=1
   if [ -z "$s" ]; then printf '%s\t%s\t-\t1\terror (see %s)\n' "$c" "${last:-new}" "$OUT/$c.1.log"; continue; fi
   if [ -n "$last" ] && [ "$(echo "$s < $last" | bc)" = 1 ]; then
-    n=1; [ "$(echo "$last - $s > 0.25" | bc)" = 1 ] && n=2
-    mv "$OUT/$c.1" "$OUT/$c.1.first" 2>/dev/null; mv "$OUT/$c.1.log" "$OUT/$c.1.first.log" 2>/dev/null
-    _one "$c" "$n"; read -r s2 usd <<< "$(_score "$c" "$n")"
-    if [ -n "$s2" ]; then s="$s2"; runs=$n; cost="$(echo "$cost + ${usd:-0}" | bc)"; fi
+    _one "$c" 2; read -r s2 usd <<< "$(_score "$c" 2)"
+    if [ -n "$s2" ]; then s="$s2"; runs=2; cost="$(echo "$cost + ${usd:-0}" | bc)"; fi
   fi
   if [ -z "$last" ]; then v=new
   elif [ "$(echo "$s >= $last" | bc)" = 1 ]; then v=ok

@@ -73,27 +73,6 @@ yay_docker_state() {
   case "$rc" in 0) echo running ;; 124) echo unresponsive ;; *) echo stopped ;; esac
 }
 
-# yay_home -> where per-machine state lives (the board's sessions, caches), never a repo.
-yay_home() { printf '%s\n' "${YAY_HOME:-$HOME/.yay}"; }
-
-# yay_file_age <file> -> seconds since it changed (very large when it's missing).
-yay_file_age() {
-  local m
-  m="$(stat -f %m "$1" 2>/dev/null || stat -c %Y "$1" 2>/dev/null)" || { echo 999999999; return; }
-  echo $(( $(date +%s) - m ))
-}
-
-# yay_mkdir_lock <dir> [tries]: take an mkdir lock, 0.2 s per try; after <tries> (default
-# 300) the holder is taken as dead and the lock is broken.
-yay_mkdir_lock() {
-  local d="$1" n="${2:-300}" i=0
-  while ! mkdir "$d" 2>/dev/null; do
-    i=$((i + 1))
-    if [ "$i" -ge "$n" ]; then rmdir "$d" 2>/dev/null; i=0; continue; fi
-    sleep 0.2
-  done
-}
-
 # yay_in_list <item> <newline-separated list>: exact line match, no pipe.
 # (`producer | grep -q` can fail under pipefail when grep exits early and the
 # producer gets SIGPIPE, so match against a variable instead.)

@@ -15,7 +15,7 @@ One entry point, so nobody has to remember every skill and its options. This ski
 
 1. `yayh status` (scope, id, stage, next command, title; most urgent first).
 2. Nothing in flight: say so, and offer `/yay:roadmap` (plan the next sprint) or a request in plain words. Point to `docs/yay-workflow.md` for the whole flow, roadmap to release, when the user seems new to it.
-3. Otherwise show the top 5 rows as a short table, with each stage cell marked as "Mark results" says (`${CLAUDE_PLUGIN_ROOT}/reference/reporting.md`), and say what the first one is. When the request was "next", "continue" or "go on", or the top row is this branch's own work (`here`), run it now: hand its `next` command to the Skill tool (or run it with Bash when it's a `git` or `gh` command). Otherwise end with `Next: <the top command>`, and run it if the user says "go". When several items are in flight, mention `yayh board` (or `yayh board --web`) to see and start them all from one place.
+3. Otherwise show the top 5 rows as a short table, with each stage cell marked as "Mark results" says (`${CLAUDE_PLUGIN_ROOT}/reference/reporting.md`), and say what the first one is. When the request was "next", "continue" or "go on", or the top row is this branch's own work (`here`), run it now: hand its `next` command to the Skill tool (or run it with Bash when it's a `git` or `gh` command). Otherwise end with `Next: <the top command>`, and run it if the user says "go".
 
 ## An id
 
@@ -37,7 +37,6 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 | something built or changed: "add…", "make…", "rename…", "build R-12" | `/yay:implement "<requirement>"` or `<id>` (it picks the lane: tiny, or a plan). Add `--explore` when they say "from scratch", "explore first" or "end to end", or ask to compare approaches. |
 | an urgent task off the roadmap written up as a GitHub issue: "create an issue", "open an issue for…", "tạo issue" | `/yay:issue "<their words>"` |
 | to know why something breaks: a symptom, an error, a log | `/yay:debug "<symptom>"` |
-| a whole sprint kept moving, "run sprint 4", "finish the sprint for me" | `yayh session run items --sprint=<n>` (show its list, then `--yes` on their OK): every item at once, stopping only at gates |
 | a bug fixed: a `B-<n>`, or a bug whose cause is already clear | `/yay:fix B-<n>`; an unexplained bug goes to `/yay:debug` first |
 | tests for a behaviour, or failing tests explained | `/yay:test "<behaviour>"` / `--triage` |
 | a browser test for a flow | `/yay:e2e "<flow>"` |
@@ -47,7 +46,7 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 | to submit a theme to the Theme Directory: "review it like the theme team", "Theme Check", a review from themes.trac.wordpress.org | `/yay:wporg-theme` (`--ticket` when they paste one) |
 | what goes in the next release, the changelog | `/yay:changelog --dry-run` |
 | a page showing what a release brings: "what's new page", "release page", "trang giới thiệu bản mới" | `/yay:whats-new <version>` |
-| disk space back from test sites: "clean up test sites", "dọn wp-env", "Docker is too big", "done with this worktree" | `/yay:cleanup` (`--here` for this worktree) |
+| disk space back from test sites: "clean up test sites", "dọn wp-env", "Docker is too big", "done with this worktree" | `/yay:cleanup` (`--here` for this worktree, `--stale` for unused ones) |
 | the docs brought up to date with the code | `/yay:knowledge-update` |
 | the harness updated, "harness is outdated" | `/yay:harness-update` |
 | the machine or repo checked, "is everything installed", a tool or Docker missing | `/yay:setup` (`--check` to only look) |

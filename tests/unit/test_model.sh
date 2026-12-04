@@ -188,11 +188,3 @@ PY
   assert_contains "$out" "step 'scout' names unknown tier 'nope'"
   assert_contains "$out" "sizeBump.L must be a whole number"
 }
-
-test_the_advisor_runs_deep_and_can_be_changed() { # P-13
-  local d; d="$(mktemp -d "$T_TMP/repo.XXXXXX")"; mkdir -p "$d/.yay"; export YAY_REPO="$d"
-  printf '{ "plugin": { "slug": "a" } }\n' > "$d/.yay/config.json"
-  assert_eq '{"model":"opus","effort":"high"}' "$(_r advise)" "deep by default"
-  printf '{ "plugin": { "slug": "a" }, "models": { "steps": { "advise": "balanced" } } }\n' > "$d/.yay/config.json"
-  assert_eq '{"model":"opus","effort":"medium"}' "$(_r advise)" "models.steps.advise changes it"
-}

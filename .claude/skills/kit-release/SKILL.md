@@ -25,11 +25,11 @@ Run every command from the repo root.
 `.claude/skills/kit-release/gate.sh` prints a `tests` and an `evals` line, each `skip` or `run` with the reason.
 
 - **tests `run`:** `./tests/run.sh` (the full suite; about a minute and a half, since only the JSON-backend files run on every engine), and wait. A failure stops the release. **tests `skip`:** the code a version bump can't touch already passed on this machine. Keep the reason for the PR.
-- **evals `run`** (unless `--no-evals`): only the cases the gate names. A case runs when the skill text it covers (its own directory, the skills and agents its tags name, and the references and agents those name as files, `reference/<file>`, `` `<file>` ``, `yay:<agent>`) changed since the version that last scored it in `plugins/yay/evals/scores.tsv`. The costly wporg cases (`OWN_ONLY` in `gate.sh`) cover only their own skill's folder, not the shared references. Run them in the background and wait:
+- **evals `run`** (unless `--no-evals`): only the cases the gate names. A case runs when the skill text it covers (its own directory, the skills and agents its tags name, and the references those mention) changed since the version that last scored it in `plugins/yay/evals/scores.tsv`. Run them in the background and wait:
   ```bash
   .claude/skills/kit-release/evals.sh <the cases from the gate line>
   ```
-  It runs each case once, three at a time. It re-runs a case that scored below its last score once more, and that score is the one that counts: 1 run when it's 0.25 or less below, 2 runs when it's further below. It prints `case, last, score, runs, verdict` per case and the total cost (about $1.20 a case on average: most $0.20–1, `implement-roadmap-item` about $1–2, the wporg cases $2.50–4.50; a case re-run with 2 runs costs about twice its first run). When the gate names more than 10 cases, tell the user the estimate (cases × $1.20, plus re-runs) before starting:
+  It runs each case once, three at a time. It re-runs a case that scored below its last score once more with 2 runs, and that score is the one that counts. It prints `case, last, score, runs, verdict` per case and the total cost (about $0.40 a case, $3 for `implement-roadmap-item`):
   - `drop` (more than 0.25 below its last score): **stop**. Name the cases and point at their transcripts (the path on stderr). The release goes ahead only once the drop is fixed (by `/kit-ship`) or the user says to explain it in the CHANGELOG instead.
   - `lower` (0.25 or less below): doesn't block. Name it in the score log row and the PR.
   - `new`: the case starts its own baseline and never blocks.

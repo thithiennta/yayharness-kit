@@ -164,25 +164,17 @@ yay_worktree_roots() {
 # yay_id_lock / yay_id_unlock: a repo-wide lock (shared by all worktrees) so two
 # agents creating artifacts at once can't take the same id. Stale after 60s.
 yay_id_lock() {
-  local d
+  local d i=0
   d="$(git -C "$(yay_repo_root)" rev-parse --git-common-dir 2>/dev/null)" || return 0
   case "$d" in /*) ;; *) d="$(yay_repo_root)/$d" ;; esac
   YAY_ID_LOCK="$d/yay-id.lock"
-  yay_mkdir_lock "$YAY_ID_LOCK"
+  while ! mkdir "$YAY_ID_LOCK" 2>/dev/null; do
+    i=$((i + 1))
+    if [ "$i" -ge 300 ]; then rmdir "$YAY_ID_LOCK" 2>/dev/null; i=0; continue; fi
+    sleep 0.2
+  done
 }
 yay_id_unlock() { [ -z "${YAY_ID_LOCK:-}" ] || rmdir "$YAY_ID_LOCK" 2>/dev/null; YAY_ID_LOCK=""; }
-
-# yay_worktree_of <branch> [dir] -> the checkout that has the branch, or nothing.
-yay_worktree_of() {
-  git -C "${2:-$(yay_repo_root)}" worktree list --porcelain | awk -v b="refs/heads/$1" '/^worktree /{p=substr($0,10)} $0=="branch " b && w == "" {w=p} END {print w}'
-}
-
-# yay_main_checkout [dir] -> the main checkout of the repo dir is in (a worktree's too).
-yay_main_checkout() {
-  local d="${1:-$(yay_repo_root)}" common
-  common="$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 1
-  case "$common" in */.git) (cd "${common%/.git}" && pwd -P) ;; *) (cd "$(git -C "$d" rev-parse --show-toplevel)" && pwd -P) ;; esac
-}
 
 yay_worktree_path() { printf '%s/.claude/worktrees/%s\n' "$(yay_repo_root)" "$1"; }
 
@@ -192,7 +184,7 @@ yay_worktree_create() {
   local branch="$1" from="${2:-}" slug path existing
   slug="${branch#*/}"
   path="$(yay_worktree_path "$slug")"
-  existing="$(yay_worktree_of "$branch")"
+  existing="$(yay_git worktree list --porcelain | awk -v b="refs/heads/$branch" '/^worktree /{p=substr($0,10)} $0=="branch " b && w == "" {w=p} END {print w}')"
   if [ -n "$existing" ]; then printf '%s\n' "$existing"; return; fi
   [ -n "$from" ] || from="$(yay_base_branch)"
   mkdir -p "$(dirname "$path")"

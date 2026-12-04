@@ -36,10 +36,6 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/links.sh"
 . "$YAY_LIB_DIR/flow.sh"
 . "$YAY_LIB_DIR/cleanup.sh"
-. "$YAY_LIB_DIR/board.sh"
-. "$YAY_LIB_DIR/session.sh"
-. "$YAY_LIB_DIR/orchestrate.sh"
-. "$YAY_LIB_DIR/run.sh"
 
 usage() {
   cat <<'EOF'
@@ -54,67 +50,6 @@ Where am I (all work in flight, every worktree)
                                    scope: here (this branch) | active | slipped | bug | sprint | plan | brainstorm
   next [ID]                        the one command that moves ID (R/P/BS/B/UX-n) forward; with no ID,
                                    this branch's work or the most urgent item; exit 3 when nothing is left
-
-  board [--repos=all|a,b]          the board in the terminal: fzf list with a preview (Enter starts or jumps to the
-                                   item's Claude session, ctrl-o opens its PR), or a numbered menu without fzf
-  board --web [--port=4387]        the board in the browser on 127.0.0.1 (prints the link with its token): a card per
-                                   plugin and a needs-you rail; anyone on it can start, open and stop sessions
-  board --web --install|--uninstall
-                                   always on: a launchd agent starts it at login with a kept token (one link);
-                                   --uninstall removes the agent and the token
-  board --web --phone              also serve it through Tailscale to your own devices (phone): prints an
-                                   https://<this-mac>.ts.net link; needs Tailscale signed in on both
-  board … --repo=<slug|path>       open that plugin (a path, or a plugin next to this or the last one). Runs from
-                                   anywhere: outside a plugin repo it opens the last one the board opened
-  board repos                      this repo and its harnessed peers (R slug name path capacity current) and their
-                                   sprints (S slug n start end)
-  board data [--repos=all|a,b] [--refresh]
-                                   this repo's items (and the sibling plugins asked for): repo, sprint, id, stage,
-                                   size, title, next, pr, ci, owner, session, target, prstate, ask, since, active, claim,
-                                   mine (yes: you claimed it, pr: your open PR names it), prby (a teammate's open PR on it), more (other open PRs naming it), rank (its place in the roadmap files), docs (its brief, brainstorm, bug and plans as kind:id:github-url), base (the merged branch its open PR still targets) (TSV; PRs,
-                                   CI and claims cached 120 s)
-  board behind                     plugins whose base branch checkout is behind origin: slug, base, commits (TSV;
-                                   fetched by board data every 120 s)
-  board pull <slug>                fast-forward that plugin's base branch checkout from origin (clean checkout only)
-  board retarget <slug> <pr>       move an open PR whose base branch merged onto the repo's base branch
-
-  session start|jump|stop <id> [--repo=<slug>] [--yes] [--force] [--replace]
-                                   a tmux session yay-<slug>-<id> (window <slug>/<id>) running Claude on the item's
-                                   next command in its checkout; start jumps when it's already open (--replace closes
-                                   it and starts the next step in a new session); stop needs --yes
-                                   start claims the item on origin (yay/claim/<id>/<login>) and refuses one a
-                                   teammate claimed unless --force; YAY_BOARD_CLAIM=0 turns claims off
-  session unclaim <id> [--repo=<slug>]
-                                   release your claim on the item
-                                   YAY_REMOTE_CONTROL=1 starts it with --remote-control <slug>/<id>
-  session queue [<id>...] [--repo=<slug>]
-                                   queue items (or list the queue) and start them while fewer than
-                                   the limit work; a session waiting for you frees its slot
-  session unqueue|drain|slots      take one out / start what fits now / "slots working max"
-  session max [<n>]                how many sessions may work at once on this machine (default 3; saved in
-                                   ~/.yay; YAY_MAX_SESSIONS overrides it)
-  session rule <stage> <pr> <session> [tries] | session rules
-                                   the orchestrator's next action for an item in that state: "action auto|gate|advice
-                                   why", from reference/orchestration.md (rules: the whole table, TSV)
-  session list                     tracked Claude sessions: session, repo, item, state, pane, updated, note, since, active, slug (TSV)
-  session run brainstorm|plan|build|items --sprint=<n>|--target=<v> [--repo=<slug>] [--yes]
-                                   run the sprint's (or target's) items one at a time, each in its board session:
-                                   one step each (brainstorm, plan, build) or every step left (items), in depends
-                                   order; prints item, skip (a teammate's claim or PR, a session open here) and
-                                   chain lines (TSV); --yes starts the loop in tmux session yay-run (one per machine).
-                                   It waits for you when an item asks or stops short; an item depending on one with
-                                   an open PR builds on that PR's branch. items is the orchestrator: every item at
-                                   once (up to session max), each step chosen by reference/orchestration.md, until its
-                                   PR is ready to merge; it stops only at gates. With a run of the same plugin and
-                                   mode going, --yes adds the items it doesn't have yet (prints added scope)
-  session run add --sprint=<n>|--target=<v> [--yes]
-                                   add a sprint's (or target's) items to the run going, in its mode
-  session run --status             ~/.yay/run.tsv (run slug repo mode scope started; item id state reason from
-                                   [tries step stamp artifact advised]), last id time action reason per item, live yes|no
-  session run --log [--id=<R-n>]   the run's journal: time id stage pr session action kind(auto|gate|advice) reason
-  session run --stop|--skip[=<id>]|--continue
-                                   end the loop (the item sessions stay) / skip a waiting item / restart the loop
-  session run --loop|--tick        internal: the loop, one pass of it
 
   doctor                           is this machine and repo ready? status, check, detail, fix (TSV; exit 1 on a fail)
   lessons add "<what>" [kind=hook|review|blocked|env|plan|retry|kit|correction] [from=<id>]
@@ -186,8 +121,6 @@ Artifacts (brainstorms, plans, bugs, backlog)
   plan tick <plan> <T<n>> [--undo] tick a task's checkbox
   plan check <plan>                structure errors and warnings (exit 1 on errors)
   plan ready <plan>                plan check, then status ready unless it found an error (exit 1)
-  plan accept <plan>               a person accepts it: plan ready's gate, then accepted: <date> <login>
-                                   (yayh session run builds only accepted plans)
   plan done <plan> [--no-commit]   status done, the roadmap item's built date when it's its last open plan,
                                    commit "docs(plan): P-<n> complete"
   brainstorm check <BS-n>          sections, a direction, discarded ideas, no task list (exit 1 on errors)
@@ -238,7 +171,6 @@ Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
   roadmap list [--status=s] [--sprint=n|later] [--target=x.y.z]
                                    id, status, size, section, title (TSV)
   roadmap get <R-n> <key>          one bullet's value
-  roadmap repo <R-n>               where the item's plan, branch and PR live: its - repo: plugin, else this repo
   roadmap set <R-n> <key> <value>  replace or add a bullet (status and target are validated;
                                    target none removes it)
   roadmap add "<title>" [sprint=n|later] [size=S|M|L] [target=x.y.z] [why=…] [acceptance=…] [key=value…]
@@ -255,7 +187,7 @@ Roadmap (docs/roadmap/: README.md + one file per sprint; or one docs/roadmap.md)
   roadmap close <n> [--dry-run]    close Sprint n: its items (done|open|dropped), planned vs done dev-days,
                                    velocity and the lessons dated in it; writes a Closed: line and the velocity
   roadmap velocity                 dev-days done per closed sprint: last, average of the last 3, count
-  roadmap peers                    sibling plugin folders and the themes next to them (dir, name, slug, harnessed, path)
+  roadmap peers                    sibling plugin folders (dir, name, slug, harnessed, path)
   roadmap queue R-n|P-n...
                                    build order: id, stage, artifact, after, waits, title
 
@@ -316,9 +248,6 @@ Work on a branch (/yay:implement, /yay:fix)
   pr open <P-n|B-n|-> --title="<title>" --body-file=<file> [--draft] [--base=<branch>]
                                    push, open the PR assigned to you, record pr: on the artifact (committed and
                                    pushed). No origin or gh: prints the commands (skipped, command lines)
-  pr comments <n> [--since=<ISO time>]
-                                   the PR's comments, reviews and review comments, oldest first: author
-                                   kind(bot|human) where(path:line|review|-) created body (first line, TSV)
 
 Commands and debugging
   run <name> [version=x] [edition=y]
@@ -524,9 +453,8 @@ case "$cmd" in
       check) [ $# -eq 1 ] || yay_die "usage: yayh plan check <plan>"; yay_plan_check "$1" ;;
       risk) [ $# -ge 1 ] && [ $# -le 2 ] || yay_die "usage: yayh plan risk <plan> [T<n>]"; yay_plan_risk "$@" ;;
       ready) [ $# -eq 1 ] || yay_die "usage: yayh plan ready <plan>"; yay_plan_ready "$1" ;;
-      accept) [ $# -eq 1 ] || yay_die "usage: yayh plan accept <plan>"; yay_plan_accept "$1" ;;
       done) [ $# -ge 1 ] || yay_die "usage: yayh plan done <plan> [--no-commit]"; yay_plan_done "$@" ;;
-      *) yay_die "usage: yayh plan tasks|tick|check|ready|accept|done|risk" ;;
+      *) yay_die "usage: yayh plan tasks|tick|check|ready|done|risk" ;;
     esac ;;
   brainstorm)
     sub="${1:-}"; shift || true
@@ -571,22 +499,6 @@ case "$cmd" in
       *) yay_die "usage: yayh lessons add|list" ;;
     esac ;;
   status) yay_status "$@" ;;
-  board)
-    sub="${1:-}"; shift || true
-    case "$sub" in
-      data) yay_board_data "$@" ;;
-      lines) _yay_board_lines "$@" ;;
-      repos) yay_board_repos_meta ;;
-      behind) yay_board_behind ;;
-      pull) [ $# -eq 1 ] || yay_die "usage: yayh board pull <slug>"; yay_board_pull "$1" ;;
-      preview) [ $# -eq 2 ] || yay_die "usage: yayh board preview <slug> <id>"; yay_board_preview "$1" "$2" ;;
-      pr) [ $# -eq 2 ] || yay_die "usage: yayh board pr <slug> <pr>"; yay_board_pr "$1" "$2" ;;
-      retarget) case "$#:${2:-}" in 2:*[!0-9]*|2:) yay_die "usage: yayh board retarget <slug> <pr>" ;; 2:*) yay_board_retarget "$1" "$2" ;; *) yay_die "usage: yayh board retarget <slug> <pr>" ;; esac ;;
-      "") yay_board "$@" ;;
-      --*) yay_board "$sub" "$@" ;;
-      *) yay_die "usage: yayh board [--web] [--repo=<slug|path>] [--repos=all|a,b] | board data [--repos=all|a,b] [--refresh]" ;;
-    esac ;;
-  session) yay_session "$@" ;;
   cleanup) yay_cleanup "$@" ;;
   next) [ $# -le 2 ] || yay_die "usage: yayh next [ID] [--today=YYYY-MM-DD]"; yay_next "$@" ;;
   roadmap)
@@ -597,7 +509,6 @@ case "$cmd" in
       evidence) yay_roadmap_evidence ;;
       list) yay_roadmap_list "$@" ;;
       get) [ $# -eq 2 ] || yay_die "usage: yayh roadmap get <R-n> <key>"; yay_roadmap_get "$1" "$2" ;;
-      repo) [ $# -eq 1 ] || yay_die "usage: yayh roadmap repo <R-n>"; yay_roadmap_code_repo "$1" ;;
       set) [ $# -eq 3 ] || yay_die "usage: yayh roadmap set <R-n> <key> <value>"; yay_roadmap_set "$1" "$2" "$3" ;;
       add) [ $# -ge 1 ] || yay_die "usage: yayh roadmap add \"<title>\" [sprint=n|later] [key=value...]"; yay_roadmap_add "$@" ;;
       move) [ $# -eq 2 ] || yay_die "usage: yayh roadmap move <R-n> <n|later>"; yay_roadmap_move "$1" "$2" ;;
@@ -662,8 +573,7 @@ case "$cmd" in
   start) yay_start "$@" ;;
   check) yay_check "$@" ;;
   pr)
-    case "${1:-}" in open) shift; yay_pr_open "$@" ;; comments) shift; yay_pr_comments "$@" ;;
-      *) yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>] | pr comments <n> [--since=]" ;; esac ;;
+    case "${1:-}" in open) shift; yay_pr_open "$@" ;; *) yay_die "usage: yayh pr open <P-n|B-n|-> --title=\"<title>\" --body-file=<file> [--draft] [--base=<branch>]" ;; esac ;;
   changelog)
     sub="${1:-}"; shift || true
     case "$sub" in
