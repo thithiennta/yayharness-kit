@@ -68,18 +68,15 @@ _yay_session_select() {
 }
 
 # _yay_session_show <tmux session>: outside tmux (the web board), bring the item's tmux session up in
-# iTerm2: its window when one is attached, else a new one running tmux -CC attach. Prints "shown iterm2",
+# iTerm2: a new window running tmux -CC attach -d, in front (an attached one's old window closes). Prints "shown iterm2",
 # or "attach <cmd>" when it can't (no iTerm2, or YAY_OPEN_TERMINAL=0).
 _yay_session_show() {
   local attach="tmux -CC attach -t $1"
   if [ "${YAY_OPEN_TERMINAL:-1}" != 0 ] && command -v osascript >/dev/null 2>&1 && [ -d /Applications/iTerm.app ]; then
-    if [ -n "$(tmux list-clients -t "$1" 2>/dev/null)" ]; then
-      osascript -e 'tell application "iTerm2" to activate' >/dev/null 2>&1 && { printf 'shown\titerm2\n'; return; }
-    else
-      # iTerm2 runs the command without a shell or PATH: give tmux by its full path.
-      osascript -e 'tell application "iTerm2"' -e "create window with default profile command \"$(command -v tmux) -CC attach -t $1\"" -e 'activate' -e 'end tell' >/dev/null 2>&1 \
-        && { printf 'shown\titerm2\n'; return; }
-    fi
+    # iTerm2 can only bring itself up, not one tmux session's window: -d closes the window an attached
+    # one has (Claude keeps running) and opens it again in front. No shell or PATH there: tmux's full path.
+    osascript -e 'tell application "iTerm2"' -e "create window with default profile command \"$(command -v tmux) -CC attach -d -t $1\"" -e 'activate' -e 'end tell' >/dev/null 2>&1 \
+      && { printf 'shown\titerm2\n'; return; }
   fi
   printf 'attach\t%s\n' "$attach"
 }
