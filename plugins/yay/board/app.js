@@ -189,7 +189,9 @@ const CIS = { pass: "Checks passing", fail: "Checks failing", pending: "Checks r
 const prChip = (it) => {
   if (!it.pr || it.pr === "-") return "";
   const st = PRS[it.prstate] ? it.prstate : "open", c = CIS[it.ci] && /^(open|draft)$/.test(st) ? it.ci : "";
-  return `<span class="prc ${esc(st)}${c ? " ci-" + c : ""}" title="${esc(`Pull request #${it.pr}: ${PRS[st].toLowerCase()}${c ? ", " + CIS[c].toLowerCase() : ""}`)}">${c ? ic[c] : ""}#${esc(it.pr)}</span>`
+  // A click opens it on GitHub (the row's own click opens the drawer, not a link).
+  const web = (docsOf(it).find((d) => d.kind === "web") || {}).url, tag = web ? "a" : "span";
+  return `<${tag} class="prc ${esc(st)}${c ? " ci-" + c : ""}"${web ? ` href="${esc(`${web}/pull/${encodeURIComponent(it.pr)}`)}" target="_blank" rel="noopener"` : ""} title="${esc(`Pull request #${it.pr}: ${PRS[st].toLowerCase()}${c ? ", " + CIS[c].toLowerCase() : ""}${web ? ". Open on GitHub" : ""}`)}">${c ? ic[c] : ""}#${esc(it.pr)}</${tag}>`
     + (it.more && it.more !== "-" ? `<span class="prmore" title="More open pull requests name this item">+${esc(it.more)}</span>` : "");
 };
 // Where the item is, in grey: the columns' words. Colour is only for what it needs (its dot and why).
