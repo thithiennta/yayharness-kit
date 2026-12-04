@@ -73,7 +73,7 @@ Done means:
   - Unit tests with a stubbed `gh`: each state, a merged PR (done), offline (unknown), and `yayh next P-3` with a done plan and an open PR.
   - Files: `plugins/yay/lib/roadmap.sh`, `plugins/yay/lib/status.sh`, `plugins/yay/lib/flow.sh`, `tests/unit/test_status.sh`, `tests/unit/test_roadmap.sh`
 
-- [ ] T5 **The run follows them** in `plugins/yay/lib/run.sh`, `plugins/yay/lib/session.sh` [size: M] [after: T4] [risk: 2]
+- [x] T5 **The run follows them** in `plugins/yay/lib/run.sh`, `plugins/yay/lib/session.sh` [size: M] [after: T4] [risk: 2]
   - **Session folder.** `_yay_session_dir` uses `yay_roadmap_code_repo` for plan and build steps: brainstorm in the home repo, plan and build in the code repo or its worktree.
   - **Launch.** `_yay_session_launch` resolves the next step with `YAY_REPO=<home>`. The tmux session name stays `<home slug>-R-<n>`.
   - **Tick.** An item at stage `implement` whose plan is not accepted waits with the reason "accept P-<m>: yayh plan accept P-<m>". The check is in `yay_run_tick` before `_yay_run_start` (`lib/run.sh:94,101`).

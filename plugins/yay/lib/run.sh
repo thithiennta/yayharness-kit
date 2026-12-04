@@ -32,7 +32,26 @@ _yay_run_rank() {
 
 # _yay_run_open_pr <prs> <id> -> "branch number" of an open or draft PR naming the item, or nothing.
 _yay_run_open_pr() {
-  printf '%s\n' "$1" | awk -F '\t' -v OFS='\t' -v i="$2" '($5 == "open" || $5 == "draft") && index("," $6 ",", "," i ",") && $1 ~ /^[A-Za-z0-9._\/-]+$/ { print $1, $2; exit }'
+  printf '%s\n' "$1" | awk -F '\t' -v OFS='\t' -v i="$2" '($5 == "open" || $5 == "draft") && (index("," $6 ",", "," i ",") || index("," $8 ",", "," i ",")) && $1 ~ /^[A-Za-z0-9._\/-]+$/ { print $1, $2; exit }'
+}
+
+# _yay_run_item_pr <repo> <id> -> "branch number" of the item's open PR, in the repo its code lives in
+# (- repo:, where the PR names it <slug>:R-<n>), or nothing.
+_yay_run_item_pr() {
+  local c; c="$(YAY_REPO="$1" yay_roadmap_code_repo "$2" 2>/dev/null || echo "$1")"
+  if [ "$c" = "$(cd "$1" && pwd -P)" ]; then _yay_run_open_pr "$(_yay_board_prs "$1" || true)" "$2"
+  else _yay_run_open_pr "$(_yay_board_prs "$c" || true)" "$(yay_plugin_slug "$1"):$2"; fi
+}
+
+# _yay_run_unaccepted <repo> <id> -> the plan a build would start from when no person accepted it yet, else
+# nothing. Only a person accepts a plan (yayh plan accept): the run never builds one on its own say-so.
+_yay_run_unaccepted() {
+  local row c f
+  row="$(YAY_REPO="$1" yay_roadmap_queue "$2" 2>/dev/null | sed -n 1p)"
+  [ "$(printf '%s' "$row" | cut -f2)" = implement ] || return 0
+  c="$(YAY_REPO="$1" yay_roadmap_code_repo "$2" 2>/dev/null || echo "$1")"
+  f="$(YAY_REPO="$c" yay_artifact_resolve "$(printf '%s' "$row" | cut -f3)" 2>/dev/null)" || return 0
+  yay_plan_accepted "$c/$f" || printf '%s' "$row" | cut -f3
 }
 
 # _yay_run_fresh <repo> <cache ext> <fn> -> what the board read in the last 2 minutes, else <fn> <repo>.
@@ -114,6 +133,8 @@ _yay_run_start() {
     [ -n "$(_yay_run_open_pr "$prs" "$d")" ] || { need="$d"; break; }
   done
   if [ -n "$need" ]; then _yay_run_set "$id" waiting "needs $need first"; return 0; fi
+  need="$(_yay_run_unaccepted "$repo" "$id")"
+  if [ -n "$need" ]; then _yay_run_set "$id" waiting "accept $need: yayh plan accept $need"; return 0; fi
   # A session the run didn't start (opened from the board): follow it rather than replace it.
   if [ "$6" = - ] && _yay_session_window "$slug/$id"; then _yay_run_set "$id" running - "$4"; return 0; fi
   cmd="$(_yay_run_cmd "$repo" "$id" "$prs")"
@@ -147,7 +168,7 @@ EOT
     # Done once the step's goal is reached and its session stopped; a build also needs its PR open.
     if [ "$r" -ge "$goal" ]; then
       case "$sess" in idle*|gone)
-        if [ "$goal" -lt 4 ] || ! yay_gh_logged_in || [ -n "$(_yay_run_open_pr "$(_yay_board_prs "$repo" || true)" "$id")" ]; then _yay_run_set "$id" done -; continue; fi
+        if [ "$goal" -lt 4 ] || ! yay_gh_logged_in || [ -n "$(_yay_run_item_pr "$repo" "$id")" ]; then _yay_run_set "$id" done -; continue; fi
         _yay_run_set "$id" waiting "no PR open for it yet: open its session and see"; return 0 ;;
       esac
     elif [ "$state" = todo ] || [ "$from" = - ]; then _yay_run_start "$repo" "$slug" "$id" "$r" "$waits" "$from" "$mode"; return 0

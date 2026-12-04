@@ -20,12 +20,19 @@ _yay_session_repo() {
   yay_die "no harnessed plugin named '$want' next to this repo"
 }
 
-# _yay_session_dir <repo> <id> -> the worktree of the item's branch, else the repo.
+# _yay_session_dir <repo> <id> -> the worktree of the item's branch, else the repo. An item whose code lives
+# in another plugin (- repo:) is brainstormed and planned here, and built in that repo.
 _yay_session_dir() {
-  local repo="$1" id="$2" br
-  br="$(YAY_REPO="$repo" _yay_st_arts 2>/dev/null | awk -F '\t' -v i="$id" '
+  local repo="$1" id="$2" br c q="$2"
+  case "$id" in R-[0-9]*)
+    c="$(YAY_REPO="$repo" yay_roadmap_code_repo "$id" 2>/dev/null || true)"
+    if [ -n "$c" ] && [ "$c" != "$(cd "$repo" && pwd -P)" ]; then
+      case "$(YAY_REPO="$repo" yay_roadmap_queue "$id" 2>/dev/null | sed -n 1p | cut -f2)" in implement|continue|review) q="$(yay_plugin_slug "$repo"):$id"; repo="$c" ;; *) printf '%s\n' "$repo"; return ;; esac
+    fi ;;
+  esac
+  br="$(YAY_REPO="$repo" _yay_st_arts 2>/dev/null | awk -F '\t' -v i="$id" -v q="$q" '
     $2 == i && $6 != "-" { print $6; exit }
-    ($4 == i || $5 == i) && $1 == "plan" && $3 != "dropped" && $6 != "-" { p = $6 }
+    ($4 == i || $4 == q || $5 == i) && $1 == "plan" && $3 != "dropped" && $6 != "-" { p = $6 }
     END { if (p != "") print p }' | sed -n 1p)"
   if [ -n "$br" ]; then
     local wt; wt="$(yay_worktree_of "$br" "$repo")"
