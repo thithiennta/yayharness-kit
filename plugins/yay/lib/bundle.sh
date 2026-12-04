@@ -297,7 +297,7 @@ _yay_ui_site_up() {
     for (const k of ["plugins", "themes"]) c[k] = (c[k] || []).filter(p => !/^\.\.?(\/|$)/.test(p) && !String(p).endsWith("/" + f));
     delete c.lifecycleScripts; delete c.env;
     c.port = Number(process.env.PORT); c.testsEnvironment = false;
-    c.config = Object.assign({}, c.config, { WP_DEBUG: true, WP_DEBUG_LOG: true, WP_DEBUG_DISPLAY: false });
+    c.config = Object.assign({ WP_MEMORY_LIMIT: "256M" }, c.config, { WP_DEBUG: true, WP_DEBUG_LOG: true, WP_DEBUG_DISPLAY: false });
     if (process.env.YAY_UI_THEMES) c.themes = c.themes.concat(process.env.YAY_UI_THEMES.split(","));
     fs.writeFileSync(process.env.SITE + "/.wp-env.json", JSON.stringify(c, null, 2));
   ' || { printf 'FAIL\t%s\tcannot write the release site config from %s\n' "$label" "$e2e/.wp-env.json"; return 1; }
