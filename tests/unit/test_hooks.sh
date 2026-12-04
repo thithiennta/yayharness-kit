@@ -349,6 +349,9 @@ test_session_track_a_question_waits_and_shows_what_it_asks() {
     {question:"Phone?",options:[{label:"Later"},{label:"Now"}]}]}}')"
   printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
   assert_eq "waiting	Which \"way\"? Shared core / Web only (+1 more)" "$(cut -f8,10 "$f")"
+  p="$(jq -nc --arg c "$r" '{session_id:"s6",cwd:$c,hook_event_name:"Notification",notification_type:"permission_prompt",message:"Claude needs your permission"}')"
+  printf '%s' "$p" | CLAUDE_PLUGIN_ROOT="$KIT" "$H/session-track.sh"
+  assert_eq "waiting	Which \"way\"? Shared core / Web only (+1 more)" "$(cut -f8,10 "$f")" "the question's own notice keeps the question"
   _track "$r" s6 PostToolUse
   assert_eq "running	-" "$(cut -f8,10 "$f")" "answered: back to work, question cleared"
   p="$(jq -nc --arg c "$r" '{session_id:"s6",cwd:$c,hook_event_name:"Notification",notification_type:"permission_prompt",message:"Claude needs your permission to use Bash"}')"
