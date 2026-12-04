@@ -7,7 +7,7 @@ roadmap:
 design:
 type: feat
 branch: feat/p-14-release-page-with-storefront-setting-and-befo
-pr:
+pr: 128
 editions: [free, pro]
 created: 2026-12-04
 ---
