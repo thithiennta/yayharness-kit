@@ -1,7 +1,7 @@
 ---
 name: plan
 description: Write or review a Yay plugin implementation plan. Use when the user says "plan this", "write a plan", "break this down", "review the plan", before any non-trivial change, or when /yay:fix escalates. Turns a decided brainstorm, roadmap item, bug or request into docs/plans/ P-<n>: ordered tasks naming their files, sizes and dependencies, and Verify checks. --check reviews one.
-argument-hint: "<topic|BS-<n>|R-<n>|B-<n>|UX-<n>|P-<n>> [--from=<id>] [--check] [--split] [--type=feat|fix|chore|refactor|perf] [--commit]"
+argument-hint: "<topic|BS-<n>|R-<n>|B-<n>|UX-<n>|P-<n>> [--from=<id>] [--check] [--split]"
 allowed-tools: Bash(yayh *), Bash(git *), Read, Grep, Glob, Write, Edit, AskUserQuestion
 ---
 
@@ -9,7 +9,7 @@ allowed-tools: Bash(yayh *), Bash(git *), Read, Grep, Glob, Write, Edit, AskUser
 
 Arguments: `$ARGUMENTS`
 
-Converge: turn a chosen direction into work someone can build without deciding anything new: what, where, in what order, and how we know it's done. Writes only the plan file (new, or `P-<n>` not yet `in-progress`), no code. `--split`: over about 8 tasks or unrelated areas, one plan per shippable slice. `--type`: branch type for `/yay:implement` (default `feat`, `fix` for bugs). `--commit`: commit the plan on a non-base branch.
+Converge: turn a chosen direction into work someone can build without deciding anything new: what, where, in what order, and how we know it's done. Writes only the plan file (new, or `P-<n>` not yet `in-progress`), no code. `--split`: over about 8 tasks or unrelated areas, one plan per shippable slice. The branch type for `/yay:implement` is `feat`, `fix` for bugs, or `refactor`/`chore`/`perf` when the work plainly is one. Commit the plan only when the user asks, on a non-base branch.
 
 1. **Context.** `yayh artifact context <id>`, then decide what you're building:
    - **Brainstorm** not `decided`: one AskUserQuestion with its Direction first "(Recommended)" and the brainstorm's proof for it and against the others (`asking.md`), then `yayh artifact decide <BS-n> "<name>"`. "Don't ask": plan its Direction and say so.

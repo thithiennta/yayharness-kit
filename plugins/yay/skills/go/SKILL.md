@@ -34,7 +34,7 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 | options for an idea, "how should we…" | `/yay:brainstorm "<topic>"` (`--from=R-<n>` when it names an item) |
 | a design for a screen, modal or email | `/yay:design "<topic>"` |
 | a plan, "break this down" | `/yay:plan "<topic>"` or `--from=<id>` |
-| something built or changed: "add…", "make…", "rename…", "build R-12" | `/yay:implement "<requirement>"` or `<id>` (it picks the lane: tiny, or a plan). Add `--explore` when they say "from scratch", "explore first" or "end to end", or ask to compare approaches. |
+| something built or changed: "add…", "make…", "rename…", "build R-12" | `/yay:implement "<requirement>"` or `<id>` (it picks the lane: tiny, or a plan). When they say "from scratch", "explore first" or "end to end", or ask to compare approaches, pass that on in the request: it explores first. |
 | an urgent task off the roadmap written up as a GitHub issue: "create an issue", "open an issue for…", "tạo issue" | `/yay:issue "<their words>"` |
 | to know why something breaks: a symptom, an error, a log | `/yay:debug "<symptom>"` |
 | a bug fixed: a `B-<n>`, or a bug whose cause is already clear | `/yay:fix B-<n>`; an unexplained bug goes to `/yay:debug` first |
@@ -46,7 +46,7 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 | to submit a theme to the Theme Directory: "review it like the theme team", "Theme Check", a review from themes.trac.wordpress.org | `/yay:wporg-theme` (`--ticket` when they paste one) |
 | what goes in the next release, the changelog | `/yay:changelog --dry-run` |
 | a page showing what a release brings: "what's new page", "release page", "trang giới thiệu bản mới" | `/yay:whats-new <version>` |
-| disk space back from test sites: "clean up test sites", "dọn wp-env", "Docker is too big", "done with this worktree" | `/yay:cleanup` (`--here` for this worktree, `--stale` for unused ones) |
+| disk space back from test sites: "clean up test sites", "dọn wp-env", "Docker is too big", "done with this worktree" | `/yay:cleanup` (`--here` for this worktree) |
 | the docs brought up to date with the code | `/yay:knowledge-update` |
 | the harness updated, "harness is outdated" | `/yay:harness-update` |
 | the machine or repo checked, "is everything installed", a tool or Docker missing | `/yay:setup` (`--check` to only look) |

@@ -1,7 +1,7 @@
 ---
 name: release
 description: Build, check and release a Yay plugin, ending in a bundle to send. Use when the user says "release", "cut a release", "ship 1.4.0", "tag the release", "hotfix release", "build the zip", "package it", "make a build for QA", "send a test build", or "check the zip". Covers the release PR, a QA test bundle (--bundle), tagging after merge (--tag-only) and patch releases (--hotfix).
-argument-hint: "[major|minor|patch|x.y.z] [--bundle] [--edition=<name>|all] [--wp-tested=X.Y] [--wc-tested=X.Y] [--hotfix] [--tag-only] [--date=YYYY-MM-DD] [--no-build] [--no-ui] [--wporg] [--keep-site] [--dry-run] [--no-pr|--no-push] [--push-tag] [--draft]"
+argument-hint: "[major|minor|patch|x.y.z] [--bundle] [--wp-tested=X.Y] [--wc-tested=X.Y] [--hotfix] [--tag-only] [--wporg] [--dry-run]"
 allowed-tools: Bash, Read, Write, Edit, AskUserQuestion
 ---
 
@@ -30,18 +30,13 @@ Git rules are in `${CLAUDE_PLUGIN_ROOT}/reference/git-conventions.md`. Only this
 |---|---|
 | `major\|minor\|patch\|x.y.z` | The bump. Default: `yayh changelog suggest`. With `none`, there's nothing to release. |
 | `--bundle` | Make a test bundle for QA instead of releasing. See `reference/release-modes.md`. |
-| `--edition=<e>\|all` | Editions to build (default `all`, from `yayh config get editions`). |
 | `--wp-tested=X.Y` / `--wc-tested=X.Y` | Update "Tested up to" and "WC tested up to" (`yayh version tested`). Without them, keep the current values, and mention them if they look stale. |
 | `--hotfix` | Release a patch from the current `hotfix/*` branch (made by `/yay:fix --hotfix`), tag it there, and open the merge-back PR. |
 | `--tag-only` | After the release PR has merged: tag the base branch's released commit and rebuild the final bundle from the tag. |
-| `--date=YYYY-MM-DD` | Changelog date (default today). |
-| `--no-build` | Skip `commands.build` (the assets are already built): only package and check. |
-| `--no-ui` | Skip the automatic plugins-page check. A release then asks you to confirm that you checked it by hand. |
 | `--wporg` | After the UI check, pre-review the WordPress.org zip with `/yay:wporg` and put the report in the bundle. An upload blocker stops the release. |
-| `--keep-site` | Leave the UI check's site running afterwards, to look around (`admin` / `password`). `yayh release ui-stop` stops it. |
 | `--dry-run` | Show the version, the changelog, the version-file changes, the release checks and the build plan. Change nothing. |
-| `--no-pr`, `--no-push`, `--draft` | As in `/yay:implement`: the release branch is pushed and its PR opened by default. `--no-pr` keeps it local and prints the commands. |
-| `--push-tag` | Also push the tag (`--tag-only`, `--hotfix`). Without it the tag stays local and the report prints `git push origin <tag>`. Local tags are made without asking. |
+
+Every edition is built (`yayh config get editions`), today is the changelog date, and the release branch is pushed and its PR opened. Tags are made locally without asking and never pushed: the report prints `git push origin <tag>`. When the user says the assets are already built, skip `commands.build`; when they want to look around the UI check's site, keep it (`--keep`, `admin` / `password`; `yayh release ui-stop` stops it).
 
 ## Build the bundle
 
@@ -49,13 +44,13 @@ Every mode uses this. It needs a version `v` (the version the zips carry) and a 
 
 1. **Config.** `yayh config get commands.package` and `yayh config get package.output` must both be set. If one is missing, stop and say which key to add, with a suggestion based on `scripts/`, `bin/`, or the `package.json`/`composer.json` scripts. Note `git status --porcelain`, so you can tell afterwards what the build changed.
 2. **For each edition** `e`:
-   1. Unless `--no-build`, run `yayh run build edition=<e>`. If dependencies are missing, run `yayh run install` once.
+   1. Run `yayh run build edition=<e>` (unless the user said the assets are already built). If dependencies are missing, run `yayh run install` once.
    2. `yayh run package version=<v> edition=<e>`.
    3. `zip="$(yayh build zip edition=<e> version=<v>)"`. If it's empty, the package command didn't produce what `package.output` describes; report both.
    4. `yayh build check "$zip" edition=<e> version=<v>`. This checks for one top folder, no dev files, no forbidden paths for the edition, the right version header and Stable tag, PHP that parses, and the repo's `checks`. Any FAIL means the build is **not shippable**: stop and say what to fix. A dev file means fixing the package script's excludes or `.distignore`. Forbidden paths mean fixing the edition strip step. A version mismatch means fixing `versionFiles`. Never fix a check by editing the zip. WARN lines are judgment calls; a legitimate one is silenced with `package.allow`.
    5. `yayh release size "$zip" edition=<e> version=<b>`. Keep any `UNUSUAL` lines: a size or file count that moved more than 25% or 1 MB against the last release that recorded its size, or a single file over 2 MB (`release.sizeChangePct`, `release.sizeChangeKb`, `release.largeFileKb`). A `WARN baseline` line only means nothing was recorded yet.
 3. **Bundle.** `bundle="$(yayh release bundle <v> <e>=<zip>… [--replace])"`, run in the main checkout. Use `--replace` only when rebuilding the same version (`--tag-only`, or a release re-run).
-4. **Plugin links check** (the UI check), unless `--no-ui`. For each edition: `yayh release ui "$zip" out="$bundle/ui/<e>" edition=<e> [--keep]`. It installs **the built zip** (not the source) in its own throwaway wp-env site, then on the WordPress Plugins page:
+4. **Plugin links check** (the UI check). When it can't run (no Docker), say so and ask the user to confirm they checked the Plugins page by hand. For each edition: `yayh release ui "$zip" out="$bundle/ui/<e>" edition=<e> [--keep]`. It installs **the built zip** (not the source) in its own throwaway wp-env site, then on the WordPress Plugins page:
    - checks that the plugin is listed, and activates it from its row (recording where activation lands)
    - collects every **action link** (under the plugin's name: Settings, Upgrade to Pro…) and **meta link** (next to the version: Docs, Support, View details…) of the now-active plugin
    - follows each one. An internal link must answer without a 4xx/5xx, a fatal error or a "not allowed" page; it records the page's heading and a screenshot. An external link is requested, redirects followed: 404/410/5xx is a FAIL; 403/429 or unreachable is a WARN (sites often block automated checks)
@@ -89,7 +84,7 @@ Every mode uses this. It needs a version `v` (the version the zips carry) and a 
 2. **Version.**
    - Run `yayh changelog baseline`. It prints `<ref> <how>`, and the next step depends on `<how>`:
      - **`tag`:** normal. `last=<ref>`.
-     - **`release-commit`:** `<cur>` was released at that commit but never tagged. Back-fill the tag locally: `YAY_RELEASE=1 git tag -a "$(yayh git tag-for "$cur")" -m "<name> $cur" <ref>`, pushed only with `--push-tag`. Either way, `last=<ref>`.
+     - **`release-commit`:** `<cur>` was released at that commit but never tagged. Back-fill the tag locally: `YAY_RELEASE=1 git tag -a "$(yayh git tag-for "$cur")" -m "<name> $cur" <ref>`, never pushed by the skill. Either way, `last=<ref>`.
      - **`first-appearance`:** ambiguous, so **ask** (AskUserQuestion). Has `<cur>` shipped already?
        - **Not yet:** this is the first release. Release `<cur>` itself (no bump), with a changelog of "Initial release." plus the headline features.
        - **Yes, at commit…:** back-fill the tag there, as above.
@@ -100,7 +95,7 @@ Every mode uses this. It needs a version `v` (the version the zips carry) and a 
    - Show the commit summary: `yayh changelog collect`, counted by type, with breaking changes listed.
    - **Hard questions only** (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`). Use the suggested version without asking. Ask only for a **major** bump (breaking changes reach customers), a bump argument that disagrees with the commits, or a version-file or baseline doubt from preflight. Hold these for step 9's round when they can wait that long; they rarely can't.
 3. **Branch.** `branch="$(yayh git branch-name chore "release $new")"`, `wt="$(yayh git worktree "$branch")"`, then `cd "$wt"`.
-4. **Changelog.** Follow `/yay:changelog` steps 1–6 with `--version=$new --since=$last`: the readme entry plus `docs/releases/$new.md`. Lines a developer already wrote for `$new` are kept; only what's missing is added.
+4. **Changelog.** Follow `/yay:changelog` steps 1–6 for `$new`, collecting since `$last`: the readme entry plus `docs/releases/$new.md`. Lines a developer already wrote for `$new` are kept; only what's missing is added.
 5. **Versions.** `yayh version set "$new"`, then `yayh version check` must print `$new`. With `--wp-tested`/`--wc-tested`: `yayh version tested wp=… wc=…`.
 6. **Close the loop on artifacts.** These are the commits since `$last` (from the collect output):
    - **`Fixes: B-<n>`:** `yayh fm set <bug> fixed_in "$new"`, and `status fixed` if not already.
@@ -132,7 +127,7 @@ Every mode uses this. It needs a version `v` (the version the zips carry) and a 
     git commit -m "chore(release): $new" -m "<headline from the release notes>"
     ```
     Stage by path. The bundle stays untracked (`release/` is a generated path).
-12. **Push and PR.** By default, without asking. With `--no-pr`, or with no `origin` remote or no logged-in `gh`, end the report with the exact commands instead.
+12. **Push and PR.** By default, without asking. With no `origin` remote or no logged-in `gh`, end the report with the exact commands instead.
     - `git push -u origin "$branch"`
     - `gh pr create --base <base> --assignee @me --title "chore(release): $new" --body-file <release notes, the bundle README's check, size and UI sections, and "Confirmed by the developer: plugins page, size">`
 13. **Report.** Give the version, the changelog entry, the check results, the size against the baseline, the UI check, the PR URL, and **the bundle path to send**. The next step is to merge, then `/yay:release --tag-only`.
@@ -145,5 +140,5 @@ Each of these modes is in `${CLAUDE_PLUGIN_ROOT}/reference/release-modes.md`. Re
 - Never tag without `YAY_RELEASE=1`, never tag an unmerged release branch (hotfixes excepted), and never move or delete a pushed tag.
 - Never release with a FAIL from `yayh release check`, `yayh build check` or the UI check, or a `--wporg` upload blocker, or without the developer's yes in Prepare step 9.
 - Never hand-edit a zip, or delete files from it to pass a check. Fix the build.
-- Never commit a test bundle's rc version, and never send a bundle built with `--no-build` unless you know the assets are current.
+- Never commit a test bundle's rc version, and never send a bundle whose build step was skipped unless you know the assets are current.
 - Never publish to WordPress.org SVN or upload anywhere. That's out of scope; report where the bundle is.

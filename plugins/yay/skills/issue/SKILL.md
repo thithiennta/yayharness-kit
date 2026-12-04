@@ -1,7 +1,7 @@
 ---
 name: issue
 description: Turn an urgent, off-roadmap request for a Yay plugin into a clear GitHub issue. Use when the user says "create an issue", "open an issue", "file this on GitHub", "tạo issue", "đưa lên issue", or has a task that must be done now and isn't on the roadmap. Reads the code to ground it, asks 1-3 questions so it doesn't go the wrong way, shows the draft, and on OK posts it in English with gh and records a backlog note (BL-n) linked to it.
-argument-hint: "<the request, in any words or language> [--type=bug|feature|change|chore] [--label=<name>] [--assignee=<login>|@me] [--yes]"
+argument-hint: "<the request, in any words or language>"
 allowed-tools: Bash(yayh *), Bash(git *), Bash(gh *), Read, Grep, Glob, Write, Edit, AskUserQuestion
 ---
 
@@ -14,10 +14,8 @@ Some work can't wait for the roadmap. Turn the user's request into one issue a d
 | Option | Effect |
 |---|---|
 | `<request>` | What the user wants, in their words. Pasted tickets, chat and screenshots count. |
-| `--type=<t>` | `bug` (something that worked or should work is broken), `feature` (new), `change` (existing behaviour changed), `chore` (no user-visible change). Default: read it from the request. |
-| `--label=<name>` | Extra label; repeatable. Only labels that exist in the repo (`gh label list`) are used; never create one. |
-| `--assignee=<login>` | Assign it (`@me` for the user). Default: nobody. |
-| `--yes` | Post without showing the draft first. |
+
+The type is read from the request: `bug` (something that worked or should work is broken), `feature` (new), `change` (existing behaviour changed), `chore` (no user-visible change). Extra labels the user names are used only when they exist in the repo (`gh label list`); never create one. The issue is assigned only when the user names someone (`@me` for the user).
 
 1. **Read the request.** Pull out what's already said: the type, the area (admin screen, product page, cart, checkout, email, REST, block), who notices (merchant, shopper, support), the edition (Free/Pro, `yayh config get editions`), why it's urgent (a customer, a deadline, a broken release), and for a bug the steps, what happens and what should happen. Keep the user's exact words for anything you'll quote.
 2. **Ground it.** Before asking anything, find out what the repo can tell you:
@@ -39,8 +37,8 @@ Some work can't wait for the roadmap. Turn the user's request into one issue a d
      - `## Technical notes`: the `file:line` places from step 2, how the code behaves today, the editions it touches, risks (data, upgrade, Free/Pro, HPOS, block checkout). Facts you found, not a design.
      - `## Open questions`: only what's still unknown and didn't block the issue, each with the default the developer should follow.
    - **Never invent.** A version, a customer, a deadline or a step the user didn't give and the code doesn't show is left out or written as "not known". Translate the user's meaning, don't copy their sentences.
-   - Labels: the type's label when it exists (`bug`, `enhancement` for feature and change), plus `--label`.
-5. **Show it and confirm.** An issue leaves the machine, so it's confirmed (asking.md). Unless `--yes`: put the title, labels, assignee and the whole body in your reply, then one AskUserQuestion: **Post it (Recommended)** / **Change something** / **Don't post**. On a change, edit the draft, show it again, and ask the same question again. On "Don't post", stop: the draft stays in `.yay/runs/`. Nobody to ask (a non-interactive run): don't post; keep the draft and print the step 6 commands.
+   - Labels: the type's label when it exists (`bug`, `enhancement` for feature and change), plus the labels the user named.
+5. **Show it and confirm.** An issue leaves the machine, so it's confirmed (asking.md). Put the title, labels, assignee and the whole body in your reply, then one AskUserQuestion: **Post it (Recommended)** / **Change something** / **Don't post**. On a change, edit the draft, show it again, and ask the same question again. On "Don't post", stop: the draft stays in `.yay/runs/`. Nobody to ask (a non-interactive run): don't post; keep the draft and print the step 6 commands.
 6. **Post it.**
    - The backlog note first, so the issue can name it: `yayh artifact new backlog "<title without the type prefix>" kind=deferred`. Its body: 1–2 lines on what the work is and "Off-roadmap, urgent: tracked in the GitHub issue." with why it skipped the roadmap.
    - Add `Backlog note: BL-<n>` as the last line of the draft body, then `gh issue create --title "<title>" --body-file <draft> [--label <l>]… [--assignee <a>]`. It prints the URL.
@@ -51,6 +49,6 @@ Some work can't wait for the roadmap. Turn the user's request into one issue a d
 
 ## Don'ts
 - Don't write product code, a plan or a branch. The issue is the output.
-- Don't post before the user says so, unless `--yes`.
+- Don't post before the user says so.
 - Don't put a roadmap item's work in an issue without saying it's on the roadmap.
 - Don't create labels, milestones or projects.

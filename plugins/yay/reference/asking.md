@@ -9,7 +9,7 @@ Ask rarely, ask well, show why. These hold for every `/yay:*` skill and for ordi
 - **Coverage check.** Mark each Clear, Partial or Missing, with its source: the reading, what customers see, Free or Pro, stored data (kept, changed, deleted), money, scope and what ships. Partial: decide it. Missing: ask only if the next two rules agree.
 - **Only one-way doors.** Ask when a wrong guess is expensive to undo or the choice is the user's: what customers see, scope, what ships, data loss, money, which design to commit to. Two-way doors (naming, structure, defaults, versions, draft status, the next step) are yours.
 - **Can it wait? Then it waits** for the report, the PR or a decision note. It can't wait when the answer changes what you write or build next.
-- **Confirm what destroys or leaves the machine:** deleting or overwriting work (the harness wipe, `--force` over hand edits), writes to a live site or database, posting outside (an issue), pushing tags (only with `--push-tag`). Pushing a work branch and opening its PR needs no confirmation.
+- **Confirm what destroys or leaves the machine:** deleting or overwriting work (the harness wipe, `--force` over hand edits), writes to a live site or database, posting outside (an issue), pushing tags (skills don't push them: they print the command). Pushing a work branch and opening its PR needs no confirmation.
 
 **How to ask**
 
