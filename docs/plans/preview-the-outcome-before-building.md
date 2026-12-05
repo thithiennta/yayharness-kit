@@ -1,7 +1,7 @@
 ---
 id: P-15
 title: Preview the outcome once, before the direction is fixed
-status: in-progress
+status: done
 from: BS-10
 roadmap:
 design:
