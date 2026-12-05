@@ -51,19 +51,19 @@ Build BS-10: the first skill that shapes a customer-visible change (`/yay:brains
 - [x] T14 Changelog — `plugins/yay/CHANGELOG.md` [size: S] [risk: 1]: `## Unreleased (0.36.0)`: the preview is back as a picture of the outcome, once per item, terminal + HTML; `picture:`/`## Picture` in BS and P; run `/yay:harness-update` (templates, the workflow doc and rule).
 
 ## Verify
-- `test -f plugins/yay/reference/preview.md` → exit 0
-- `grep -c "picture:" plugins/yay/templates/artifacts/brainstorm.md plugins/yay/templates/artifacts/plan.md` → each 1
-- `grep -l "reference/preview.md" plugins/yay/skills/brainstorm/SKILL.md plugins/yay/skills/plan/SKILL.md plugins/yay/reference/implement-unplanned.md plugins/yay/reference/asking.md` → all four
-- `bash -n plugins/yay/lib/artifact.sh` → exit 0
-- `grep -c "preview.md" plugins/yay/skills/design/SKILL.md plugins/yay/templates/rules/yay-workflow.md` → each at least 1
-- `/yay:design BS-<n> --mockup` after a pictured brainstorm with an HTML mockup: both files exist in `.yay/designs/`, the picture's untouched
-- `yayh brainstorm check` on a scratch repo: a BS with `picture: confirmed 2026-12-05` and an empty `## Picture` → error; `picture: maybe` → error; no `picture:` at all → no error
-- `yayh plan check` on a scratch repo: the same three cases on a plan
-- In a plugin repo, `/yay:brainstorm "<a customer-visible change>"`: the first reply is the picture and the question, nothing in `docs/brainstorms/`; a change re-shows with `Changed:`; "yes" writes BS-n `decided` with `## Picture` and `picture: confirmed`
-- The loop, in that run: "why not put it in the cart?" gets an answer with `file:line` and "Picture unchanged. Does it match?" (no re-show); "stop" leaves `docs/brainstorms/` empty; an unrelated request ends the loop with one line and nothing written; "ok" writes the file and doesn't run the Next command
-- In the same repo, `/yay:plan --from=BS-<n>`: no second preview; the plan's `## Picture` says "from BS-<n>"
-- A layout question ("where on checkout should the gift field go?"): an HTML mockup at `.yay/designs/` opens and `mockup:` is set
-- `/yay:brainstorm "<topic>" just write it`: no preview, `picture: skipped …`
+- ✅ `test -f plugins/yay/reference/preview.md` → exit 0
+- ✅ `grep -c "picture:" plugins/yay/templates/artifacts/brainstorm.md plugins/yay/templates/artifacts/plan.md` → each 1
+- ✅ `grep -l "reference/preview.md" plugins/yay/skills/brainstorm/SKILL.md plugins/yay/skills/plan/SKILL.md plugins/yay/reference/implement-unplanned.md plugins/yay/reference/asking.md` → all four
+- ✅ `bash -n plugins/yay/lib/artifact.sh` → exit 0
+- ✅ `grep -c "preview.md" plugins/yay/skills/design/SKILL.md plugins/yay/templates/rules/yay-workflow.md` → each at least 1
+- ⏭️ `/yay:design BS-<n> --mockup` after a pictured brainstorm with an HTML mockup: both files exist in `.yay/designs/`, the picture's untouched (not run: needs a session in a plugin repo with this kit build)
+- ✅ `yayh brainstorm check` on a scratch repo: a BS with `picture: confirmed 2026-12-05` and an empty `## Picture` → error; `picture: maybe` → error; no `picture:` at all → no error — proof: six scratch-repo cases each (confirmed+empty → error exit 1, `maybe` → error exit 1, no key / confirmed+filled / skipped / empty value → exit 0)
+- ✅ `yayh plan check` on a scratch repo: the same three cases on a plan — proof: six scratch-repo cases each (confirmed+empty → error exit 1, `maybe` → error exit 1, no key / confirmed+filled / skipped / empty value → exit 0)
+- ⏭️ In a plugin repo, `/yay:brainstorm "<a customer-visible change>"`: the first reply is the picture and the question, nothing in `docs/brainstorms/`; a change re-shows with `Changed:`; "yes" writes BS-n `decided` with `## Picture` and `picture: confirmed` (not run: needs a session in a plugin repo with this kit build)
+- ⏭️ The loop, in that run: "why not put it in the cart?" gets an answer with `file:line` and "Picture unchanged. Does it match?" (no re-show); "stop" leaves `docs/brainstorms/` empty; an unrelated request ends the loop with one line and nothing written; "ok" writes the file and doesn't run the Next command (not run: needs a session in a plugin repo with this kit build)
+- ⏭️ In the same repo, `/yay:plan --from=BS-<n>`: no second preview; the plan's `## Picture` says "from BS-<n>" (not run: needs a session in a plugin repo with this kit build)
+- ⏭️ A layout question ("where on checkout should the gift field go?"): an HTML mockup at `.yay/designs/` opens and `mockup:` is set (not run: needs a session in a plugin repo with this kit build)
+- ⏭️ `/yay:brainstorm "<topic>" just write it`: no preview, `picture: skipped …` (not run: needs a session in a plugin repo with this kit build)
 
 ## Risks
 - A run nobody answers waits on the picture: skips follow `asking.md` "Nobody to ask"; `/yay:implement` keeps one round. Roll back by reverting the PR.
