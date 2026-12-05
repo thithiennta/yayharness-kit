@@ -16,7 +16,7 @@ yay_gh_logged_in() {
 
 # yay_mktemp [-d]: a temp file (or dir) under $TMPDIR. macOS mktemp ignores TMPDIR
 # without a template and writes to the per-user /var/folders dir, which a sandbox
-# (claude plugin eval, Claude Code's sandbox) blocks; it only allows $TMPDIR.
+# (Claude Code's sandbox) blocks; it only allows $TMPDIR.
 yay_mktemp() { mktemp "$@" "${TMPDIR:-/tmp}/yay.XXXXXXXX"; }
 
 # Xcode's /usr/bin/git stub runs xcrun, which caches to the same /var/folders dir and

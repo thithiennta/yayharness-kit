@@ -1,1 +1,0 @@
-/yay:design --mockup Gift returns: a customer can ask to return a gift from My Account, the store admin approves or rejects the request, and an approved return is refunded to the buyer. Call the design "Gift returns". Write the design and the clickable mockup, no code.
