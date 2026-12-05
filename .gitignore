@@ -1,7 +1,3 @@
 .DS_Store
-tests/.tmp/
 *.log
-plugins/yay/evals/results/
-tests/.times
-tests/.passed
 .claude/worktrees/
