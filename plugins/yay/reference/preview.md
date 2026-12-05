@@ -11,9 +11,9 @@ A change customers or merchants will see is shown as a **picture of the finished
 **Already done, don't run it again:** the source (or its source) has `picture: confirmed …`, or a `ready` design `UX-<n>` covers the change: its screens are the picture.
 
 **With a brief, picture only what it doesn't say.** The brief is the product owner's word on what customers get: its What the user sees, Rules, Out of scope and Done when are decided, and the developer isn't asked to confirm them again. The developer confirms how it's built. Read the brief's status (`yayh fm get "$(yayh brief path R-<n>)" status`):
-- **`ready`:** don't redraw the brief. The picture opens with `Rests on: brief R-<n> (ready)` and shows only what this direction adds beyond it: where the setting lives when the brief doesn't say, the Data line, what Free and Pro do in this direction, the ⚠️ assumptions, the Other directions. **Nothing added** (one obvious way, and the brief covers everything a customer sees): no loop; say `Picture: the brief R-<n> covers it` in one line and record `picture: skipped brief R-<n> covers it`.
+- **`ready`:** don't redraw the brief. The picture opens with `Rests on: brief R-<n> (ready)`, then one line `As the brief says: <its steps by number, e.g. steps 1-6, rules, done when>`, and after that only lines for what this direction **adds or does differently**: where the setting lives when the brief doesn't say, the Data line, what Free and Pro do in this direction, the ⚠️ assumptions, the `→ product owner` lines, the Other directions. No mockup of a screen, label, message or flow the brief already words, and no Done when that repeats the brief's checks: a line that restates the brief is a line to delete. It's usually under 15 lines. **Nothing added** (one obvious way, and the brief covers everything a customer sees): no loop; say `Picture: the brief R-<n> covers it` in one line and record `picture: skipped brief R-<n> covers it`.
 - **`draft`, or no brief:** the full picture. Nobody has signed off on what customers see, so the draft brief is evidence, not a decision: use its words and mark what it leaves open as ⚠️.
-- **What the direction adds or changes in what customers see, beyond the brief** (a new screen or step, a different label or default, something Free loses, a rule the brief doesn't have) isn't the developer's to confirm. Show it in the picture marked `→ product owner`, with your leaning, and on writing the artifact make it a decision note: `yayh artifact new backlog "<question>" kind=decision from=<R-n> default="<the leaning the work follows>"`. The work goes on with the default; never edit the brief (`reference/briefs.md`). The developer saying "yes" confirms the rest, not these.
+- **What the direction adds or changes in what customers see, beyond the brief** (a new screen or step, a different label or default, something Free loses, a rule the brief doesn't have) isn't the developer's to confirm. Show it in the picture marked `→ product owner`, with your leaning, and on writing the artifact make it a decision note: `yayh artifact new backlog "<question>" kind=decision from=<R-n> default="<the leaning the work follows>"`. The work goes on with the default; never edit the brief (`reference/briefs.md`). The developer saying "yes" confirms the rest, not these. Until the artifact is written the note doesn't exist: the picture says "will go to the product owner", never "logged".
 
 **Skip it**, and record `picture: skipped <reason>` in the artifact you write:
 - nothing customers or merchants see changes (a refactor, performance, tests, internal data with no screen) → `skipped nothing visible`;
@@ -32,7 +32,7 @@ Skipped for the last two: build the picture anyway, in your head, and list each 
 
 ```
 Preview: <title> (proposed, nothing built)
-Changed: <one line per change since the last picture>            (round 2 on)
+Changed: <one line per change since the last picture>            (round 2 on; never in round 1)
 
 Merchant: <menu path to the setting>
   <the controls as they'd read, with defaults: [x] Enable …   Max length [200]>
