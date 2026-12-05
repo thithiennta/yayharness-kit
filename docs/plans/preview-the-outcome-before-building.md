@@ -70,7 +70,7 @@ Build BS-10: the first skill that shapes a customer-visible change (`/yay:brains
 - ⏭️ In a plugin repo, `/yay:brainstorm --from=R-<n>` on an item whose brief is `ready`: the picture doesn't repeat the brief's flow, only what the direction adds; a direction that adds nothing gives one line and no loop (not run: needs a session in a plugin repo with this kit build)
 - ⏭️ The same with a `draft` brief: the full picture (not run: as above)
 - ⏭️ A direction that shows shoppers something the brief doesn't say: a decision note from the item with the leaning as default, listed in the PR's Picture section (not run: as above)
-- `grep -c "^## Picture" plugins/yay/templates/github/pull_request_template.md` → 1
+- ✅ `grep -c "^## Picture" plugins/yay/templates/github/pull_request_template.md` → 1
 
 ## Risks
 - A run nobody answers waits on the picture: skips follow `asking.md` "Nobody to ask"; `/yay:implement` keeps one round. Roll back by reverting the PR.
