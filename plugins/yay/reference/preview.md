@@ -19,3 +19,33 @@ A change customers or merchants will see is shown as a **picture of the finished
 Skipped for the last two: build the picture anyway, in your head, and list each ⚠️ assumption it would have shown under **Decided**, with its proof.
 
 **Don't decide from the environment.** A sandbox, a missing terminal or a tool that isn't allowed doesn't mean nobody will answer; only the list above skips the preview. Don't ask whether to preview.
+
+## The picture
+**Check it before you show it.** Every screen, tab, hook, setting, email and field the picture names either exists in the code (you opened it: keep the `file:line`) or is something this change adds. One you couldn't confirm stays in the picture as an ⚠️ assumption; never fix it silently and never invent a screen.
+
+**Show the result, not the work.** About 15–30 lines in your reply, in the words a merchant or the team would use ("the Gift message setting", "the cart page"). No tasks, no file, class, function or test names; `file:line` only as proof on an ⚠️ line or in an answer. Leave out a line that doesn't apply.
+
+```
+Preview: <title> (proposed, nothing built)
+Changed: <one line per change since the last picture>            (round 2 on)
+
+Merchant: <menu path to the setting>
+  <the controls as they'd read, with defaults: [x] Enable …   Max length [200]>
+
+Shopper, <where: product page | cart | block checkout (classic the same, or how it differs) | My Account | email>:
+  <the screen or the flow as a small text mockup: what they see, type, click, and what happens>
+
+Free: <what Free shows or does>      Pro: <what Pro adds>
+Data: <what is stored, where (option, order meta, table), and whether uninstall removes it>
+Done when: <1-3 things someone can see or check to call it finished>
+⚠️ Assumptions: <each guess the picture rests on, with what it follows for now>
+
+Other directions (brainstorm only):
+  B. <name>: <one line, and why not>
+  C. …
+```
+
+- **Done when** is observable: a screen shows it, an email carries it, a number matches. "Works better" isn't one.
+- **Data** is the one technical line: developers need to see where it lives before it's built. Exact keys, shapes and upgrades belong in the plan.
+- A flow with several steps (a return, a refund, a subscription change) reads better as numbered steps than as one screen.
+- An attached screenshot or an existing screen the change copies: say which, in one line under the mockup.

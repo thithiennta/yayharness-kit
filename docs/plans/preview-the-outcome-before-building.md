@@ -18,7 +18,7 @@ Build BS-10: the first skill that shapes a customer-visible change (`/yay:brains
 
 ## Tasks
 - [x] T1 When the preview runs (new) — `plugins/yay/reference/preview.md` [size: S]: the first skill that shapes a customer-visible change; a `ready` UX-<n> or a source with `picture: confirmed` counts as done. **Skip** (write `picture: skipped <reason>`): nothing customers or merchants see, tiny lane, "just write it" / "don't ask" / "no preview", nobody to ask (`asking.md`; assumptions go under **Decided**). Don't decide from the environment otherwise.
-- [ ] T2 The picture — `plugins/yay/reference/preview.md` [size: S]:
+- [x] T2 The picture — `plugins/yay/reference/preview.md` [size: S]:
   - **Check before showing:** each screen, hook, setting and field named exists (`file:line`) or is added by this change; a failure becomes an ⚠️ assumption.
   - **Format:** title + "proposed, nothing built"; merchant side (where the setting lives, its controls and defaults); shopper side (the screen or flow as a text mockup, block and classic checkout); Free vs Pro; data in one line (where it lives, removed on uninstall or not); **Done when**; ⚠️ assumptions; in brainstorm, the other directions one line each. About 15–30 lines, plain words, no file or function names outside ⚠️ evidence.
 - [ ] T3 The HTML mockup — `plugins/yay/reference/preview.md` [size: S]: also written when layout or placement is the question (a new screen, several fields' arrangement, where on checkout): self-contained, `.yay/designs/<id>-picture.html` (already gitignored; not the design's `<slug>.html`), WordPress admin / storefront look, the same content as the text, `open` it, `mockup:` in the front-matter. The text stays the source of truth.
