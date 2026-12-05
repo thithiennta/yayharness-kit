@@ -79,3 +79,10 @@ The text picture is always shown. **Also** write an HTML mockup when layout or p
 - **A change that breaks a rule** (the brief's rules or out of scope, the source's decision, a hard rule of the repo): propose the closest change that doesn't, and give the reason on its `Changed:` line.
 - **Long talks:** show the whole current picture every 3 rounds even when nothing changed, so the latest one is always on screen. There's no limit on rounds; accepting in round 1 costs one reply.
 - **While the loop is open, "ok", "yes" and "go" mean "it matches"**, never "run the Next command".
+
+## After it's confirmed
+- **Save it.** The artifact gets the confirmed picture as its `## Picture` section (the text as last shown, without `Changed:` and Other directions, the ⚠️ lines that remain kept as assumptions) and `yayh fm set <file> picture "confirmed <YYYY-MM-DD>"`. Answers given in the loop are recorded once, in the section they settle (`asking.md`).
+- **It's settled.** Later skills build on it and don't ask again. A plan made from it copies the section, headed `from <BS-n>`; its Goal states the picture's Done when and its Verify proves it.
+- **Reopen it only on new evidence** that contradicts it (the code can't do what it shows, a brief changed): say which evidence, show the changed lines once as `Changed:`, and ask the same question.
+- **A later skill that must change something it shows** (a plan that moves a setting, a design that changes a screen): show only those `Changed:` lines, ask once, then update `## Picture` and the date. What the picture doesn't show (tasks, file names, tests) never needs it.
+- **Report it.** One line in the skill's report: `Picture: confirmed in <n> rounds` (or `reused from <id>`, or `skipped: <reason>`), with the mockup path if there is one.
