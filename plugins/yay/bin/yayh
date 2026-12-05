@@ -245,7 +245,8 @@ Work on a branch (/yay:implement, /yay:fix)
                                    branch (+ worktree) named from the artifact, carry its untracked artifacts,
                                    notes and screenshots in, set branch/status (and the item in-progress),
                                    report id conflicts, commit "docs(plan): P-<n> start" for a plan.
-                                   TSV: branch, from, worktree, carried, set, conflict, commit
+                                   Branches in this checkout when no worktree can be made (a fallback line).
+                                   TSV: branch, from, fallback, worktree, carried, set, conflict, commit
   check [--base=<ref>] [--plan=P-n] [--quick]
                                    lint, typecheck, build (each edition), tests (all layers), debug markers,
                                    unused new symbols: name, passed|failed|skipped|warn, detail (failure log);

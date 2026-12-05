@@ -9,7 +9,7 @@ allowed-tools: Bash(yayh *), Bash(git *), Bash(open *), Read, Grep, Glob, Write,
 
 Arguments: `$ARGUMENTS`
 
-Converge: turn a chosen direction into work someone can build without deciding anything new: what, where, in what order, and how we know it's done. Writes only the plan file (new, or `P-<n>` not yet `in-progress`), no code. `--split`: over about 8 tasks or unrelated areas, one plan per shippable slice. The branch type for `/yay:implement` is `feat`, `fix` for bugs, or `refactor`/`chore`/`perf` when the work plainly is one. Commit the plan only when the user asks, on a non-base branch.
+Converge: turn a chosen direction into work someone can build without deciding anything new: what, where, in what order, and how we know it's done. Writes only the plan file (new, or `P-<n>` not yet `in-progress`), no code. `--split`: a plan too big to review as one PR, or covering unrelated areas, becomes one plan per shippable slice. The branch type for `/yay:implement` is `feat`, `fix` for bugs, or `refactor`/`chore`/`perf` when the work plainly is one. Commit the plan only when the user asks, on a non-base branch.
 
 1. **Context.** `yayh artifact context <id>`, then decide what you're building:
    - **Brainstorm** not `decided`: when the preview runs (`${CLAUDE_PLUGIN_ROOT}/reference/preview.md`, When it runs), run its loop on the brainstorm's Direction with the others as Other directions, then `yayh artifact decide <BS-n> "<name>"` and save the picture in the brainstorm. When it doesn't: one AskUserQuestion with its Direction first "(Recommended)" and the brainstorm's proof for it and against the others (`asking.md`), then decide. "Don't ask": plan its Direction and say so.

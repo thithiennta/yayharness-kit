@@ -6,7 +6,7 @@ Read by `/yay:roadmap` only when the run needs one of these. The main flow is in
 
 The vision is the first thing on the roadmap page, and the missions serve it. It names a direction or an outcome, not items ("make Giftly the go-to gift plugin for B2B stores", "this quarter is about retention"). This section runs when the request gives one, or when a Plan run finds none recorded: then propose one from the evidence (what the plugin is for, what customers ask, where the built and planned items already point) as the recommended answer. It shapes the whole plan, so its questions come before the missions and candidates, not in the confirm round.
 
-1. **Ask first, once.** Before Plan step 3 (Evidence), one AskUserQuestion (`asking.md`), at most 3 questions, each with your proposal first marked "(Recommended)" and its proof (asking.md). Skip any the request, the README's existing **Vision** paragraph or the evidence already answers. Ask nothing when all three are answered.
+1. **Ask first, once.** Before Plan step 3 (Evidence), one AskUserQuestion round (`asking.md`), each with your proposal first marked "(Recommended)" and its proof (asking.md). Skip any the request, the README's existing **Vision** paragraph or the evidence already answers. Ask nothing when all three are answered.
    - **Who and which edition:** the merchants it's for, and whether it's Free, Pro or both (`yayh config get editions`).
    - **Must-have and by when:** the one outcome that makes the vision true, and the target version or date it's due by.
    - **Out of scope:** what people might expect that this vision doesn't cover.
@@ -23,7 +23,7 @@ The vision is the first thing on the roadmap page, and the missions serve it. It
 
 A named item is **unclear** when its title, read with the evidence (bugs, backlog, issues, `readme.txt`, the code), allows two readings that would be built differently: a different user (merchant or shopper), screen, edition, or size (S against L). "Reminders" in a gift plugin could be a shopper's reminder before a scheduled delivery, or a merchant's for unsent gifts. A title is **clear** when only one reasonable reading remains: "Character counter under the gift message field at checkout". When a reading is clear, don't ask; the acceptance column in the report is the check.
 
-1. **Restate, then ask once.** For each unclear item, write the acceptance you would use (what a user can see or do when it's done). Ask about all of them in one AskUserQuestion (`asking.md`), one question per item, at most 3:
+1. **Restate, then ask once.** For each unclear item, write the acceptance you would use (what a user can see or do when it's done). Ask about all of them in one AskUserQuestion round (`asking.md`), one question per item:
    - Question: "I read '<title>' as: <acceptance>. Is that it?"
    - Options: that reading, marked "(Recommended)"; 1–2 other readings that would be built differently, each one line; the user can always type their own.
    Pick the recommended reading from the evidence (a matching bug, issue or backlog idea wins), and say what it rests on.
