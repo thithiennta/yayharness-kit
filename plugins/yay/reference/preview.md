@@ -49,3 +49,12 @@ Other directions (brainstorm only):
 - **Data** is the one technical line: developers need to see where it lives before it's built. Exact keys, shapes and upgrades belong in the plan.
 - A flow with several steps (a return, a refund, a subscription change) reads better as numbered steps than as one screen.
 - An attached screenshot or an existing screen the change copies: say which, in one line under the mockup.
+
+## The HTML mockup
+The text picture is always shown. **Also** write an HTML mockup when layout or placement is the question: a new screen or tab, how several fields are arranged, where something sits on the product page, cart or checkout.
+
+- One self-contained file, `.yay/designs/<id>-picture.html` (gitignored; `<id>` is the artifact's id, or a short slug before it has one, renamed on writing). Never `<slug>.html`: that name is `/yay:design`'s mockup.
+- Inline CSS and JS only, no network. The wp-admin look for merchant screens, a plain storefront look for shopper screens, the plugin's real labels. One view per screen the picture shows, with a switch between them (and between Free and Pro, block and classic, when they differ). The ⚠️ assumptions are listed on the page.
+- It shows what the text shows, nothing more. The text stays the source of truth: when they differ, fix the HTML.
+- `open` it when the user is present, and give its path under the picture. Each change to the picture refreshes it.
+- On writing the artifact: `yayh fm set <file> mockup .yay/designs/<id>-picture.html`.
