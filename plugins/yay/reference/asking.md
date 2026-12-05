@@ -13,7 +13,8 @@ Ask rarely, ask well, show why. These hold for every `/yay:*` skill and for ordi
 
 **How to ask**
 
-- **One round of 1–3 questions, early:** one AskUserQuestion after you've looked and before you build, highest impact first. Only two follow-ups exist: `/yay:roadmap` offering briefs once its roadmap is committed (`reference/briefs.md`), and `/yay:brainstorm` asking which direction once its file is written.
+- **One round of 1–3 questions, early:** one AskUserQuestion after you've looked and before you build, highest impact first. The only follow-up is `/yay:roadmap` offering briefs once its roadmap is committed (`reference/briefs.md`).
+- **A change customers or merchants will see gets a picture instead.** In `/yay:brainstorm`, `/yay:plan` and `/yay:implement` from a requirement, that round is the preview loop (`reference/preview.md`): a picture of the outcome in a plain turn, discussed until the user says it matches. The questions you'd have asked are its ⚠️ assumptions, and the choice of direction is made inside it; nothing is asked apart. It runs once per item, and later skills reuse the confirmed picture. Where it's skipped, the round above applies (a brainstorm then asks which direction, once).
 - **Stand alone.** The user may see only the dialog: open with what you found in one line, then ask for a decision. "I read it as X; right?" is the best shape.
 - **2–4 real options, your pick first** as "(Recommended)". Every option's description carries its proof from a source checked in this run (`file:line`, an artifact id, a brief, a knowledge doc, a PR or commit, a number with its source). The others say what speaks against them: cost, breakage, conflict.
 - **No source, say so:** `judgment: <reason>` or `no data: <what would settle it>`. Never invent a citation, number or quote.
