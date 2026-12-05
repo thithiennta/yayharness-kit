@@ -51,7 +51,7 @@ Build BS-10: the first skill that shapes a customer-visible change (`/yay:brains
 - [x] T14 Changelog — `plugins/yay/CHANGELOG.md` [size: S] [risk: 1]: `## Unreleased (0.36.0)`: the preview is back as a picture of the outcome, once per item, terminal + HTML; `picture:`/`## Picture` in BS and P; run `/yay:harness-update` (templates, the workflow doc and rule).
 - [x] T15 The brief decides how much is pictured — `plugins/yay/reference/preview.md`, `plugins/yay/reference/briefs.md` [size: S] [after: T5]: the brief is the product owner's word on what customers see; the developer confirms how it's built. A `ready` brief: don't redraw it; picture only what the direction adds beyond it; nothing added → no loop, `picture: skipped brief R-<n> covers it`. A `draft` brief or none: the full picture. Anything the direction adds or changes in what customers see beyond the brief isn't the developer's to confirm: a decision note for the product owner with the leaning as its default (never an edit of the brief), and the work follows the default.
 - [x] T16 The picture in the PR — `plugins/yay/templates/github/pull_request_template.md`, `plugins/yay/skills/implement/SKILL.md` [size: S] [risk: 1]: a **Picture** section after What and why: the confirmed picture (or the brief it rests on and the lines added), the mockup path, and the questions sent to the product owner, so the PR is reviewed against what was promised.
-- [ ] T17 Changelog for T15–T16 — `plugins/yay/CHANGELOG.md` [size: S] [risk: 1].
+- [x] T17 Changelog for T15–T16 — `plugins/yay/CHANGELOG.md` [size: S] [risk: 1].
 
 ## Verify
 - ✅ `test -f plugins/yay/reference/preview.md` → exit 0
