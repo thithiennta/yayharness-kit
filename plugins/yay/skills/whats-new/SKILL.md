@@ -1,7 +1,7 @@
 ---
 name: whats-new
 description: Make a Yay plugin release's "What's new" page for merchants and the boss - each feature with its storefront result and where its setting is, each fix with what was wrong and Before/After shots from the previous release and this one - and publish it as a private page. Use when the user says "what's new page", "release page", "feature page for 1.5.0", "show what's in 1.5.0", "trang giới thiệu bản mới", "report tính năng bản mới", or after /yay:release --tag-only.
-argument-hint: "[<version>] [--lang=en|vi] [--dry-run]"
+argument-hint: "[<version>] [--dry-run]"
 allowed-tools: Bash(yayh *), Bash(git *), Read, Edit, AskUserQuestion, Artifact
 ---
 
@@ -9,7 +9,7 @@ allowed-tools: Bash(yayh *), Bash(git *), Read, Edit, AskUserQuestion, Artifact
 
 Scripts do the work; you only decide what a script can't know. Never open a plan, bug or spec unless a row's `note` isn't enough, never take a shot outside `run`, never read the images one by one, never edit `index.html`. Version: the argument, else the newest `docs/releases/*.md`. Work in `release/whats-new/<v>/` (call it `$D`).
 
-1. `yayh whats-new prepare <v> [--lang=…]`. Exit 3: run `/yay:changelog <v>` first, then again.
+1. `yayh whats-new prepare <v>`, adding `--lang=vi` when the request asks for the page in Vietnamese (it's English otherwise). Exit 3: run `/yay:changelog <v>` first, then again.
 2. **One AskUserQuestion** with the printed table (kind, id, tier, title). For each `TODO` id, offer the plan or bug ids it could be (`git log` trailers since `yayh whats-new prev <v>`), then fix the id in `shots.tsv` and `page.md`. `--dry-run` stops here.
 3. **Fill `$D/shots.tsv`** (Edit, every `TODO` cell; `-` for none), from each row's `note`:
    - `as`: admin, customer or guest. `path`: the URL path. `crop`: the CSS of the part that changed. `mark`: the setting's field (setting rows). `steps`: `click=<css>;fill=<css>:<text>;wait=<css>;goto=<path>;press=<key>` (a `fill` CSS can't contain `:`).

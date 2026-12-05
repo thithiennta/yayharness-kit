@@ -60,17 +60,17 @@ EOT
 _yay_st_plan_next() {
   case "$2" in
     draft|ready|-) printf '/yay:implement %s\n' "$1" ;;
-    in-progress) printf '/yay:implement %s --continue\n' "$1" ;;
+    in-progress) printf '/yay:implement %s\n' "$1" ;;
   esac
 }
 
 # _yay_st_stage_next <stage> <artifact> <R-n> -> the command for a roadmap queue stage.
 _yay_st_stage_next() {
   case "$1" in
-    brainstorm) printf '/yay:brainstorm --from=%s\n' "$3" ;;
-    decide|plan) printf '/yay:plan --from=%s\n' "$2" ;;
+    brainstorm) printf '/yay:brainstorm %s\n' "$3" ;;
+    decide|plan) printf '/yay:plan %s\n' "$2" ;;
     implement) printf '/yay:implement %s\n' "$2" ;;
-    continue) printf '/yay:implement %s --continue\n' "$2" ;;
+    continue) printf '/yay:implement %s\n' "$2" ;;
   esac
 }
 
@@ -181,7 +181,7 @@ EOT
         case "$st" in open|decided) ;; *) continue ;; esac
         case " $covered " in *" $fr "*) continue ;; esac
         printf '%s\n' "$arts" | awk -F '\t' -v b="$id" '$1 == "plan" && $5 == b && $3 != "dropped" { f = 1 } END { exit !f }' && continue
-        _row 8 brainstorm "$id" "$([ "$st" = decided ] && echo plan || echo decide)" "/yay:plan --from=$id" "$ti" ;;
+        _row 8 brainstorm "$id" "$([ "$st" = decided ] && echo plan || echo decide)" "/yay:plan $id" "$ti" ;;
     esac
   done <<EOT
 $arts
@@ -221,7 +221,7 @@ _yay_next_for() {
     UX-[0-9]*)
       arts="$(_yay_st_arts)"
       plan="$(printf '%s\n' "$arts" | awk -F '\t' -v u="$id" '$1 == "plan" && $5 == u && $3 != "dropped" { print $2 "\t" $3; exit }')"
-      if [ -n "$plan" ]; then _yay_st_plan_next "${plan%%	*}" "${plan#*	}"; else printf '/yay:plan --from=%s\n' "$id"; fi
+      if [ -n "$plan" ]; then _yay_st_plan_next "${plan%%	*}" "${plan#*	}"; else printf '/yay:plan %s\n' "$id"; fi
       return 0 ;;
     P-[0-9]*|BS-[0-9]*|B-[0-9]*) ;;
     *) yay_die "next: expected R-<n>, P-<n>, BS-<n>, B-<n> or UX-<n>, got '$id'" ;;
@@ -235,7 +235,7 @@ _yay_next_for() {
   plan="$(printf '%s\n' "$arts" | awk -F '\t' -v i="$id" '$1 == "plan" && $5 == i && $3 != "dropped" { out = $2 "\t" $3 } END { print out }')"
   if [ -n "$plan" ]; then _yay_st_plan_next "${plan%%	*}" "${plan#*	}"; return 0; fi
   case "$k:$st" in
-    bs:open|bs:decided) printf '/yay:plan --from=%s\n' "$id" ;;
+    bs:open|bs:decided) printf '/yay:plan %s\n' "$id" ;;
     bug:open) printf '/yay:debug %s\n' "$id" ;;
     bug:root-caused) printf '/yay:fix %s\n' "$id" ;;
   esac

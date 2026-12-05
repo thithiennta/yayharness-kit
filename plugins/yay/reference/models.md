@@ -20,13 +20,13 @@ Each step that runs a subagent can use a different model and reasoning effort. `
 | Step | Where it runs | Default |
 |---|---|---|
 | `scout` | knowledge-init, knowledge-update, test-init, e2e-init scouts | `veryfast` |
-| `web-research` | `/yay:roadmap --web` research agent | `veryfast` |
+| `web-research` | `/yay:roadmap --research` research agent | `veryfast` |
 | `reader` | item brief cold reader (`/yay:roadmap --brief`): reads only the finished brief | `veryfast` |
 | `review` | `yay:bug-reviewer` and `yay:code-reviewer` (implement, fix) | `balanced` |
 | `hypothesis` | `/yay:debug` hypothesis checkers | `balanced` |
-| `portfolio-research` | `/yay:roadmap --multi-agent` owner research | `balanced` |
-| `cowork` | `/yay:roadmap --multi-agent` co-work round | `balanced` |
-| `synthesis` | `/yay:roadmap --multi-agent` final schedule | `deep` |
+| `portfolio-research` | `/yay:roadmap --plugins` owner research | `balanced` |
+| `cowork` | `/yay:roadmap --plugins` co-work round | `balanced` |
+| `synthesis` | `/yay:roadmap --plugins` final schedule | `deep` |
 | `task` | `/yay:implement` per-task delegation | `inherit` |
 
 The rule behind the defaults: spend where a mistake spreads downstream (a plan, the review before a PR), and save where a step only gathers facts the main session checks anyway.

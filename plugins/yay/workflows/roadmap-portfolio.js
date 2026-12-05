@@ -1,7 +1,7 @@
 export const meta = {
   name: 'yay-roadmap-portfolio',
   description: 'One owner agent per Yay plugin researches its repo, the owners co-plan cross-plugin work, and one agent schedules every plugin into the shared sprints',
-  whenToUse: 'Called by /yay:roadmap --multi-agent with args built by the skill; not for direct use',
+  whenToUse: 'Called by /yay:roadmap --plugins with args built by the skill; not for direct use',
   phases: [
     { title: 'Research', detail: 'one read-only owner agent per plugin' },
     { title: 'Co-work', detail: 'each owner answers asks and proposes joint work (skipped with rounds=1)' },

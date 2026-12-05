@@ -1,7 +1,7 @@
 ---
 name: plan
 description: Write or review a Yay plugin implementation plan. Use when the user says "plan this", "write a plan", "break this down", "review the plan", before any non-trivial change, or when /yay:fix escalates. Turns a decided brainstorm, roadmap item, bug or request into docs/plans/ P-<n>: ordered tasks naming their files, sizes and dependencies, and Verify checks. --check reviews one.
-argument-hint: "<topic|BS-<n>|R-<n>|B-<n>|UX-<n>|P-<n>> [--from=<id>] [--check] [--split]"
+argument-hint: "<topic|BS-<n>|R-<n>|B-<n>|UX-<n>|P-<n>> [--check] [--split]"
 allowed-tools: Bash(yayh *), Bash(git *), Bash(open *), Read, Grep, Glob, Write, Edit, AskUserQuestion
 ---
 
@@ -15,7 +15,7 @@ Converge: turn a chosen direction into work someone can build without deciding a
    - **Brainstorm** not `decided`: when the preview runs (`${CLAUDE_PLUGIN_ROOT}/reference/preview.md`, When it runs), run its loop on the brainstorm's Direction with the others as Other directions, then `yayh artifact decide <BS-n> "<name>"` and save the picture in the brainstorm. When it doesn't: one AskUserQuestion with its Direction first "(Recommended)" and the brainstorm's proof for it and against the others (`asking.md`), then decide. "Don't ask": plan its Direction and say so.
    - **Picture.** A source with `picture: confirmed` (or a `ready` design) is settled: the Goal states its Done when, Verify proves it, and nothing it shows is decided again.
    - **Bug** not `root-caused`: suggest `/yay:debug` and stop. **Design** `UX-<n>`: plan from its source, set `design: UX-<n>`.
-   - **Item or request** with two or more really different ways (hook, storage, UI place, edition split): suggest `/yay:brainstorm --from=<id>` and stop.
+   - **Item or request** with two or more really different ways (hook, storage, UI place, edition split): suggest `/yay:brainstorm <id>` and stop.
    - An item's acceptance and brief are what done means: the Goal states it, every Done when check becomes a Verify check.
    - **Screenshots** are evidence: keep them as `${CLAUDE_PLUGIN_ROOT}/reference/artifacts.md` (Screenshots) says.
    - **Open notes:** settle what the code answers (`yayh backlog settle BL-<n> decided "<answer>"`), take fitting deferred work as tasks (`settle BL-<n> planned P-<n>`), else plan the default and write `Open: BL-<n> …` under Risks.

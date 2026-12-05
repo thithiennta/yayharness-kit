@@ -16,7 +16,7 @@ A **vision** request names a direction or an outcome, not items ("make Giftly th
    **Vision** (<YYYY-MM-DD>): <one sentence>.
    For: <merchants>, <editions>. Must-have: <outcome> by <horizon|x.y.z>. Out of scope: <list>.
    ```
-   A new vision replaces the old paragraph; git keeps the history. Later runs read it as evidence, and `/yay:brainstorm --from=R-<n>` can cite it.
+   A new vision replaces the old paragraph; git keeps the history. Later runs read it as evidence, and `/yay:brainstorm R-<n>` can cite it.
 3. **Vision as evidence.** An item derived from the vision is evidenced by it: its why is `vision <date>: <the part it serves>`, plus any other evidence. Say which items came from the vision under **Decided**, so they're easy to overrule. Size and schedule them like any other item; the must-have goes first, and nothing marked out of scope is added.
 
 ## Unclear items
@@ -27,7 +27,7 @@ A named item is **unclear** when its title, read with the evidence (bugs, backlo
    - Question: "I read '<title>' as: <acceptance>. Is that it?"
    - Options: that reading, marked "(Recommended)"; 1–2 other readings that would be built differently, each one line; the user can always type their own.
    Pick the recommended reading from the evidence (a matching bug, issue or backlog idea wins), and say what it rests on.
-2. **More than 3 unclear items:** ask about the 3 whose readings differ the most in size or user. Write the rest with your reading, and add `yayh roadmap set R-<n> note "reading unconfirmed: <the alternative>"` to each, so `/yay:brainstorm --from=R-<n>` raises it again.
+2. **More than 3 unclear items:** ask about the 3 whose readings differ the most in size or user. Write the rest with your reading, and add `yayh roadmap set R-<n> note "reading unconfirmed: <the alternative>"` to each, so `/yay:brainstorm R-<n>` raises it again.
 3. **Wait** for the answers before writing those items. Clear items in the same request don't wait: write them in the same commit once the answers are in, so there's still one commit. With nobody to ask, use the recommended readings, list them under **Decided**, and add the `reading unconfirmed` note to each.
 4. **Write the answer in.** The chosen reading becomes the item's `acceptance`. When the answer changes the scope, adjust the title (keep the user's words where you can) and the size.
 
@@ -39,11 +39,11 @@ A named item is **unclear** when its title, read with the evidence (bugs, backlo
   - The new file replaces the old one entirely (the old version stays in git history). Say so in the confirm step.
 - **Legacy backlog files** (no `id:` front-matter) are still evidence. Read `docs/backlog/*.md` directly, not only `yayh artifact list backlog`. When one is promoted, give it front-matter first: `yayh fm set <file> id "$(yayh id next BL)"`, then `title`, `status promoted:R-<n>` and `created`.
 
-## Multi-agent (`--multi-agent`)
+## Multi-agent (`--plugins`)
 
 One read-only owner agent per plugin researches its repo; the owners then read each other's briefs, answer each other's integration asks and propose joint work; one synthesis agent schedules every plugin into the same sprints. The workflow script is `${CLAUDE_PLUGIN_ROOT}/workflows/roadmap-portfolio.js`.
 
-1. **Plugins.** `yayh roadmap peers` lists the sibling plugin folders (dir, name, slug, harnessed, path). `--plugins=all` means every harnessed peer plus this repo. Otherwise match each name against the dir, slug or name, case-insensitively, and stop on anything unmatched. Plugins without a harness can join the research, but get no roadmap file written (say so).
+1. **Plugins.** `yayh roadmap peers` lists the sibling plugin folders (dir, name, slug, harnessed, path). `--plugins=all` means every harnessed peer plus this repo; this repo always takes part. Otherwise match each name against the dir, slug or name, case-insensitively, and stop on anything unmatched. Plugins without a harness can join the research, but get no roadmap file written (say so).
 2. **Calendar.** Settle the horizon, sprint length, start, capacity and freezes once, for everyone (the skill's Plan step 1), then build the sprint list with `yayh roadmap sprints`.
 3. **Cost.** The run uses 2N + 1 agents (N + 1 when the user asks for one round). Only when N > 3, ask one question: start with this many agents? (Calendar defaults are decisions, listed under **Decided**, not questions.)
 4. **Run** the Workflow tool with the whole text of `${CLAUDE_PLUGIN_ROOT}/workflows/roadmap-portfolio.js` (read it first) as `script`. Don't pass the plugin path as `scriptPath`: the Workflow tool only accepts a `scriptPath` it returned itself or one inside the session's working directory, so a plugin path is refused. Pass these `args`:
@@ -53,13 +53,13 @@ One read-only owner agent per plugin researches its repo; the owners then read e
      "sprints": [{ "n": 1, "start": "…", "end": "…", "freeze": false }],
      "plugins": [{ "name": "YayReturns", "slug": "yayreturns", "path": "/abs/path", "repo": "owner/name or empty", "version": "1.1.0", "harnessed": true }] }
    ```
-   Take `models` from `yayh model table --json` in this repo (`${CLAUDE_PLUGIN_ROOT}/reference/models.md`). Get `repo` from `gh repo view --json nameWithOwner -q .nameWithOwner` in each repo (empty if gh fails), and `version` from `YAY_REPO=<path> yayh version current`.
+   `web` is true with `--research`. Take `models` from `yayh model table --json` in this repo (`${CLAUDE_PLUGIN_ROOT}/reference/models.md`). Get `repo` from `gh repo view --json nameWithOwner -q .nameWithOwner` in each repo (empty if gh fails), and `version` from `YAY_REPO=<path> yayh version current`.
    The workflow runs in the background: don't end your turn until its completion notification arrives. In a non-interactive run, ending the turn kills it.
 5. **Show, don't ask again.** Show the portfolio summary, the shared initiatives (owner, sprint, per-plugin work), the conventions, and a sprint table per plugin. Then go on to write: every repo's change is its own branch and PR, easy to change or drop; when the user asks to keep them local, print the commands instead.
 6. **Write each harnessed plugin's roadmap**, in its own repo (`YAY_REPO=<path>` for every `yayh` call, `git -C <path>`), following Plan steps 6–7: on its own branch, `existing_id` items moved, new items added. A shared initiative's part gets `- shared: <initiative title> (owner <plugin>)` and `- depends: <plugin>:R-<n>` where the dependency is known. Skip `cut` items.
-7. **Report** one line per plugin (items per sprint, PR link) and the shared initiatives. With `--publish`, publish a hub (**Publish**, below).
+7. **Report** one line per plugin (items per sprint, PR link) and the shared initiatives. When the user asked to publish, publish a hub (**Publish**, below).
 
-## Publish (`--publish`)
+## Publish (when the user asks to publish or share the roadmap as a page)
 
 1. Load the `artifact-design` skill, then build one HTML page from the committed roadmap(s): the current sprint first, then a timeline of sprints with item cards (id, title, size, status colour), Later, open critical and high bugs, and for multi-agent runs the shared initiatives and one tab per plugin. Write it to the session scratchpad, not the repo.
 2. If the roadmap's front-matter (`yayh roadmap file`) has `published: <url>` (or `hub:` for a portfolio), republish to that URL with the Artifact tool. Otherwise publish a new private page and save its URL with `yayh fm set "$(yayh roadmap file)" published <url>` (`hub` in every plugin of a portfolio), committed with the roadmap.
