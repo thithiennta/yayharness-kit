@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.35.0)
+## 0.35.0 (2026-12-05)
 - **`/yay:fix` and `/yay:implement` carry on when no worktree can be made.** Where a sandbox or permissions block `.git/worktrees`, they now make the branch in the current checkout and say so, instead of stopping to ask (the option trim below had made them ask). Comes with the plugin update.
 - **Rolled back to 0.31.0, and the board is gone.** 0.32.0 to 0.34.0 are withdrawn: sprint runs (P-11), the orchestrator (P-12, P-13), and every board change after 0.31.0 are removed with them. `/yay:whats-new` and the removal of `/yay:report` are kept (below). Comes with the plugin update; nothing to run in a repo.
   - **Board removed** (P-10, from 0.31.0): `yayh board` (terminal and `--web`, `--install`, `--phone`), `yayh session start|jump|stop|list|queue|max`, the session hooks that wrote `~/.yay/sessions/`, the `yay/claim/<id>/<login>` claim branches, the hidden roadmap line in PR bodies from `yayh pr open`, `YAY_REMOTE_CONTROL`, and the `tmux`/`fzf` checks in `yayh doctor`. `reference/board.md` is gone. Left on a machine, `~/.yay/` (sessions, runs, queue) is no longer read and can be deleted; claim branches already pushed can be deleted on GitHub.
