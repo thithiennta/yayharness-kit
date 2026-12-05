@@ -58,3 +58,24 @@ The text picture is always shown. **Also** write an HTML mockup when layout or p
 - It shows what the text shows, nothing more. The text stays the source of truth: when they differ, fix the HTML.
 - `open` it when the user is present, and give its path under the picture. Each change to the picture refreshes it.
 - On writing the artifact: `yayh fm set <file> mockup .yay/designs/<id>-picture.html`.
+
+## The loop
+**Each round:** show the picture in your reply, end the turn with `→ Does this match what you picture? Say yes to write it, or ask or change anything.`, and wait. It's a plain turn, never an AskUserQuestion: the user talks freely. Until they say it matches, write no artifact and don't run `yayh artifact new`; the HTML mockup is the only file.
+
+**Round 1 is always a picture, never questions first.** A thin request or a surprise in the code (a missing field, a bug in the way): draw the most likely version and put each open point under ⚠️ Assumptions with what the picture follows for now. The skill's hard questions go there too; they aren't asked apart. The one exception is `asking.md`'s first rule: two readings that would be built differently and no way to tell which. Then ask that one question first.
+
+| The user… | You… | Show the picture again? |
+|---|---|---|
+| asks a question ("why not X?", "what about HPOS?") | answer it from the code, with `file:line`. Change the picture only when the answer shows a real problem, and say that it does. | Only if it changed. Otherwise end with `Picture unchanged. Does it match?` |
+| asks for a change | apply it the way you'd have drawn it the first time: open any file it touches that you haven't read, redo every line it affects, refresh the HTML | Yes, with `Changed:` lines |
+| answers an ⚠️ assumption | record the answer and take the ⚠️ off | Yes, when a line of the picture changed |
+| picks another direction (brainstorm) | draw that direction; the old one moves to Other directions with why not | Yes |
+| says it matches ("yes", "matches", "ok", "looks good", "write it") | leave the loop and write the artifact (**After it's confirmed**) | No |
+| says "leave it open" (brainstorm) | write the brainstorm `open` with no `picture:` value; the next skill on it runs the loop | No |
+| says "stop" or "cancel" | write nothing; list what was still open | No |
+| asks for something unrelated | end the loop with nothing written, say so in one line, then handle the request | No |
+
+- **Every change shows the picture again**, whatever caused it: a request, an answer that exposed a problem, an assumption settled, code read during the talk. Never change it silently.
+- **A change that breaks a rule** (the brief's rules or out of scope, the source's decision, a hard rule of the repo): propose the closest change that doesn't, and give the reason on its `Changed:` line.
+- **Long talks:** show the whole current picture every 3 rounds even when nothing changed, so the latest one is always on screen. There's no limit on rounds; accepting in round 1 costs one reply.
+- **While the loop is open, "ok", "yes" and "go" mean "it matches"**, never "run the Next command".
