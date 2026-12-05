@@ -16,15 +16,15 @@ A brief says what one roadmap item **is**, so developers, and Claude in brainsto
 
    Answer 1 must match In one line. Each guess in 2 and 3 becomes a rule, a check or an open question. Words from 4 get rewritten. Check and test again, at most 2 rounds.
 7. **Status.** `ready` (`yayh fm set <brief> status ready`) when check passes, Open questions says "None" and the product owner was there to answer or accept it; otherwise it stays `draft`, and a brief written with nobody to ask is always `draft`. `ready` is the product owner's sign-off on what customers see. Nothing waits on the status: developers can use a draft, but its preview is the full picture, where a `ready` brief needs only what the direction adds (`reference/preview.md`).
-8. **Commit** on the roadmap branch (**Where the edit happens**): `git add -- <brief> docs/roadmap` (the item's `- brief:` and `acceptance` bullets), `docs(roadmap): brief R-<n>`, then push and the PR as usual. With `--publish`, or when the user wants to send it: `yayh brief render R-<n>`, then publish that file as it is with the Artifact tool (`icon: "note"`). Never restyle it.
-9. **Report:** the brief's path, its status, the questions asked with their answers, the open questions left, what the cold reader still guesses, and `Next: /yay:brainstorm --from=R-<n>` (or `/yay:implement R-<n>` for a small, clear item).
+8. **Commit** on the roadmap branch (**Where the edit happens**): `git add -- <brief> docs/roadmap` (the item's `- brief:` and `acceptance` bullets), `docs(roadmap): brief R-<n>`, then push and the PR as usual. When the user wants to publish or send it: `yayh brief render R-<n>`, then publish that file as it is with the Artifact tool (`icon: "note"`). Never restyle it.
+9. **Report:** the brief's path, its status, the questions asked with their answers, the open questions left, what the cold reader still guesses, and `Next: /yay:brainstorm R-<n>` (or `/yay:implement R-<n>` for a small, clear item).
 
 ## Offer after planning
 
-Once `/yay:roadmap` has **written and committed** a plan, a version plan or `--add` items, it offers briefs for what it just scheduled. This is the one second round `asking.md` allows.
+Once `/yay:roadmap` has **written and committed** a plan, a version plan or added items, it offers briefs for what it just scheduled. This is the one second round `asking.md` allows.
 
 1. **Candidates:** every item this run added or scheduled with no brief yet (`yayh brief path R-<n>` exits 3), of any size. No candidates: no offer.
-2. **No offer** with nobody to ask (`--multi-agent`, a non-interactive run), or in `--status` and `--close`. There, the Next line names `/yay:roadmap --brief=R-<n>` for the candidates instead.
+2. **No offer** with nobody to ask (`--plugins`, a non-interactive run), or in `--status` and `--close`. There, the Next line names `/yay:roadmap --brief=R-<n>` for the candidates instead.
 3. **The offer**, one AskUserQuestion after the report: "The roadmap is written. Write briefs for these items now?" Options: all candidates (Recommended, naming them), only the first sprint's (when the candidates span sprints), "Pick in chat", "Not now". "Not now" ends the run with the `--brief` commands as Next.
 4. **Draft all, then ask once.** Steps 1–3 for every chosen item first, then step 4 as **one** round for all of them: at most 4 questions, on the gaps that change the most work, each naming its item ("R-5 Gift wrap: …").
 5. Then steps 5–7 for each brief, with the cold readers in parallel (one Agent per brief). One commit for all (`docs(roadmap): brief R-3, R-5, R-6`) on the same branch, pushed to the open roadmap PR.

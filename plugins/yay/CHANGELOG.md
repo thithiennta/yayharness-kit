@@ -2,6 +2,14 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.37.0)
+- **Fewer options again (67 → 55): what the request says in words, or what the skill can see, is no longer an option.**
+  - `/yay:roadmap` (13 → 6) keeps `--status`, `--close`, `--target`, `--brief`, `--research` and `--plugins`. Adding, moving, retargeting and dropping items are said in words (`/yay:roadmap add "Gift wrap [S]" --target=1.5.0`, `move R-5 to later`, `R-3 to 1.1.0`, `drop R-7`), and so is publishing the roadmap as a page. `--web` is now `--research`, the same name as in `/yay:brainstorm`. `--plugins=<a,b|all>` alone starts the multi-agent run (`--multi-agent` is gone).
+  - `/yay:brainstorm`, `/yay:plan` and `/yay:design` take the source id as their argument: `/yay:brainstorm R-5`, `/yay:plan BS-3`, `/yay:design BS-3` (`--from` is gone; words after an id narrow it). `yayh status` and `yayh next` print the new form.
+  - `/yay:implement` drops `--continue`: an `in-progress` plan always picks up at its first unticked task.
+  - `/yay:whats-new` drops `--lang`: ask for the page in Vietnamese in words.
+  - Run `/yay:harness-update`: `docs/yay-workflow.md` shows the new commands.
+
 ## 0.36.0 (2026-12-06)
 - **The preview is back, as a picture of the outcome** (P-15). A change customers or merchants will see is shown as a picture of the finished result before anything is written: the merchant's setting, what the shopper sees, Free and Pro, where the data lives, what done means, and the assumptions it rests on, each checked against the code first. You talk it over in a plain turn ("why not X?", "move it above the coupon") and it's shown again after every change, until you say it matches. When the layout is the question it also opens an HTML mockup (`.yay/designs/<id>-picture.html`). It runs once per item, at the first of `/yay:brainstorm`, `/yay:plan` or `/yay:implement "<requirement>"`; later skills reuse the confirmed picture and show only what they change, and `/yay:design` starts from it. `/yay:brainstorm`'s separate "which direction?" question is now part of the picture. Skipped for changes nobody sees, tiny changes, `--quick`, "just write it", and when nobody can answer (the assumptions then go under **Decided**). Rules: `reference/preview.md`.
   - Brainstorms and plans gain `picture:` (`confirmed <date>` or `skipped <reason>`) and `mockup:` in their front-matter and a `## Picture` section; `yayh brainstorm check` and `yayh plan check` fail a confirmed picture with an empty section. Older files without them still pass.

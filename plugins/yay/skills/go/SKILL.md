@@ -28,12 +28,12 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 | The user wants… | Run |
 |---|---|
 | to know where things stand, the sprint's progress | `/yay:roadmap --status` |
-| to plan or re-plan sprints, add (one or several), move or drop roadmap items | `/yay:roadmap` (`--add="…; …"`, `--move=R-<n>:<n>`, `--drop=R-<n>`) |
-| what goes in a version, "plan 1.5.0", "add X and Y for the next release" | `/yay:roadmap --target=<x.y.z\|minor\|patch>` (with `--add="…; …"` when they name items) |
+| to plan or re-plan sprints, add (one or several), move or drop roadmap items | `/yay:roadmap "<their words>"` ("add A; B", "move R-<n> to sprint <n>", "drop R-<n>") |
+| what goes in a version, "plan 1.5.0", "add X and Y for the next release" | `/yay:roadmap --target=<x.y.z\|minor\|patch>` (with "add A; B" when they name items) |
 | what a roadmap item is, spelled out for the developers: "write a brief/spec for R-5", "describe this feature for the team" | `/yay:roadmap --brief=R-<n> "<their notes>"` (`--brief "<idea>"` when there's no item yet) |
-| options for an idea, "how should we…" | `/yay:brainstorm "<topic>"` (`--from=R-<n>` when it names an item) |
+| options for an idea, "how should we…" | `/yay:brainstorm "<topic>"` (`R-<n>` instead when it names an item) |
 | a design for a screen, modal or email | `/yay:design "<topic>"` |
-| a plan, "break this down" | `/yay:plan "<topic>"` or `--from=<id>` |
+| a plan, "break this down" | `/yay:plan "<topic>"` or `/yay:plan <id>` |
 | something built or changed: "add…", "make…", "rename…", "build R-12" | `/yay:implement "<requirement>"` or `<id>` (it picks the lane: tiny, or a plan). When they say "from scratch", "explore first" or "end to end", or ask to compare approaches, pass that on in the request: it explores first. |
 | an urgent task off the roadmap written up as a GitHub issue: "create an issue", "open an issue for…", "tạo issue" | `/yay:issue "<their words>"` |
 | to know why something breaks: a symptom, an error, a log | `/yay:debug "<symptom>"` |

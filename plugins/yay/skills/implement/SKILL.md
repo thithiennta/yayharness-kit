@@ -1,7 +1,7 @@
 ---
 name: implement
 description: Build a Yay plugin plan task by task in its own worktree and branch, or plan a requirement first and then build it. Use when the user says "implement P-4", "build this plan", "start on the plan", "continue the implementation", or "implement <a requirement>" / "implement R-12" when no plan exists yet. Implements, verifies and ticks each task, commits with a Plan trailer, runs the full checks, refreshes knowledge it made stale, and opens a PR assigned to its owner.
-argument-hint: "<P-<n>|plan-slug|\"<requirement>\"|R-<n>|BS-<n>|B-<n>> [--task=T<n>] [--continue] [--no-pr] [--no-review]"
+argument-hint: "<P-<n>|plan-slug|\"<requirement>\"|R-<n>|BS-<n>|B-<n>> [--task=T<n>] [--no-pr] [--no-review]"
 allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 ---
 
@@ -9,18 +9,18 @@ allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
 
 Arguments: `$ARGUMENTS`
 
-Build a plan exactly, in its own worktree, one commit per task, and open the PR. Git rules: `${CLAUDE_PLUGIN_ROOT}/reference/git-conventions.md`. Options: `--task=T<n>` does one task; `--continue` resumes an `in-progress` plan at its first unticked task; `--no-pr` stops after the last commit and prints the push and PR commands; `--no-review` skips reviews (throwaway branches only). A draft PR, another base branch or working without a worktree only when the user asks.
+Build a plan exactly, in its own worktree, one commit per task, and open the PR. Git rules: `${CLAUDE_PLUGIN_ROOT}/reference/git-conventions.md`. Options: `--task=T<n>` does one task; `--no-pr` stops after the last commit and prints the push and PR commands; `--no-review` skips reviews (throwaway branches only). A draft PR, another base branch or working without a worktree only when the user asks.
 
 ## 0. No plan yet
 A requirement, or an `R-`/`BS-`/`B-<n>` with no plan from it: follow `${CLAUDE_PLUGIN_ROOT}/reference/implement-unplanned.md`. It picks the **tiny** lane (no plan file) or the **plan** lane (writes the plan, then step 1).
 
 ## 1. Load and gate
-- `yayh artifact context <P-n>` and read the plan in full. `yayh plan check` must show no errors (else suggest `/yay:plan --check` and stop). `draft` is buildable (say so); `in-progress` means `--continue`; `done`/`dropped`: stop.
+- `yayh artifact context <P-n>` and read the plan in full. `yayh plan check` must show no errors (else suggest `/yay:plan --check` and stop). `draft` is buildable (say so); `in-progress` resumes at its first unticked task, skipping step 2: work in the worktree that has its `branch:` checked out (`git worktree list`); `done`/`dropped`: stop.
 - Read the project block, the knowledge docs it touches, every file the tasks name, and its `design: UX-<n>` if any: UI tasks build the design's screens, states and copy exactly.
 - **Open notes** (the context lists them): handle each as `/yay:plan` does (**Open notes**): settle what the code or this round now answers and rewrite the tasks and Verify items it changes; apply `Settles: BL-<n>` lines. Edits and settles happen in the branch. What can't be decided stays open and the plan follows its default; it never stops the run.
 - **Hard questions only, once, now** (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`), with any carried from step 0: only a decision that's expensive to undo or only the user can make, at most 3 in one AskUserQuestion. Decide the rest in the plan's spirit and list it under **Decided** in the PR.
 
-## 2. Branch (skip with `--continue`)
+## 2. Branch (skip for an `in-progress` plan)
 `yayh start <P-n>` (add `--no-worktree` or `--base=<b>` only when the user asks) makes the branch and worktree, carries the plan, its source and its notes in, sets the statuses and commits `docs(plan): P-<n> start …`. Work **only** in the printed worktree from here on. When the worktree can't be created (a sandbox or permissions block `.git/worktrees`), run it again with `--no-worktree` and work in this checkout on the new branch, without asking; say so in the report. A `conflict` line means an id clashes with the base: renumber this branch's artifact (`yayh id next`, its `id:` and every reference) and rename the branch to match. Settle the notes from step 1 here (`yayh backlog settle …`, with the plan edits), and run `yayh run install` once if the worktree needs it.
 
 ## 3. Task loop

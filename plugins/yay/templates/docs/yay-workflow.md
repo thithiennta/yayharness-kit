@@ -6,7 +6,7 @@ A worked example: shipping **v1.0.0** of this plugin with three features, from t
 The skill table and the git rules are in the "How we work here" block of [`CLAUDE.md`](../CLAUDE.md) and in `.claude/rules/yay-git.md`. Every skill shows its options as you type it.
 
 ```
-/yay:roadmap --add="X; Y; Z" --target=1.0.0  →  /yay:roadmap --target=1.0.0  →  /yay:implement R-1 (each item)
+/yay:roadmap add "X; Y; Z" --target=1.0.0  →  /yay:roadmap --target=1.0.0  →  /yay:implement R-1 (each item)
 → merge the PRs  →  /yay:release --bundle  →  /yay:release 1.0.0  →  merge  →  /yay:release --tag-only  →  /yay:archive
 ```
 
@@ -21,7 +21,7 @@ Don't remember a command? Type `/yay:go` followed by what you want in plain word
 ## 1. Put the release's features on the roadmap
 
 ```
-/yay:roadmap --add="Feature X [M]; Feature Y [S]; Feature Z [L]" --target=1.0.0   # → R-1, R-2, R-3, one PR
+/yay:roadmap add "Feature X [M]; Feature Y [S]; Feature Z [L]" --target=1.0.0   # → R-1, R-2, R-3, one PR
 /yay:roadmap --target=1.0.0          # fits 1.0.0 into the sprints against capacity; says the earliest release sprint
                                      # and writes docs/roadmap/release-1.0.0.md, the release brief
 ```
@@ -30,20 +30,20 @@ Don't remember a command? Type `/yay:go` followed by what you want in plain word
 - **Briefs: what each item is, for the developers.** Once the roadmap is written, `/yay:roadmap` offers to brief the new items: it drafts each one from what it found, asks one round of questions on the gaps (edge cases, out of scope, how we know it's done), and writes `docs/briefs/R-<n>-<slug>.md`. Any time later: `/yay:roadmap --brief=R-2 "your notes"`, or `--brief "an idea"` to add the item and brief it at once. Developers' skills read the brief first; items without one work as before.
 - The release brief is written by hand and read by people: the goal, the release criteria `/yay:release` checks, what's out of scope (and what gets cut first if it runs late), the risks, and open questions with the proposal used until they're answered.
 
-- Plain words work too: `/yay:roadmap add X, Y and Z for 1.0.0`. `--target=minor` (or `patch`, `major`) means the next such version.
+- Plain words work too: `/yay:roadmap add X, Y and Z for 1.0.0`. Moving and dropping are words as well: `/yay:roadmap move R-4 to later`, `/yay:roadmap drop R-6`. `--target=minor` (or `patch`, `major`) means the next such version.
 - Sizes: S = 1 dev-day, M = 1.5, L = 2.5 (an AI-assisted build plus half a day of review, QA and release). Capacity defaults to 8 dev-days per 2-week sprint. Once 2 items are built, `yayh roadmap pace` compares their sizes with the working days they took and suggests a capacity, and `/yay:roadmap` plans with it.
 - Each command opens one `docs(roadmap): …` PR. Merge it.
 - An item reads `done` once its plans are merged (`yayh roadmap sync`), so it isn't reported as slipped while it waits for the release. The release turns it into `shipped:<version>`.
 - When a sprint ends, `/yay:roadmap --close` writes its review (done, slipped, keep and change), carries over what's unfinished, and records the sprint's velocity. After 2 closed sprints, the next plan uses that velocity as the capacity.
 - `/yay:roadmap --status --target=1.0.0` shows what's left for the version, and `/yay:roadmap --status` the current sprint; neither changes anything.
-- Moved a feature to the next version? `/yay:roadmap --retarget=R-3:1.1.0`.
+- Moved a feature to the next version? `/yay:roadmap R-3 to 1.1.0`.
 
 ## 2. Build each item
 
 ```
-/yay:brainstorm --from=R-1       # 2-4 approaches; shows a picture of the result and discusses it until it matches → BS-1
-/yay:design --from=BS-1          # only when users will see new UI → UX-1
-/yay:plan --from=BS-1            # tasks, tests, verify checks → P-1
+/yay:brainstorm R-1              # 2-4 approaches; shows a picture of the result and discusses it until it matches → BS-1
+/yay:design BS-1                 # only when users will see new UI → UX-1
+/yay:plan BS-1                   # tasks, tests, verify checks → P-1
 /yay:implement P-1               # its own worktree and branch, a commit per task, tests, review, PR
 ```
 

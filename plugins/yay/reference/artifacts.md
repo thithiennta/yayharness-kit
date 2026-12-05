@@ -74,7 +74,7 @@ horizon: 2026-12-31
 sprint_length: 2w
 capacity: 8                     # optional: dev-days per sprint (/yay:roadmap; yayh roadmap pace suggests one)
 updated: 2026-11-10
-published:                      # page URL, set by /yay:roadmap --publish (hub: for a portfolio)
+published:                      # page URL, set when /yay:roadmap publishes it (hub: for a portfolio)
 velocity: [7, 6.5]              # dev-days done per closed sprint, written by yayh roadmap close
 ---
 # Roadmap: YayCheckout

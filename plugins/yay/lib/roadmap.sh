@@ -45,7 +45,7 @@ yay_roadmap_file() {
 
 _yay_roadmap_need() {
   local f; f="$(yay_roadmap_file)"
-  [ -f "$f" ] || yay_die "no roadmap: docs/roadmap/ or docs/roadmap.md (run /yay:harness-sync or /yay:roadmap to create it)"
+  [ -f "$f" ] || yay_die "no roadmap: docs/roadmap/ or docs/roadmap.md (run /yay:harness-init or /yay:roadmap to create it)"
   printf '%s\n' "$f"
 }
 
