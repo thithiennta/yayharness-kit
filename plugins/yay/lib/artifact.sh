@@ -166,6 +166,21 @@ yay_plan_tick() {
   printf '%s\t%s\n' "$task" "$([ "$to" = x ] && echo done || echo open)"
 }
 
+# _yay_picture_msg <file> -> one message when the file's `picture:` is wrong, else nothing.
+# The field is optional (older artifacts have none): empty, "confirmed <YYYY-MM-DD>" with a
+# filled ## Picture section, or "skipped <reason>" (reference/preview.md).
+_yay_picture_msg() {
+  local v; v="$(yay_fm_get "$1" picture 2>/dev/null || true)"
+  case "$v" in
+    "") ;;
+    confirmed\ [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9])
+      [ -n "$(_yay_md_sections "$1" Picture | grep -v '^## ' | grep '[^[:space:]-]')" ] \
+        || echo "picture is confirmed but '## Picture' is empty: keep the picture as last shown" ;;
+    skipped\ ?*) ;;
+    *) echo "picture '$v' is not empty, 'confirmed <YYYY-MM-DD>' or 'skipped <reason>'" ;;
+  esac
+}
+
 # yay_plan_check <plan> -> "error: …" / "warn: …" lines; exit 1 on any error.
 yay_plan_check() {
   local rel f root errs=0 st k n
@@ -179,6 +194,7 @@ yay_plan_check() {
   case "$st" in draft|ready|in-progress|done|dropped) ;; *) _pe "status '$st' is not draft|ready|in-progress|done|dropped";; esac
   grep -q '^## Goal' "$f" || _pe "no '## Goal' section"
   grep -q '^## Tasks' "$f" || _pe "no '## Tasks' section"
+  k="$(_yay_picture_msg "$f")"; [ -z "$k" ] || _pe "$k"
   local tasks; tasks="$(yay_plan_tasks "$rel")"
   n="$(printf '%s' "$tasks" | grep -c . || true)"
   [ "$n" -gt 0 ] || _pe "no tasks: write them as '- [ ] T1 …' under ## Tasks"
@@ -378,6 +394,7 @@ yay_brainstorm_check() {
   st="$(yay_fm_get "$f" status 2>/dev/null || true)"
   case "$st" in open|decided|dropped) ;; *) _be "status '$st' is not open|decided|dropped" ;; esac
   [ "$st" != decided ] || [ -n "$(yay_fm_get "$f" decision 2>/dev/null)" ] || _be "status is decided but 'decision' is empty (yayh artifact decide)"
+  k="$(_yay_picture_msg "$f")"; [ -z "$k" ] || _be "$k"
   # Older brainstorms (Constraints, Options, Recommendation) still read.
   if ! grep -q '^## Direction' "$f" && grep -q '^## Recommendation' "$f"; then [ "$errs" -eq 0 ]; return; fi
   for k in "Problem" "Direction" "Discarded" "Risks and edge cases" "Open questions"; do
