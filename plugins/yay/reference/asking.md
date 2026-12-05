@@ -25,6 +25,6 @@ Ask rarely, ask well, show why. These hold for every `/yay:*` skill and for ordi
 - **Record an answer once** in the artifact it settles, apply it to everything it implies, never ask it again.
 - **Always list what you decided, even when you asked nothing**, so it can be overruled: a **Decided** list in your final reply (and the PR or artifact, if any), one line per choice (names, where it hooks in, defaults, scope), each with `because <proof>`. An open question that doesn't block becomes a **decision note** (`yayh artifact new backlog "<question>" kind=decision from=<id> default="<what you did>"`), later work a **deferred note** (`kind=deferred`); the next skill on that item picks them up (`yayh backlog open --for=<id>`). Never stop the work for them.
 - **One coverage line** in the report when the check ran: `Coverage: reading ✅ customers ✅ data ✅ Free/Pro ⚠️ decided`.
-- **Nobody to ask** (a non-interactive run, or "don't ask"): take the recommended answers, list them under **Decided** with their proof, skip what needs a confirmation.
+- **Nobody to ask** (a non-interactive run, or "don't ask"): take the recommended answers, list them under **Decided** with their proof, skip what needs a confirmation. The preview is the exception: it's skipped only when you're told nobody will answer, never because the run looks non-interactive (`reference/preview.md`).
 
 Sources: one-way/two-way doors (Bezos), spec-kit `/clarify` coverage scans, decision memos, and agent studies that rank silent guessing and misread requests as the costliest failures.
