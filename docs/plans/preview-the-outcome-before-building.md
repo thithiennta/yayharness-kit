@@ -49,6 +49,9 @@ Build BS-10: the first skill that shapes a customer-visible change (`/yay:brains
 - [x] T12 `/yay:design` — `plugins/yay/skills/design/SKILL.md` [size: S] [after: T5]: a source with a confirmed picture is the starting point (step 1): the design details it, it doesn't re-decide what the picture settled; a design that must change it says so and shows the change once (`preview.md`, After confirming). The picture's HTML is `.yay/designs/<id>-picture.html` so the design's `.yay/designs/<slug>.html` never overwrites it (name fixed in T3).
 - [x] T13 Workflow docs and the session rule — `plugins/yay/templates/docs/yay-workflow.md`, `plugins/yay/templates/rules/yay-workflow.md`, `plugins/yay/README.md` [size: S] [risk: 1]: the brainstorm line says it shows the outcome and discusses it before writing; the rule gets one sentence: a customer-visible change is pictured and confirmed once before it's planned or built (`reference/preview.md`), so ordinary requests outside a skill follow it too.
 - [x] T14 Changelog — `plugins/yay/CHANGELOG.md` [size: S] [risk: 1]: `## Unreleased (0.36.0)`: the preview is back as a picture of the outcome, once per item, terminal + HTML; `picture:`/`## Picture` in BS and P; run `/yay:harness-update` (templates, the workflow doc and rule).
+- [x] T15 The brief decides how much is pictured — `plugins/yay/reference/preview.md`, `plugins/yay/reference/briefs.md` [size: S] [after: T5]: the brief is the product owner's word on what customers see; the developer confirms how it's built. A `ready` brief: don't redraw it; picture only what the direction adds beyond it; nothing added → no loop, `picture: skipped brief R-<n> covers it`. A `draft` brief or none: the full picture. Anything the direction adds or changes in what customers see beyond the brief isn't the developer's to confirm: a decision note for the product owner with the leaning as its default (never an edit of the brief), and the work follows the default.
+- [ ] T16 The picture in the PR — `plugins/yay/templates/github/pull_request_template.md`, `plugins/yay/skills/implement/SKILL.md` [size: S] [risk: 1]: a **Picture** section after What and why: the confirmed picture (or the brief it rests on and the lines added), the mockup path, and the questions sent to the product owner, so the PR is reviewed against what was promised.
+- [ ] T17 Changelog for T15–T16 — `plugins/yay/CHANGELOG.md` [size: S] [risk: 1].
 
 ## Verify
 - ✅ `test -f plugins/yay/reference/preview.md` → exit 0
@@ -64,6 +67,10 @@ Build BS-10: the first skill that shapes a customer-visible change (`/yay:brains
 - ⏭️ In the same repo, `/yay:plan --from=BS-<n>`: no second preview; the plan's `## Picture` says "from BS-<n>" (not run: needs a session in a plugin repo with this kit build)
 - ⏭️ A layout question ("where on checkout should the gift field go?"): an HTML mockup at `.yay/designs/` opens and `mockup:` is set (not run: needs a session in a plugin repo with this kit build)
 - ⏭️ `/yay:brainstorm "<topic>" just write it`: no preview, `picture: skipped …` (not run: needs a session in a plugin repo with this kit build)
+- ⏭️ In a plugin repo, `/yay:brainstorm --from=R-<n>` on an item whose brief is `ready`: the picture doesn't repeat the brief's flow, only what the direction adds; a direction that adds nothing gives one line and no loop (not run: needs a session in a plugin repo with this kit build)
+- ⏭️ The same with a `draft` brief: the full picture (not run: as above)
+- ⏭️ A direction that shows shoppers something the brief doesn't say: a decision note from the item with the leaning as default, listed in the PR's Picture section (not run: as above)
+- `grep -c "^## Picture" plugins/yay/templates/github/pull_request_template.md` → 1
 
 ## Risks
 - A run nobody answers waits on the picture: skips follow `asking.md` "Nobody to ask"; `/yay:implement` keeps one round. Roll back by reverting the PR.

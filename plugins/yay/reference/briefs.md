@@ -15,7 +15,7 @@ A brief says what one roadmap item **is**, so developers, and Claude in brainsto
    > You are a developer new to this plugin. You'll build this item from this brief alone. Answer in one line each: 1) What will you build? 2) What would you have to guess? List each guess. 3) Which "Done when" check couldn't you test, and why? 4) Which words did you have to read twice?
 
    Answer 1 must match In one line. Each guess in 2 and 3 becomes a rule, a check or an open question. Words from 4 get rewritten. Check and test again, at most 2 rounds.
-7. **Status.** `ready` (`yayh fm set <brief> status ready`) when check passes and Open questions says "None"; otherwise it stays `draft`. Nothing waits on the status: developers can use a draft.
+7. **Status.** `ready` (`yayh fm set <brief> status ready`) when check passes, Open questions says "None" and the product owner was there to answer or accept it; otherwise it stays `draft`, and a brief written with nobody to ask is always `draft`. `ready` is the product owner's sign-off on what customers see. Nothing waits on the status: developers can use a draft, but its preview is the full picture, where a `ready` brief needs only what the direction adds (`reference/preview.md`).
 8. **Commit** on the roadmap branch (**Where the edit happens**): `git add -- <brief> docs/roadmap` (the item's `- brief:` and `acceptance` bullets), `docs(roadmap): brief R-<n>`, then push and the PR as usual. With `--publish`, or when the user wants to send it: `yayh brief render R-<n>`, then publish that file as it is with the Artifact tool (`icon: "note"`). Never restyle it.
 9. **Report:** the brief's path, its status, the questions asked with their answers, the open questions left, what the cold reader still guesses, and `Next: /yay:brainstorm --from=R-<n>` (or `/yay:implement R-<n>` for a small, clear item).
 
@@ -37,6 +37,7 @@ When an item has a brief (`yayh brief path R-<n>`), read it before the code. It'
 - Out of scope goes in the plan's Goal, as what it doesn't change
 - every Done when check becomes a Verify check (`yayh brief checks R-<n>` says how many; `yayh plan check` warns when Verify has fewer)
 - an open question that changes the work goes to the run's question round, or becomes a backlog decision note with the brief's leaning as its default
+- the brief decides how much the preview shows (`reference/preview.md`): a `ready` brief isn't redrawn, only what the direction adds beyond it; what the direction adds or changes in what customers see goes to the product owner as a decision note, and the brief itself is never edited by the developer's run
 
 No brief is the usual case: work from the item's title, `why` and `acceptance`. A missing brief never blocks the work, and is no reason to ask.
 

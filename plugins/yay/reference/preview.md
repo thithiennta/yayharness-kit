@@ -10,6 +10,11 @@ A change customers or merchants will see is shown as a **picture of the finished
 
 **Already done, don't run it again:** the source (or its source) has `picture: confirmed …`, or a `ready` design `UX-<n>` covers the change: its screens are the picture.
 
+**With a brief, picture only what it doesn't say.** The brief is the product owner's word on what customers get: its What the user sees, Rules, Out of scope and Done when are decided, and the developer isn't asked to confirm them again. The developer confirms how it's built. Read the brief's status (`yayh fm get "$(yayh brief path R-<n>)" status`):
+- **`ready`:** don't redraw the brief. The picture opens with `Rests on: brief R-<n> (ready)` and shows only what this direction adds beyond it: where the setting lives when the brief doesn't say, the Data line, what Free and Pro do in this direction, the ⚠️ assumptions, the Other directions. **Nothing added** (one obvious way, and the brief covers everything a customer sees): no loop; say `Picture: the brief R-<n> covers it` in one line and record `picture: skipped brief R-<n> covers it`.
+- **`draft`, or no brief:** the full picture. Nobody has signed off on what customers see, so the draft brief is evidence, not a decision: use its words and mark what it leaves open as ⚠️.
+- **What the direction adds or changes in what customers see, beyond the brief** (a new screen or step, a different label or default, something Free loses, a rule the brief doesn't have) isn't the developer's to confirm. Show it in the picture marked `→ product owner`, with your leaning, and on writing the artifact make it a decision note: `yayh artifact new backlog "<question>" kind=decision from=<R-n> default="<the leaning the work follows>"`. The work goes on with the default; never edit the brief (`reference/briefs.md`). The developer saying "yes" confirms the rest, not these.
+
 **Skip it**, and record `picture: skipped <reason>` in the artifact you write:
 - nothing customers or merchants see changes (a refactor, performance, tests, internal data with no screen) → `skipped nothing visible`;
 - the tiny lane (no artifact, nothing to record);
@@ -85,4 +90,5 @@ The text picture is always shown. **Also** write an HTML mockup when layout or p
 - **It's settled.** Later skills build on it and don't ask again. A plan made from it copies the section, headed `from <BS-n>`; its Goal states the picture's Done when and its Verify proves it.
 - **Reopen it only on new evidence** that contradicts it (the code can't do what it shows, a brief changed): say which evidence, show the changed lines once as `Changed:`, and ask the same question.
 - **A later skill that must change something it shows** (a plan that moves a setting, a design that changes a screen): show only those `Changed:` lines, ask once, then update `## Picture` and the date. What the picture doesn't show (tasks, file names, tests) never needs it.
-- **Report it.** One line in the skill's report: `Picture: confirmed in <n> rounds` (or `reused from <id>`, or `skipped: <reason>`), with the mockup path if there is one.
+- **Carry it to the PR.** `/yay:implement` puts the confirmed picture in the PR's **Picture** section, with the questions sent to the product owner, so the reviewer and the product owner check the build against what was promised.
+- **Report it.** One line in the skill's report: `Picture: confirmed in <n> rounds` (or `reused from <id>`, or `skipped: <reason>`), with the mockup path if there is one and each `→ product owner` note (`BL-<n>`, its default).
