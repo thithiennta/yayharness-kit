@@ -1,6 +1,6 @@
 ---
 name: go
-description: The front door to the Yay harness. Use when the user types /yay:go, says "what's next", "where are we", "continue", "go on", or asks for Yay work in plain words ("fix the coupon bug", "build R-12", "ship it", "plan the next sprint") without naming a skill. Shows the work in flight and runs the next step, or routes the request to the right /yay:* skill with the right options.
+description: The front door to the Yay harness. Use when the user types /yay:go, says "what's next", "where are we", "continue", "go on", or asks for Yay work in plain words ("fix the coupon bug", "build R-12", "ship it", "plan the roadmap") without naming a skill. Shows the work in flight and runs the next step, or routes the request to the right /yay:* skill with the right options.
 argument-hint: "[what you want, in plain words | R-<n> | P-<n> | BS-<n> | B-<n> | UX-<n>]"
 allowed-tools: Bash(yayh *), Bash(git *), Read, Grep, Glob, Skill, AskUserQuestion
 ---
@@ -14,7 +14,7 @@ One entry point, so nobody has to remember every skill and its options. This ski
 ## No argument, or "next" / "continue" / "go on"
 
 1. `yayh status` (scope, id, stage, next command, title; most urgent first).
-2. Nothing in flight: say so, and offer `/yay:roadmap` (plan the next sprint) or a request in plain words. Point to `docs/yay-workflow.md` for the whole flow, roadmap to release, when the user seems new to it.
+2. Nothing in flight: say so, and offer `/yay:roadmap` (plan the roadmap) or a request in plain words. Point to `docs/yay-workflow.md` for the whole flow, roadmap to release, when the user seems new to it.
 3. Otherwise show the top 5 rows as a short table, with each stage cell marked as "Mark results" says (`${CLAUDE_PLUGIN_ROOT}/reference/reporting.md`), and say what the first one is. When the request was "next", "continue" or "go on", or the top row is this branch's own work (`here`), run it now: hand its `next` command to the Skill tool (or run it with Bash when it's a `git` or `gh` command). Otherwise end with `Next: <the top command>`, and run it if the user says "go".
 
 ## An id
@@ -27,8 +27,8 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 
 | The user wants… | Run |
 |---|---|
-| to know where things stand, the sprint's progress | `/yay:roadmap --status` |
-| to plan or re-plan sprints, add (one or several), move or drop roadmap items | `/yay:roadmap "<their words>"` ("add A; B", "move R-<n> to sprint <n>", "drop R-<n>") |
+| to know where things stand, how the missions are going, when a version can ship | `/yay:roadmap --status` |
+| to plan or re-plan the roadmap, set its vision, add or reorder missions, add (one or several), move or drop roadmap items | `/yay:roadmap "<their words>"` ("add A; B", "move R-<n> to later", "drop R-<n>", "add a mission for …") |
 | what goes in a version, "plan 1.5.0", "add X and Y for the next release" | `/yay:roadmap --target=<x.y.z\|minor\|patch>` (with "add A; B" when they name items) |
 | what a roadmap item is, spelled out for the developers: "write a brief/spec for R-5", "describe this feature for the team" | `/yay:roadmap --brief=R-<n> "<their notes>"` (`--brief "<idea>"` when there's no item yet) |
 | options for an idea, "how should we…" | `/yay:brainstorm "<topic>"` (`R-<n>` instead when it names an item) |

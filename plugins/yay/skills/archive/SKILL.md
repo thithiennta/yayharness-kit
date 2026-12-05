@@ -1,6 +1,6 @@
 ---
 name: archive
-description: Clean up finished work a Yay plugin release has shipped, so docs/ stays small over time and the machine keeps no leftovers. Deletes the plans, brainstorms, bugs, backlog notes, designs, roadmap items (with their item briefs), empty past sprints and release briefs that were final in the release, and keeps one row each in docs/archive.md (ids stay taken, text is one git show away); then removes the merged worktrees and their test sites (yayh cleanup --worktrees). Use when the user says "archive", "clean up the roadmap", "clean up old plans", "docs are too big", "tidy the backlog", or after /yay:release --tag-only.
+description: Clean up finished work a Yay plugin release has shipped, so docs/ stays small over time and the machine keeps no leftovers. Deletes the plans, brainstorms, bugs, backlog notes, designs, roadmap items (with their item briefs), finished missions and release briefs that were final in the release, and keeps one row each in docs/archive.md (ids stay taken, text is one git show away); then removes the merged worktrees and their test sites (yayh cleanup --worktrees). Use when the user says "archive", "clean up the roadmap", "clean up old plans", "docs are too big", "tidy the backlog", or after /yay:release --tag-only.
 argument-hint: "[--dry-run]"
 allowed-tools: Bash(yayh *), Bash(git *), Bash(gh *), Read
 ---
@@ -26,13 +26,13 @@ An artifact goes when all of these hold:
 - **It's committed.** No uncommitted changes.
 - **Nothing that stays links to it.** It goes only with every artifact it shares an id link with (front-matter, or a roadmap item's bullets). A plan stays while its roadmap item is still in progress.
 
-A past sprint with no items left goes with its file. A released version's brief goes once none of its items remain. Everything else stays. The dry run says why each finished artifact stays.
+A mission whose last item this run archives goes with its file. A released version's brief goes once none of its items remain. Everything else stays. The dry run says why each finished artifact stays.
 
 ## Steps
 
 1. **Preview.** Run `yayh artifact archive` in the main checkout. `archive` lines are what goes; `keep` lines are finished artifacts that stay, with the reason. If nothing would go, say so (and the top `keep` reasons) and stop. With `--dry-run`, show the counts per type and the `keep` reasons, and stop.
 2. **Branch.** Don't ask: the PR is the review. `branch="$(yayh git branch-name chore "archive shipped work <tag>")"`, then `wt="$(yayh git worktree "$branch")"`. Run every step below in `$wt`.
-3. **Archive.** `yayh artifact archive --yes` in the worktree. It deletes the files, removes the roadmap items and empty past sprints, regenerates the roadmap index, and appends the rows to `docs/archive.md`.
+3. **Archive.** `yayh artifact archive --yes` in the worktree. It deletes the files, removes the roadmap items and the missions they emptied, regenerates the roadmap index, and appends the rows to `docs/archive.md`.
 4. **Check.** Run `yayh roadmap check` (when there's a roadmap) and `yayh knowledge check`. A knowledge doc or `CLAUDE.md` that links a removed file points at its `docs/archive.md` row instead, or drops the link. Don't edit other text.
 5. **Commit.** Stage by path: `docs/archive.md`, every path on an `archived` line (deleted files stage with `git add -- <path>`), the roadmap files `git status -- docs/roadmap docs/roadmap.md` shows, and any knowledge doc step 4 changed. Then commit `chore(harness): archive work shipped in <tag>`, with one body line per type (`plans: P-3, P-5`).
 6. **PR.** Push and open it as `/yay:implement` step 5 does, with the title as the commit header. The body lists what went per type, the `keep` lines that matter, and "How to test": `yayh artifact resolve <one archived id>` names its `git show` command, and `yayh id next P` doesn't reuse an archived id.
