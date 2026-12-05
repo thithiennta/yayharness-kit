@@ -41,7 +41,7 @@ Don't remember a command? Type `/yay:go` followed by what you want in plain word
 ## 2. Build each item
 
 ```
-/yay:brainstorm --from=R-1       # 2-4 approaches and a recommendation → BS-1 (you choose)
+/yay:brainstorm --from=R-1       # 2-4 approaches; shows a picture of the result and discusses it until it matches → BS-1
 /yay:design --from=BS-1          # only when users will see new UI → UX-1
 /yay:plan --from=BS-1            # tasks, tests, verify checks → P-1
 /yay:implement P-1               # its own worktree and branch, a commit per task, tests, review, PR
