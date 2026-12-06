@@ -23,7 +23,7 @@ A change customers or merchants will see is shown as a **picture of the finished
 
 Skipped for the last two: build the picture anyway, in your head, and list each ⚠️ assumption it would have shown under **Decided**, with its proof.
 
-**Never work out for yourself that nobody will answer.** A scripted or non-interactive run (`claude -p`), a sandbox, a missing terminal or question tool, a tool that isn't allowed: none of them means nobody is there, and `asking.md`'s "Nobody to ask" doesn't skip the preview on its own. The loop is a plain turn and needs no tool: show the picture, ask, end the turn. If no reply ever comes, nothing was written and nothing is lost; a picture skipped by a wrong guess builds the wrong thing. Only the list above skips it. Don't ask whether to preview.
+Only the list above skips it. Nobody to ask is told, never guessed (`asking.md`): a scripted run, a sandbox or a missing question tool doesn't skip the preview, since the loop is a plain turn and needs no tool. Don't ask whether to preview.
 
 ## The picture
 **Check it before you show it, one statement at a time.** List what the picture rests on: every sentence of the brief's What the user sees and Rules (or, with no brief, every thing the request and your picture name) that names a screen, a setting, a label, a limit, a message or where a value comes from. For each one, open the code that does it today and note one of: **as said** (keep the `file:line`), **differs** (the code does something else: another setting feeds it, another limit applies, the screen isn't there), or **new** (this change adds it). Don't stop at the first screen that matches: a statement about "every form" or "all sliders" is checked on each one it names.
@@ -88,20 +88,15 @@ The text picture is always shown. **Also** write an HTML mockup when layout or p
 
 **Round 1 is always a picture, never questions first.** A thin request or a surprise in the code (a missing field, a bug in the way): draw the most likely version and put each open point under ⚠️ Assumptions with what the picture follows for now. The skill's hard questions go there too; they aren't asked apart. The one exception is `asking.md`'s first rule: two readings that would be built differently and no way to tell which. Then ask that one question first.
 
-| The user… | You… | Show the picture again? |
-|---|---|---|
-| asks a question ("why not X?", "what about HPOS?") | answer it from the code, with `file:line`. Change the picture only when the answer shows a real problem, and say that it does. | Only if it changed. Otherwise end with `Picture unchanged. Does it match?` |
-| asks for a change | apply it the way you'd have drawn it the first time: open any file it touches that you haven't read, redo every line it affects, refresh the HTML | Yes, with `Changed:` lines |
-| answers an ⚠️ assumption | record the answer and take the ⚠️ off | Yes, when a line of the picture changed |
-| picks another direction (brainstorm) | draw that direction; the old one moves to Other directions with why not | Yes |
-| says it matches ("yes", "matches", "ok", "looks good", "write it") | leave the loop and write the artifact (**After it's confirmed**) | No |
-| says "leave it open" (brainstorm) | write the brainstorm `open` with no `picture:` value; the next skill on it runs the loop | No |
-| says "stop" or "cancel" | write nothing; list what was still open | No |
-| asks for something unrelated | end the loop with nothing written, say so in one line, then handle the request | No |
-
+Answer and adjust the way a good colleague would; these are the parts that aren't obvious:
+- **A question doesn't redraw the picture.** Answer it from the code, with `file:line`, and end with `Picture unchanged. Does it match?`. Change the picture only when the answer shows a real problem, and say that it does.
+- **A change is drawn as carefully as round 1:** open any file it touches that you haven't read, redo every line it affects, refresh the HTML, and show the picture with its `Changed:` lines. Another direction picked (brainstorm): draw that one; the old one moves to Other directions with why not.
+- **It matches** ("yes", "matches", "ok", "looks good", "write it"): leave the loop and write the artifact (**After it's confirmed**).
+- **"Leave it open"** (brainstorm): write the brainstorm `open` with no `picture:` value; the next skill on it runs the loop.
+- **"Stop", "cancel", or something unrelated:** write nothing and say so in one line, with what was still open; then handle the unrelated request.
 - **Every change shows the picture again**, whatever caused it: a request, an answer that exposed a problem, an assumption settled, code read during the talk. Never change it silently.
 - **A change that breaks a rule** (the brief's rules or out of scope, the source's decision, a hard rule of the repo): propose the closest change that doesn't, and give the reason on its `Changed:` line.
-- **Long talks:** show the whole current picture every 3 rounds even when nothing changed, so the latest one is always on screen. There's no limit on rounds; accepting in round 1 costs one reply.
+- **Long talks:** show the whole current picture again once the last full one has scrolled out of sight, even when nothing changed. There's no limit on rounds; accepting in round 1 costs one reply.
 - **While the loop is open, "ok", "yes" and "go" mean "it matches"**, never "run the Next command".
 
 ## After it's confirmed

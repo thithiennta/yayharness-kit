@@ -75,8 +75,9 @@ _yay_st_stage_next() {
 }
 
 # yay_status [--today=YYYY-MM-DD] -> TSV, most urgent first: scope id stage next title
-# scope: here (this checkout's branch) | active (in progress) | slipped | bug | sprint
-#        (current sprint) | plan | brainstorm (not tied to a listed roadmap item)
+# scope: here (this checkout's branch) | active (in progress) | bug | next (the open
+#        items of the next version to release, or of the first older section when no
+#        item is in a version) | plan | brainstorm (not tied to a listed roadmap item)
 yay_status() {
   local today a root arts branch base rows="" covered=" "
   today="$(yay_today)"
@@ -120,22 +121,21 @@ yay_status() {
     fi
   fi
 
-  # 2. Roadmap items: in progress anywhere, slipped, and the current sprint.
-  local f cur="" ids="" secs=""
+  # 2. Roadmap items: in progress anywhere, then what's next: the open items of the
+  # oldest version that still has some, or of the first section from before version files
+  # when no item is in a version.
+  local f ids="" secs=""
   f="$( (yay_roadmap_file) 2>/dev/null || true)"
   if [ -f "$f" ]; then
-    cur="$(yay_roadmap_current "$today" 2>/dev/null | cut -f1 || true)"
-    # Between sprints, or before the first one: the next sprint counts as current.
-    [ -n "$cur" ] || cur="$(yay_roadmap_parse "$f" | awk -F '\t' -v today="$today" '$1 == "S" && $3 != "-" && $3 > today && c == "" { c = $2 } END { print c }')"
-    secs="$(yay_roadmap_parse "$f" | awk -F '\t' -v cur="$cur" -v today="$today" '
-      $1 == "S" { end[$2] = $4 }
-      $1 == "I" {
-        st = $3; sec = $5; done = (st ~ /^shipped/ || st == "dropped" || st == "done")
-        if (done) next
-        if (st == "in-progress") print $2 "\tactive"
-        else if (sec ~ /^[0-9]+$/ && end[sec] != "-" && end[sec] < today) print $2 "\tslipped"
-        else if (sec == cur && cur != "") print $2 "\tsprint"
-      }')"
+    secs="$(yay_roadmap_parse "$f" | awk -F '\t' '
+      function older(a, b,   x, y, i) { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) return x[i] + 0 < y[i] + 0; return 0 }
+      $1 == "L" && first == "" { first = $2 }
+      $1 == "I" { st = $3; id = $2; live = !(st ~ /^shipped/ || st == "dropped" || st == "done")
+        if (live) { n++; ids[n] = id; stat[id] = st; sec[id] = $5 } }
+      $1 == "T" && live { tg[$2] = $3; if (next_v == "" || older($3, next_v)) next_v = $3 }
+      END { for (i = 1; i <= n; i++) { id = ids[i]
+        if (stat[id] == "in-progress") print id "\tactive"
+        else if (next_v != "" ? tg[id] == next_v : (first != "" && sec[id] == first)) print id "\tnext" } }')"
     ids="$(printf '%s\n' "$secs" | awk -F '\t' 'NF { print $1 }' | tr '\n' ' ')"
   fi
   if [ -n "${ids// /}" ]; then
@@ -146,7 +146,7 @@ yay_status() {
       case " $covered " in *" $qid "*) continue ;; esac
       scope="$(printf '%s\n' "$secs" | awk -F '\t' -v i="${qid%%/*}" '$1 == i { print $2; exit }')"
       case "$stage" in continue) scope=active ;; esac
-      case "$scope" in active) pri=2 ;; slipped) pri=3 ;; *) pri=5 ;; esac
+      case "$scope" in active) pri=2 ;; *) pri=5 ;; esac
       extra=""
       [ "$after" = - ] || extra="$extra (after $after)"
       [ "$waits" = - ] || extra="$extra (waits on $waits)"

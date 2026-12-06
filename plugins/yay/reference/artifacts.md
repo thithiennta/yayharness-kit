@@ -15,18 +15,17 @@ Every step of the workflow leaves a markdown file in the repo. Its front-matter 
 GitHub shows front-matter as plain text, so `pr: 136` or `from: BS-3` can't be clicked. Under the `# <id> <title>` line of every brainstorm, plan, bug, backlog note, design and brief, `yayh` keeps a block it writes from the front-matter (`pr`, `branch` until there's a PR, `from`, `roadmap` and its brief, `design`, `item`, `affects`; ids that resolve, and `#<n>` issues):
 ```
 <!-- yay:links -->
-[PR #136](https://github.com/<owner>/<repo>/pull/136) · [R-12](../roadmap/sprint-2.md#r-12-express-checkout) · [R-12 brief](../briefs/R-12-express-checkout.md) · [BS-3](../brainstorms/2026-11-20-express-checkout.md)
+[PR #136](https://github.com/<owner>/<repo>/pull/136) · [R-12](../roadmap/v1.5.0.md#r-12-express-checkout-buttons) · [R-12 brief](../briefs/R-12-express-checkout.md) · [BS-3](../brainstorms/2026-11-20-express-checkout.md)
 <!-- /yay:links -->
 ```
 - Never edit it: `yayh artifact new`, `yayh brief new` and `yayh fm set` of one of those keys rewrite it; `yayh links <file|ID>` or `yayh links --all` refreshes by hand (`--all --check` exits 1 when one is stale). Brief and report checks and renders skip it.
 - In the body, name another artifact with a relative link, `[P-4](../plans/express-checkout.md)`, not a path in backticks. `yayh plan check`, `design check` and `brief check` warn about a backticked `docs/<artifact folder>/….md` path outside `## Tasks` (where paths are files to edit).
-- The generated version lists (`docs/roadmap/v<x.y.z>.md`) link each item to its heading in the sprint file, and to its brief.
 
 ## IDs
 
 | Prefix | Artifact | Where |
 |---|---|---|
-| `R-<n>` | Roadmap item | `docs/roadmap/sprint-<n>.md` or `later.md` (older repos: `docs/roadmap.md`), one `### R-<n> Title` heading per item |
+| `R-<n>` | Roadmap item | `docs/roadmap/v<x.y.z>.md` (the version that ships it) or `later.md` (older repos: `docs/roadmap.md`), one `### R-<n> Title` heading per item |
 | `BS-<n>` | Brainstorm | `docs/brainstorms/YYYY-MM-DD-<slug>.md` |
 | `P-<n>` | Plan | `docs/plans/<slug>.md` |
 | `B-<n>` | Bug report | `docs/bugs/YYYY-MM-DD-<slug>.md` |
@@ -57,40 +56,44 @@ Screenshots follow their artifact. `yayh artifact carry` takes an artifact's unt
 ## Shapes
 
 ### Roadmap: `docs/roadmap/`
-One file per section, read and written by `yayh roadmap` as one document:
+One file per version, read and written by `yayh roadmap` as one document:
 ```
 docs/roadmap/
-  README.md      front-matter, title, then a generated index (sections and versions)
-  sprint-1.md    "## Sprint 1 (…)", its Goal: line and its items
-  sprint-2.md
-  later.md       "## Later" and its items
-  v1.5.0.md      generated: the items with "- target: 1.5.0"
+  README.md      front-matter, title, the vision, then a generated index of the versions
+  v1.5.0.md      "## Version 1.5.0", its missions, and the items 1.5.0 ships
+  v1.6.0.md
+  later.md       "## Later": the items with no version yet
   release-1.5.0.md  hand-written release brief (yayh roadmap brief 1.5.0): goal, release criteria, out of scope, risks, open questions
 ```
-Put together (README first, sprints by number, later last), the document reads:
+Put together (README first, versions oldest first, Later last), the document reads:
 ```markdown
 ---
-horizon: 2026-12-31
-sprint_length: 2w
-capacity: 8                     # optional: dev-days per sprint (/yay:roadmap; yayh roadmap pace suggests one)
+horizon: 2026-12-31             # optional: the date the plan looks to
 updated: 2026-11-10
 published:                      # page URL, set when /yay:roadmap publishes it (hub: for a portfolio)
-velocity: [7, 6.5]              # dev-days done per closed sprint, written by yayh roadmap close
 ---
 # Roadmap: YayCheckout
 
-## Sprint 1 (2026-11-10 → 2026-11-23)
+**Vision** (2026-11-10): the fastest checkout for WooCommerce stores that sell gifts.
+For: small gift stores, Free and Pro. Must-have: one-click pay by 1.5.0. Out of scope: subscriptions.
 
-Goal: checkout speed before BFCM.
+## Version 1.5.0
+
+**Missions**
+- **one-click pay**: a shopper pays from the product page without filling a form, so fewer carts are abandoned.
 
 ### R-12 Express checkout buttons
 - status: todo
 - size: M
+- mission: one-click pay
 - why: one line on the customer value, with its evidence (B-3, #241, a review URL)
 - acceptance: one click on the product page pays with Apple Pay or Google Pay; hidden when the gateway is off
 - editions: free, pro
-- target: 1.5.0
 - from: BL-9
+
+### R-16 WooCommerce 10.4 compatibility
+- status: todo
+- size: S
 
 ## Later
 
@@ -98,12 +101,15 @@ Goal: checkout speed before BFCM.
 - status: todo
 - size: L
 ```
-- Sections are `## Sprint <n> (<start> → <end>)` (dates are `YYYY-MM-DD`, sprints in order and not overlapping), then `## Later`.
-- Items are `### R-<n> Title` with `- key: value` bullets (no front-matter, because many items share one file). `status` and `size` are required. Optional: `why`, `acceptance` (what a user can see or do when it's done: the plan's Goal and Verify start from it, and `roadmap check` warns about a scheduled item still `todo` or `brainstorming` without one), `editions`, `target` (the plugin version it should ship in, `x.y.z`; `yayh roadmap list --target=`), `from`, `started` and `built` (dates: set when the item goes `in-progress`, and by `/yay:implement` when its plan is done; `yayh roadmap pace` compares them with the size), `note` (e.g. why it was dropped), and `shared` and `depends` (cross-plugin work).
-- `status` is one of `todo` (on the roadmap, not started), `brainstorming[:BS-<n>]`, `planned-in:P-<n>`, `in-progress`, `done`, `shipped:<version>`, `dropped`. `/yay:roadmap` syncs it from brainstorms and plans (`yayh roadmap sync`), `/yay:implement` sets `in-progress`, and `/yay:release` sets `shipped:<version>`. `done` means merged but not released yet: every plan for the item reads `status: done` on the base branch. It counts as finished for its sprint (never slipped), and setting it adds `- merged: <date>`, which ends the item's `pace` record in place of `built`.
-- **Closed sprints** (`/yay:roadmap --close`, `yayh roadmap close <n>`) get a `Closed: YYYY-MM-DD · <done>/<planned> dev-days` line under their Goal and a `#### Sprint review` block at the end, with Done, Slipped, Keep and Change lines. The front-matter `velocity: [7, 6.5]` keeps the done dev-days of each closed sprint, and `yayh roadmap velocity` averages the last 3. `roadmap check` warns when the last sprint that ended more than 3 days ago isn't closed.
+- **The roadmap is where a developer learns the direction** before brainstorming or building: the vision (where the plugin is going; `/yay:roadmap` records it), then each version with its missions and items. There are no dates and no calendar: versions are built oldest first.
+- **The file an item is in is the version that ships it.** `yayh roadmap set R-<n> target <x.y.z>` (or `move`) moves it to that version's file, `target none` to Later. A version left with no items goes; `/yay:archive` removes a released version's file once its last item is archived.
+- **Missions** say what a version gives customers: `- **<name>**: <one sentence>` lines under `**Missions**`, at the top of the version's section, written by `/yay:roadmap` (`yayh roadmap mission set <x.y.z> "<name>" "<sentence>"`) or by hand. An item points at one with `- mission: <name>`; it may have none, and Later has no missions. A mission that continues in the next version is written in both files. `roadmap check` warns when an item points at a name its version doesn't list. Missions are for the people reading the roadmap: item briefs don't repeat them, and no skill but `/yay:roadmap` reads them.
+- **When** comes from the version: `yayh roadmap eta` estimates each version's release date from the sizes still open and the pace so far (`yayh roadmap pace`: sizes over working days taken, once 2 items are built; 0.8 dev-days a working day until then). Versions add up, oldest first. The files hold no such date, so they change only when the roadmap does.
+- Items are `### R-<n> Title` with `- key: value` bullets (no front-matter, because many items share one file). `status` and `size` are required. Optional: `mission`, `why`, `acceptance` (what a user can see or do when it's done: the plan's Goal and Verify start from it, and `roadmap check` warns about an item in a version that is still `todo` or `brainstorming` without one), `editions`, `from`, `started` and `built` (dates: set when the item goes `in-progress`, and by `/yay:implement` when its plan is done; `yayh roadmap pace` compares them with the size), `note` (e.g. why it was dropped), and `shared` and `depends` (cross-plugin work).
+- `status` is one of `todo` (on the roadmap, not started), `brainstorming[:BS-<n>]`, `planned-in:P-<n>`, `in-progress`, `done`, `shipped:<version>`, `dropped`. `/yay:roadmap` syncs it from brainstorms and plans (`yayh roadmap sync`), `/yay:implement` sets `in-progress`, and `/yay:release` sets `shipped:<version>`. `done` means merged but not released yet: every plan for the item reads `status: done` on the base branch. It no longer counts as open work, and setting it adds `- merged: <date>`, which ends the item's `pace` record in place of `built`.
 - `size`: S (1 dev-day), M (1.5), L (2.5): an AI-assisted build of 0.5, 1 or 2 days, plus 0.5 for review, QA and release. Split anything bigger than an L.
-- Edit with `yayh roadmap add|set|move`, and validate with `yayh roadmap check`. Each write regenerates the README index and the `v<x.y.z>.md` lists; after a hand edit of a sprint file, run `yayh roadmap render`. In the `v<x.y.z>.md` tables, a `done` or `shipped:<v>` item's Status reads `✅ done` or `✅ shipped:<v>`. The sprint files keep the plain status. The generated files never start a line with `### R-`, so they never take an id.
+- Edit with `yayh roadmap add|set|move`, and validate with `yayh roadmap check`. Each write regenerates the README index (version, missions, item counts, dev-days left); after a hand edit of a version file, run `yayh roadmap render`.
+- **Roadmaps from before version files** have `## Sprint <n> (<dates>)` sections, a `- target:` line per item and generated `v<x.y.z>.md` lists. Every command still reads them, and `roadmap check` warns until `yayh roadmap migrate` (run by `/yay:roadmap`) moves the items into version files.
 - Older repos keep the whole document in `docs/roadmap.md`. Every command reads it; `yayh roadmap split` (run by `/yay:roadmap` on its first write) converts it. `yayh roadmap layout` says which, and `yayh roadmap file` names the file with the front-matter.
 
 ### Item brief: `docs/briefs/R-<n>-<slug>.md`
@@ -205,10 +211,10 @@ Body: the question and its options (decision), or what's left and where it would
 | ID | Title | Status | Archived | File | Commit |
 |---|---|---|---|---|---|
 | P-4 | Express checkout buttons | done | 2026-11-12 | docs/plans/express-checkout-buttons.md | 1a2b3c4d5e6f |
-| R-12 | Express checkout buttons | shipped:1.5.0 | 2026-11-12 | docs/roadmap/sprint-3.md | 1a2b3c4d5e6f |
+| R-12 | Express checkout buttons | shipped:1.5.0 | 2026-11-12 | docs/roadmap/v1.5.0.md | 1a2b3c4d5e6f |
 ```
 `yayh artifact archive --yes` (run by `/yay:archive`) deletes finished work a release has shipped, and appends one row per artifact. **Commit** is the last commit that had the file, so `git show <commit>:<file>` prints it.
-- **What goes:** artifacts whose status was final in the release tag's tree and still is. That means a plan `done` or `dropped`, a brainstorm `decided` or `dropped`, a bug `fixed`, `wontfix` or `duplicate`, a settled backlog note, a roadmap item `shipped:<v>` or `dropped`, a dropped design, or a ready one whose plans go. Each must have no uncommitted changes and no id link to anything that stays. A past sprint with no items left goes too, and so does a released version's brief once none of its items remain.
+- **What goes:** artifacts whose status was final in the release tag's tree and still is. That means a plan `done` or `dropped`, a brainstorm `decided` or `dropped`, a bug `fixed`, `wontfix` or `duplicate`, a settled backlog note, a roadmap item `shipped:<v>` or `dropped`, a dropped design, or a ready one whose plans go. Each must have no uncommitted changes and no id link to anything that stays. A mission whose last item this run archives goes too, and so does a released version's brief once none of its items remain.
 - **IDs stay taken:** `yayh id next` counts the rows. `yayh artifact resolve <id>` of an archived id says so and gives its `git show` command.
 - **Pace history goes too:** archived roadmap items take their `started`/`built` dates with them, so `yayh roadmap pace` only counts what's still in the roadmap.
 - Rows are never edited or removed.

@@ -12,8 +12,9 @@
 #   - nothing that stays links to it, and it links to nothing that stays (ids in
 #     front-matter, or in a roadmap item's bullets). A ready design goes with the
 #     plans that built it, never before one does.
-# A past sprint left with no items goes too, and so does the release brief of a
-# released version once none of its items remain.
+# A version this run empties goes too, with its missions (and a sprint section from
+# before version files), and so does the release brief of a released version once none of its
+# items remain.
 
 YAY_ARCHIVE_FILE=docs/archive.md
 YAY_ARCHIVE_HEAD='| ID | Title | Status | Archived | File | Commit |'
@@ -225,23 +226,24 @@ yay_artifact_archive() {
   rm -f "$rec" "$dec" "$rows" "$ranges"
 }
 
-# _yay_archive_cut <doc> <ranges file>: delete those item line ranges, then every past
-# sprint section left with no items.
+# _yay_archive_cut <doc> <ranges file>: delete those item line ranges, then every
+# version section (or sprint section from before version files) the cut left with no
+# items, missions and all. A version that was already empty stays: it's new, not finished.
 _yay_archive_cut() {
   local doc="$1" tmp; tmp="$(yay_mktemp)"
-  awk -v today="$(yay_today)" '
+  awk '
     FNR == NR { for (i = $1; i <= $2; i++) cut[i] = 1; next }
-    !(FNR in cut) { l[++n] = $0 }
+    { if (/^```/) fence = !fence
+      if (!fence && /^## /) sect++
+      if (FNR in cut) { lost[sect] = 1; next }
+      l[++n] = $0; s[n] = sect }
     END {
-      # sections: a "## Sprint" heading through the line before the next "## "
       i = 1
       while (i <= n) {
-        if (l[i] ~ /^## Sprint [0-9]+/) {
+        if (l[i] ~ /^## (Version|Sprint) [0-9]+/) {
           j = i + 1; items = 0; fence = 0
           while (j <= n && !(l[j] ~ /^## / && !fence)) { if (l[j] ~ /^```/) fence = !fence; if (!fence && l[j] ~ /^### R-[0-9]+/) items = 1; j++ }
-          e = ""; h = l[i]
-          if (match(h, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) { h = substr(h, RSTART + 10); if (match(h, /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/)) e = substr(h, RSTART, 10) }
-          if (!items && e != "" && e < today) { i = j; continue }
+          if (!items && (s[i] in lost)) { i = j; continue }
           for (k = i; k < j; k++) out[++m] = l[k]; i = j; continue
         }
         out[++m] = l[i]; i++

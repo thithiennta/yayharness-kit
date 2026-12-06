@@ -29,7 +29,7 @@ One command instead of a checklist. It checks, installs what's safe, and runs th
    - **knowledge:** the `knowledge` check warns: `/yay:knowledge-init`. This is the one step every repo needs, so it isn't a question.
    - **tests:** `yayh test status` shows no unit layer configured: `/yay:test-init`. Optional.
    - **e2e:** no `commands.e2e` in the config, and the plugin has storefront or admin flows (`yayh e2e surfaces` lists some): `/yay:e2e-init`. Optional. It needs Docker.
-5. **One question round** (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`), only for the optional steps that apply and the user didn't already name: one multiSelect AskUserQuestion, "Also set up…", with tests and e2e as options, and their cost in its description (a few minutes, a PR each). With nobody to ask, run none of the optional steps, and list them as next steps.
+5. **One question round** (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`), only for the optional steps that apply and the user didn't already name: one multiSelect AskUserQuestion, "Also set up…", with tests and e2e as options, and their cost in its description (a few minutes, a PR each). Told there's nobody to ask (never guessed: `asking.md`), run none of the optional steps, and list them as next steps.
 6. **Run** the chosen skills in order with the Skill tool: knowledge-init, then test-init, then e2e-init. Each one opens its own PR, as usual. Before each, say in one line what's starting. A failed step doesn't stop the next one: report it and go on.
 7. **Report:** the doctor result again (`yayh doctor`), now with what changed; each skill's PR or result; the fixes left for the user, as exact commands; and end with the **Next** line (`yayh next`, or `/yay:roadmap` when nothing is in flight yet).
 

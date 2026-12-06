@@ -58,7 +58,7 @@ yayh next R-12                             # the next step for one item (R-, P-,
 
 **A feature, start to finish**
 ```text
-/yay:roadmap --status                      # what's in this sprint, what slipped
+/yay:roadmap --status                      # each version: its missions, what's left, when it can ship
 /yay:brainstorm --from=R-12                # 2-4 options, a recommendation → BS-3
 /yay:design --from=BS-3 --mockup           # only when people will see something new: wireframes, states, copy → UX-2
 /yay:plan --from=BS-3                      # tasks, tests, verify checks → P-4 (uses UX-2, or writes a quick design itself)

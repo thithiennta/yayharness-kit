@@ -8,7 +8,9 @@ _flow_id() { yay_fm_get "$1" id 2>/dev/null || yay_die "$1 has no id"; }
 # yay_start <P-n|B-n> [--hotfix[=<tag>]] [--base=<branch>] [--no-worktree] [--no-commit]
 #   Branch (and worktree) for a plan or a bug, carry its untracked artifacts in, record
 #   the branch and status, and (plans) commit "docs(plan): P-<n> start". TSV lines:
-#   branch, from, worktree, carried, set, conflict, commit. Reuses a branch that exists.
+#   branch, from, fallback, worktree, carried, set, conflict, commit. Reuses a branch that
+#   exists. When no worktree can be made (a sandbox or permissions block .git/worktrees)
+#   it branches in this checkout and prints a `fallback` line.
 yay_start() {
   local arg="" hotfix="" base="" nowt=0 nocommit=0 a
   for a in "$@"; do
@@ -62,15 +64,21 @@ EOF
     _untracked "docs/backlog/${note##*/}" && carry="$carry docs/backlog/${note##*/}"
   done
 
-  if [ "$nowt" = 1 ]; then
+  wt=""
+  if [ "$nowt" = 0 ]; then
+    wt="$( (yay_worktree_create "$branch" "$from") 2>/dev/null || true)"
+    if [ -n "$wt" ] && [ -d "$wt" ]; then
+      # shellcheck disable=SC2086
+      [ -z "$carry" ] || yay_artifact_carry "$wt" $carry
+      yay_artifact_tidy --yes >/dev/null || true
+    else   # a sandbox or permissions can block .git/worktrees: branch in this checkout instead
+      wt=""; printf 'fallback\tno worktree could be made here: working in this checkout on %s\n' "$branch"
+    fi
+  fi
+  if [ -z "$wt" ]; then
     if git -C "$root" show-ref --verify --quiet "refs/heads/$branch"; then git -C "$root" switch -q "$branch"
     else git -C "$root" switch -q -c "$branch" "$from"; fi
     wt="$root"
-  else
-    wt="$(yay_worktree_create "$branch" "$from")"
-    # shellcheck disable=SC2086
-    [ -z "$carry" ] || yay_artifact_carry "$wt" $carry
-    yay_artifact_tidy --yes >/dev/null || true
   fi
   wt="$(cd "$wt" && pwd -P)"
   printf 'worktree\t%s\n' "$wt"
