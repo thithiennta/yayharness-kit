@@ -293,6 +293,16 @@ yay_roadmap_set() {
     [ "$val" != later ] || val=none
     printf '%s\t%s\t%s\n' "$id" "$key" "$val"; return 0
   fi
+  # The title is the heading, not a bullet.
+  if [ "$key" = title ]; then
+    [ -n "$val" ] || yay_die "title is empty"
+    case "$val" in *$'\n'*) yay_die "a title is one line" ;; esac
+    tmp="$(yay_mktemp)"
+    awk -v s="$s" -v id="$id" -v v="$val" 'NR == s { print "### " id " " v; next } { print }' "$f" > "$tmp"
+    cat "$tmp" > "$f"; rm -f "$tmp"
+    _yay_roadmap_touch "$f"
+    printf '%s\t%s\t%s\n' "$id" "$key" "$val"; return 0
+  fi
   if [ "$key" = status ]; then _yay_roadmap_status_ok "$val" || yay_die "status '$val' is not one of: todo, brainstorming[:BS-n], planned-in:P-n, in-progress, done, shipped:x.y.z, dropped"; fi
   local drop=0
   tmp="$(yay_mktemp)"
@@ -498,6 +508,7 @@ yay_roadmap_add() {
       size) case "$v" in S|M|L) ;; *) yay_die "size must be S, M or L" ;; esac ;;
     esac
     printf '%s' "$k" | grep -Eq '^[a-z_]+$' || yay_die "bad key '$k'"
+    [ -n "$v" ] || continue   # an empty value is no line
     bullets="$bullets- $k: $v
 "
   done

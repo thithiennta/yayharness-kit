@@ -180,7 +180,8 @@ Roadmap (docs/roadmap/: README.md + one file per version, v<x.y.z>.md, and later
   roadmap list [--status=s] [--target=x.y.z|later]
                                    id, status, size, section, title (TSV)
   roadmap get <R-n> <key>          one bullet's value
-  roadmap set <R-n> <key> <value>  replace or add a bullet (status is validated). target <x.y.z> moves the
+  roadmap set <R-n> <key> <value>  replace or add a bullet (status is validated). title renames the item;
+                                   target <x.y.z> moves the
                                    item to that version's file; target none moves it to Later
   roadmap add "<title>" [target=x.y.z] [mission=<name>] [size=S|M|L] [why=…] [acceptance=…] [key=value…]
                                    add an item with the next R id to that version's file (Later without a
