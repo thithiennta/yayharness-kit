@@ -10,7 +10,7 @@ The vision is the first thing on the roadmap page, and the missions serve it. It
    - **Who and which edition:** the merchants it's for, and whether it's Free, Pro or both (`yayh config get editions`).
    - **Must-have and by when:** the one outcome that makes the vision true, and the target version or date it's due by.
    - **Out of scope:** what people might expect that this vision doesn't cover.
-   Then stop and wait for the answers. The question message holds only where things stand (Plan step 1) and the questions: no missions, no candidate items and no **Decided** list yet, since all of those depend on the answers. With nobody to ask, take your proposals, list them under **Decided**, and go on. This round replaces the confirm step's question round, unless grouping raises a new hard call.
+   Then stop and wait for the answers. The question message holds only where things stand (Plan step 1) and the questions: no missions, no candidate items and no **Decided** list yet, since all of those depend on the answers. Told there's nobody to ask (never guessed: `asking.md`), take your proposals, list them under **Decided**, and go on. This round replaces the confirm step's question round, unless grouping raises a new hard call.
 2. **Record it** in `docs/roadmap/README.md` (`docs/roadmap.md` in a single-file roadmap), between the title and the generated index, as plain lines (no `##` heading, no `- key:` bullets, which `yayh roadmap` would read as a section or an item):
    ```markdown
    **Vision** (<YYYY-MM-DD>): <one sentence>.
@@ -28,7 +28,7 @@ A named item is **unclear** when its title, read with the evidence (bugs, backlo
    - Options: that reading, marked "(Recommended)"; 1–2 other readings that would be built differently, each one line; the user can always type their own.
    Pick the recommended reading from the evidence (a matching bug, issue or backlog idea wins), and say what it rests on.
 2. **More than 3 unclear items:** ask about the 3 whose readings differ the most in size or user. Write the rest with your reading, and add `yayh roadmap set R-<n> note "reading unconfirmed: <the alternative>"` to each, so `/yay:brainstorm R-<n>` raises it again.
-3. **Wait** for the answers before writing those items. Clear items in the same request don't wait: write them in the same commit once the answers are in, so there's still one commit. With nobody to ask, use the recommended readings, list them under **Decided**, and add the `reading unconfirmed` note to each.
+3. **Wait** for the answers before writing those items. Clear items in the same request don't wait: write them in the same commit once the answers are in, so there's still one commit. Told there's nobody to ask (never guessed: `asking.md`), use the recommended readings, list them under **Decided**, and add the `reading unconfirmed` note to each.
 4. **Write the answer in.** The chosen reading becomes the item's `acceptance`. When the answer changes the scope, adjust the title (keep the user's words where you can) and the size.
 
 ## From sprints to missions

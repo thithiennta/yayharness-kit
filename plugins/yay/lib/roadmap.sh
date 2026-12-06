@@ -379,6 +379,11 @@ yay_roadmap_add() {
   f="$(_yay_roadmap_need)"
   [ -n "$title" ] || yay_die "title is empty"
   case "$title" in -*) yay_die "title '$title' looks like an option";; esac
+  # "Gift wrap [S]": the size people write after a title is the size, not part of the title.
+  case "$title" in *" [S]"|*" [M]"|*" [L]")
+    k="${title##*\[}"; title="${title% \[?\]}"
+    case " $* " in *" size="*) ;; *) set -- "size=${k%\]}" "$@" ;; esac ;;
+  esac
   for kv in "$@"; do
     k="${kv%%=*}"; v="${kv#*=}"
     [ "$k" != "$kv" ] || yay_die "expected key=value, got '$kv'"
@@ -590,6 +595,8 @@ EOF
 # _yay_workday_add <YYYY-MM-DD> <n> -> the date n working days (Monday–Friday) after it.
 _yay_workday_add() {
   local d="$1" n="$2"
+  # A weekend start counts from its Friday, so whole weeks land on a working day.
+  while [ "$(_yay_weekday "$d")" -ge 6 ]; do d="$(yay_date_add "$d" -1)"; done
   d="$(yay_date_add "$d" $(( n / 5 * 7 )))"; n=$(( n % 5 ))
   while [ "$n" -gt 0 ]; do
     d="$(yay_date_add "$d" 1)"; [ "$(_yay_weekday "$d")" -ge 6 ] || n=$((n - 1))
