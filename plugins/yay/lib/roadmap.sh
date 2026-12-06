@@ -530,7 +530,7 @@ yay_roadmap_check() {
   f="$(_yay_roadmap_need)"
   _re() { echo "error: $*"; errs=$((errs + 1)); }
   _rw() { echo "warn: $*"; }
-  local horizon="" last_st="" last_sec="" released older="" stray="" missions="" pointers="" k
+  local horizon="" last_st="" last_sec="" released older="" stray="" k
   # The version on the version files is the last one released (or being released).
   released="$( (yay_version_current) 2>/dev/null || true)"
   # Items with a `- acceptance:` line: what "done" means, which the plan's Goal and Verify start from.
@@ -542,11 +542,6 @@ yay_roadmap_check() {
         case "$x1" in
           horizon) horizon="$x2"; [ -z "$x2" ] || _yay_is_date "$x2" || _re "front-matter horizon '$x2' must be YYYY-MM-DD" ;;
         esac ;;
-      M)
-        if yay_in_list "$x1$YAY_TAB$x3" "$missions"; then _re "$(_yay_roadmap_loc "$x2"): version $x1 lists the mission '$x3' twice"; fi
-        [ "$x4" != - ] || _rw "$(_yay_roadmap_loc "$x2"): the mission '$x3' has no text after its name (what it gives customers)"
-        missions="$missions$x1$YAY_TAB$x3
-" ;;
       L) older="$older${older:+, }$x3" ;;
       I)
         [ "$x2" != - ] || x2=""; [ "$x3" != - ] || x3=""
@@ -572,8 +567,6 @@ yay_roadmap_check() {
         case "$x2" in
           started|built|merged) _yay_is_date "$x3" || _re "$x1 $x2 '$x3' must be YYYY-MM-DD" ;;
           target) stray="$stray${stray:+, }$x1" ;;
-          mission) if _yay_target_ok "$last_sec"; then pointers="$pointers$last_sec$YAY_TAB$x3$YAY_TAB$x1
-"; fi ;;
         esac ;;
       T)
         if ! _yay_target_ok "$x2"; then _re "$x1 target '$x2' must be a version like 1.4.0"
@@ -588,16 +581,8 @@ yay_roadmap_check() {
   done <<EOF
 $(yay_roadmap_parse "$f")
 EOF
-  local pv pn pid
-  while IFS="$YAY_TAB" read -r pv pn pid; do
-    [ -n "$pid" ] || continue
-    yay_in_list "$pv$YAY_TAB$pn" "$missions" || _rw "$pid points at the mission '$pn', which version $pv doesn't list (yayh roadmap mission set $pv \"$pn\" \"<what it gives customers>\")"
-  done <<EOF
-$pointers
-EOF
   [ -z "$older" ] || _rw "$older: sections from before version files. yayh roadmap migrate moves their items into the file of the version that ships them"
   [ -z "$stray" ] || _rw "$stray: a '- target:' line from before version files (the file an item is in is its version). yayh roadmap migrate removes them"
-  if [ -n "$ids" ] && ! grep -q '^\*\*Vision\*\*' "$f"; then _rw "the roadmap has no **Vision** line under its title: /yay:roadmap records one"; fi
   if [ "$(yay_roadmap_layout)" = split ]; then
     [ ! -f "$(yay_repo_root)/docs/roadmap.md" ] || _rw "docs/roadmap.md is ignored while docs/roadmap/ exists: move its items, then delete it"
     ( _yay_roadmap_save "$f" --check ) >/dev/null 2>&1 || _rw "docs/roadmap/ index is out of date: run yayh roadmap render"
