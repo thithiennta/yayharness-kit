@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.37.0)
+## 0.37.0 (2026-12-06)
 - **Sprints are gone: the roadmap is a vision, then one file per version with its missions.** A developer opens the roadmap to learn the direction before brainstorming or building. The README holds the vision (where the plugin is going). Each version has its own file, `v<x.y.z>.md`, which opens with its **missions** (what that release gives customers, one line each) and then holds the items it ships. There are no dates, no capacity and no calendar: versions are built oldest first.
   - **Files:** `docs/roadmap/v<x.y.z>.md` (`## Version <x.y.z>`, a `**Missions**` list of `- **<name>**: <sentence>` lines, the items) and `later.md` for items with no version yet. **The version files now hold the items; they are no longer generated**, and the edit guard no longer blocks them. The file an item is in is its version, so items lose their `- target:` line, and may gain `- mission: <name>`, pointing at one of their version's missions. The front-matter loses `sprint_length`, `capacity` and `velocity`. The README index lists each version with its missions, item counts and dev-days left.
   - **Missions are for people.** `/yay:roadmap` proposes them and you edit the wording. Item briefs don't repeat them, and brainstorm, plan and implement don't read them. An item may have none. A mission that continues in the next version is written in both files.
