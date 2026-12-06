@@ -12,8 +12,8 @@
 #   - nothing that stays links to it, and it links to nothing that stays (ids in
 #     front-matter, or in a roadmap item's bullets). A ready design goes with the
 #     plans that built it, never before one does.
-# A mission this run empties goes too (and a sprint section from the layout before
-# missions), and so does the release brief of a released version once none of its
+# A version this run empties goes too, with its missions (and a sprint section from
+# before version files), and so does the release brief of a released version once none of its
 # items remain.
 
 YAY_ARCHIVE_FILE=docs/archive.md
@@ -227,11 +227,10 @@ yay_artifact_archive() {
 }
 
 # _yay_archive_cut <doc> <ranges file>: delete those item line ranges, then every
-# mission (or sprint section from the layout before missions) the cut left with no
-# items, and drop those missions from the front-matter order. A mission that was
-# already empty stays: it's new, not finished.
+# version section (or sprint section from before version files) the cut left with no
+# items, missions and all. A version that was already empty stays: it's new, not finished.
 _yay_archive_cut() {
-  local doc="$1" tmp keys; tmp="$(yay_mktemp)"
+  local doc="$1" tmp; tmp="$(yay_mktemp)"
   awk '
     FNR == NR { for (i = $1; i <= $2; i++) cut[i] = 1; next }
     { if (/^```/) fence = !fence
@@ -241,7 +240,7 @@ _yay_archive_cut() {
     END {
       i = 1
       while (i <= n) {
-        if (l[i] ~ /^## (Mission:|Sprint [0-9]+)/) {
+        if (l[i] ~ /^## (Version|Sprint) [0-9]+/) {
           j = i + 1; items = 0; fence = 0
           while (j <= n && !(l[j] ~ /^## / && !fence)) { if (l[j] ~ /^```/) fence = !fence; if (!fence && l[j] ~ /^### R-[0-9]+/) items = 1; j++ }
           if (!items && (s[i] in lost)) { i = j; continue }
@@ -253,10 +252,6 @@ _yay_archive_cut() {
       for (k = 1; k <= m; k++) { if (out[k] ~ /^[[:space:]]*$/) { if (blank++) continue } else blank = 0; print out[k] }
     }' "$2" "$doc" > "$tmp"
   cat "$tmp" > "$doc"; rm -f "$tmp"
-  if yay_fm_get "$doc" missions >/dev/null 2>&1; then
-    keys="$(_yay_mission_keys "$doc" | awk 'NF { printf "%s%s", (n++ ? ", " : ""), $0 }')"
-    yay_fm_set "$doc" missions "$keys"
-  fi
 }
 
 # yay_archive_find <ID> -> its docs/archive.md row as TSV: id title status archived file commit

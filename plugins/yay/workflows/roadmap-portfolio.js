@@ -1,11 +1,11 @@
 export const meta = {
   name: 'yay-roadmap-portfolio',
-  description: 'One owner agent per Yay plugin researches its repo, the owners co-plan cross-plugin work, and one agent shapes the shared missions and orders every plugin\'s work',
+  description: 'One owner agent per Yay plugin researches its repo, the owners co-plan cross-plugin work, and one agent settles the shared work and every plugin\'s versions',
   whenToUse: 'Called by /yay:roadmap --plugins with args built by the skill; not for direct use',
   phases: [
     { title: 'Research', detail: 'one read-only owner agent per plugin' },
     { title: 'Co-work', detail: 'each owner answers asks and proposes joint work (skipped with rounds=1)' },
-    { title: 'Synthesis', detail: 'one agent reconciles the plugins and shapes their missions' },
+    { title: 'Synthesis', detail: 'one agent reconciles the plugins and settles their versions' },
   ],
 }
 
@@ -37,9 +37,9 @@ function route(step, size) {
 }
 
 const CAL = `Today is ${A.today}.${A.focus ? ` Team focus: ${A.focus}.` : ''}
-A roadmap reads: the plugin's vision (one sentence on where it is going), then missions, most important first. A mission is a named group of items with one outcome a customer could notice ("Pay in one click": a shopper pays from the product page without filling a form). It has no dates. Items that serve no mission go to "keep" (upkeep: compatibility, fixes, tech debt) or "later" (not wanted now).
+A roadmap reads: the plugin's vision (one sentence on where it is going), then one file per version with the items that version ships; items with no version yet sit in "later". A version opens with its missions: one to three lines saying what that release gives customers, each a short name and one sentence a customer could notice ("gifts": a shopper can send an order as a gift). An item may point at one of its version's missions; upkeep (compatibility, fixes, tech debt) usually points at none. There are no dates: versions are built oldest first.
 Sizes for an AI-assisted build, in dev-days with review and QA: S = 1, M = 1.5, L = 2.5. Split anything bigger than an L.
-Prefer small, evidenced, shippable items over rewrites, and a few missions that each mean something over many thin ones.`
+Prefer small, evidenced, shippable items over rewrites, and a version small enough to release soon over a big one.`
 
 const READONLY = `STRICTLY READ-ONLY: do not create, edit or delete files, switch branches, commit, install dependencies, run builds or comment on GitHub. Use read commands only (cat, ls, grep, git log/branch/show, gh issue/pr list/view, yayh roadmap list|status|links, yayh artifact list).`
 
@@ -53,13 +53,14 @@ const ITEM = {
     value: { type: 'string', enum: ['high', 'medium', 'low'] },
     size: { type: 'string', enum: ['S', 'M', 'L'] },
     editions: { type: 'string', description: 'e.g. "free, pro" or "pro"' },
-    mission: { type: 'string', description: 'the name of the mission it serves, "keep" for upkeep, or "later"' },
+    target: { type: 'string', description: 'the version that ships it (x.y.z, newer than the plugin\'s current version), or "later"' },
+    mission: { type: 'string', description: 'the name of the mission of its version it serves, or empty' },
     priority: { type: 'string', enum: ['must', 'should', 'could', 'cut'] },
     from: { type: 'string', description: 'BL-<n>, B-<n>, #issue or empty' },
     evidence: { type: 'array', items: { type: 'string' }, description: 'file paths, #issues, URLs' },
     depends: { type: 'array', items: { type: 'string' }, description: '"<plugin>:<item title or R-n>"' },
   },
-  required: ['existing_id', 'title', 'why', 'kind', 'value', 'size', 'mission', 'priority', 'evidence'],
+  required: ['existing_id', 'title', 'why', 'kind', 'value', 'size', 'target', 'priority', 'evidence'],
 }
 
 const BRIEF = {
@@ -68,7 +69,7 @@ const BRIEF = {
     plugin: { type: 'string' },
     state_summary: { type: 'string', description: '4-6 sentences: maturity, recent work, open work, health' },
     vision: { type: 'string', description: 'one sentence: the recorded **Vision** in docs/roadmap/README.md, or the one you propose' },
-    missions: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, outcome: { type: 'string' } }, required: ['name', 'outcome'] }, description: 'existing missions (keep their names) plus the ones you propose, most important first' },
+    missions: { type: 'array', items: { type: 'object', properties: { version: { type: 'string' }, name: { type: 'string' }, text: { type: 'string', description: 'one sentence: what it gives customers' } }, required: ['version', 'name', 'text'] }, description: 'per version: its existing missions (keep their names) plus the ones you propose' },
     pain_points: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, source: { type: 'string' } }, required: ['text', 'source'] } },
     items: { type: 'array', items: ITEM, description: 'existing unfinished roadmap items (keep their R ids) plus 5-12 new candidates' },
     integration_offers: { type: 'array', items: { type: 'object', properties: { what: { type: 'string' }, useful_for: { type: 'array', items: { type: 'string' } } }, required: ['what'] } },
@@ -82,7 +83,7 @@ const COWORK = {
   type: 'object',
   properties: {
     plugin: { type: 'string' },
-    answers: { type: 'array', items: { type: 'object', properties: { from_plugin: { type: 'string' }, ask: { type: 'string' }, decision: { type: 'string', enum: ['accept', 'defer', 'decline'] }, mission: { type: 'string' }, note: { type: 'string' } }, required: ['from_plugin', 'ask', 'decision'] } },
+    answers: { type: 'array', items: { type: 'object', properties: { from_plugin: { type: 'string' }, ask: { type: 'string' }, decision: { type: 'string', enum: ['accept', 'defer', 'decline'] }, target: { type: 'string' }, note: { type: 'string' } }, required: ['from_plugin', 'ask', 'decision'] } },
     joint_initiatives: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, plugins: { type: 'array', items: { type: 'string' } }, value_to_customer: { type: 'string' }, my_part: { type: 'string' } }, required: ['title', 'plugins', 'my_part'] } },
     conflicts: { type: 'array', items: { type: 'object', properties: { with_plugin: { type: 'string' }, issue: { type: 'string' }, recommendation: { type: 'string' } }, required: ['with_plugin', 'issue', 'recommendation'] } },
     items: { type: 'array', items: ITEM, description: 'FULL revised list for this plugin, including accepted integration items' },
@@ -94,7 +95,7 @@ const ROADMAP = {
   type: 'object',
   properties: {
     summary: { type: 'string', description: '3-5 sentences: where the portfolio is going' },
-    shared_missions: { type: 'array', description: 'missions that two or more plugins build together', items: { type: 'object', properties: {
+    shared_work: { type: 'array', description: 'work that two or more plugins build together toward one outcome', items: { type: 'object', properties: {
       name: { type: 'string' }, outcome: { type: 'string' }, owner: { type: 'string' }, plugins: { type: 'array', items: { type: 'string' } },
       per_plugin_work: { type: 'array', items: { type: 'object', properties: { plugin: { type: 'string' }, work: { type: 'string' } }, required: ['plugin', 'work'] } },
     }, required: ['name', 'outcome', 'owner', 'plugins', 'per_plugin_work'] } },
@@ -102,12 +103,12 @@ const ROADMAP = {
     plugins: { type: 'array', items: { type: 'object', properties: {
       plugin: { type: 'string' },
       vision: { type: 'string', description: 'one sentence' },
-      missions: { type: 'array', description: 'most important first; a shared mission keeps its shared name', items: { type: 'object', properties: { name: { type: 'string' }, outcome: { type: 'string' } }, required: ['name', 'outcome'] } },
+      missions: { type: 'array', items: { type: 'object', properties: { version: { type: 'string' }, name: { type: 'string' }, text: { type: 'string', description: 'one sentence: what it gives customers' } }, required: ['version', 'name', 'text'] }, description: 'the missions of each version that has open items' },
       items: { type: 'array', items: ITEM },
       risks: { type: 'array', items: { type: 'string' } },
     }, required: ['plugin', 'vision', 'missions', 'items', 'risks'] } },
   },
-  required: ['summary', 'shared_missions', 'conventions', 'plugins'],
+  required: ['summary', 'shared_work', 'conventions', 'plugins'],
 }
 
 const roster = PLUGINS.map(p => `- ${p.name} (${p.path}${p.repo ? `, GitHub ${p.repo}` : ''}, version ${p.version || '?'})`).join('\n')
@@ -123,11 +124,11 @@ ${READONLY}
 ${CAL}
 
 Research in this order:
-1. The repo: CLAUDE.md, docs/knowledge/ (known-issues, decisions), docs/roadmap/ (README.md with the vision, one file per mission, keep.md, later.md; older repos: sprint files or one docs/roadmap.md) (existing missions: keep their names; existing items: keep every unfinished one with its R id in existing_id; skip shipped and dropped), docs/backlog/, open docs/bugs/ (by severity), docs/plans/ that are ready or in progress, readme.txt (features, Requires/Tested up to, recent changelog), \`git log --since=90.days --oneline\`, unmerged branches.${p.harnessed ? ' `yayh roadmap status` and `yayh roadmap links` summarize the docs (run them from the repo root).' : ''}
+1. The repo: CLAUDE.md, docs/knowledge/ (known-issues, decisions), docs/roadmap/ (README.md with the vision, one file per version v<x.y.z>.md with its missions and items, later.md; older repos: sprint files with a "- target:" line per item, or one docs/roadmap.md) (existing missions: keep their names; existing items: keep every unfinished one with its R id in existing_id and its version in target; skip shipped and dropped), docs/backlog/, open docs/bugs/ (by severity), docs/plans/ that are ready or in progress, readme.txt (features, Requires/Tested up to, recent changelog), \`git log --since=90.days --oneline\`, unmerged branches.${p.harnessed ? ' `yayh roadmap status` and `yayh roadmap links` summarize the docs (run them from the repo root).' : ''}
 2. GitHub, if \`gh\` works${p.repo ? ` (-R ${p.repo})` : ''}: open issues and PRs.
 ${A.web ? `3. The web: the wordpress.org page (installs, rating, recent support threads, 1–3★ reviews), and 3–5 competitors (what they have that this plugin lacks).` : '3. Skip web research.'}
 
-Return the plugin's vision, its missions (most important first), and the unfinished existing items plus 5–12 new candidates with honest sizes, evidence and the mission each serves. Also list integration offers (hooks, data or UI this plugin could give the others) and concrete asks of specific plugins in the roster.`,
+Return the plugin's vision, the unfinished existing items plus 5–12 new candidates with honest sizes, evidence and the version that should ship each (or "later"), and the missions of each version. Also list integration offers (hooks, data or UI this plugin could give the others) and concrete asks of specific plugins in the roster.`,
   { label: `research:${p.name}`, phase: 'Research', schema: BRIEF, ...route('portfolio-research') }
 )))).filter(Boolean)
 log(`Research: ${briefs.length}/${PLUGINS.length} briefs`)
@@ -148,10 +149,10 @@ ALL BRIEFS (JSON):
 ${briefsJson}
 
 For ${p.name}:
-1. Answer every integration ask addressed to ${p.name}: accept (with the mission it joins), defer or decline, with a reason.
+1. Answer every integration ask addressed to ${p.name}: accept (with the version that ships it), defer or decline, with a reason.
 2. Propose joint initiatives with real customer value: work two or more plugins build toward one outcome.
 3. Flag conflicts or overlaps with other plugins (duplicate features, competing discounts or widgets, inconsistent UX), with a recommendation.
-4. Return the FULL revised item list for ${p.name}: own items plus accepted integration items, with mission and priority. Keep existing_id on items that came from the roadmap.`,
+4. Return the FULL revised item list for ${p.name}: own items plus accepted integration items, with target and priority. Keep existing_id on items that came from the roadmap.`,
     { label: `cowork:${p.name}`, phase: 'Co-work', schema: COWORK, ...route('cowork') }
   )))).filter(Boolean)
   log(`Co-work: ${rounds.length}/${PLUGINS.length} responses`)
@@ -171,9 +172,9 @@ ${JSON.stringify(briefs)}
 ${rounds.length ? `CO-WORK OUTPUTS (answers, joint initiatives, conflicts, revised item lists):\n${JSON.stringify(rounds)}` : 'There was no co-work round: find the integrations yourself from the offers and asks.'}
 
 Rules:
-- Merge duplicate joint initiatives into one shared mission with one name, one outcome, one owner and per-plugin work. Keep it only if every involved owner accepted or proposed it; otherwise its items go to "later", and say so.
-- Each plugin's missions are in priority order and each has an outcome. A shared mission has the same name in every plugin it touches, and each plugin's items for it name it in "mission"; a plugin that another one waits on lists the dependency in "depends".
-- Every item names its mission, "keep" or "later". Work nobody would build now goes to "later" or is marked cut.
+- Merge duplicate joint initiatives into one piece of shared work with one name, one outcome, one owner and per-plugin work. Keep it only if every involved owner accepted or proposed it; otherwise its items go to "later", and say so.
+- Every item names its target: a version, or "later". Work nobody would build now goes to "later" or is marked cut. A plugin that another one waits on lists the dependency in "depends", and ships it in a version no later than the one that needs it is built.
+- Each version with open items gets one to three missions (name and one sentence a customer could notice), and each item names the one it serves in "mission", or none. Shared work uses the same mission name in every plugin it touches.
 - Turn conflicts into explicit conventions or plugin risks.
 - Keep every existing_id, why and evidence. Include every plugin: ${PLUGINS.map(p => p.name).join(', ')}.`,
   { label: 'synthesis', phase: 'Synthesis', schema: ROADMAP, ...route('synthesis') }

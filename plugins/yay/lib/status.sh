@@ -76,8 +76,8 @@ _yay_st_stage_next() {
 
 # yay_status [--today=YYYY-MM-DD] -> TSV, most urgent first: scope id stage next title
 # scope: here (this checkout's branch) | active (in progress) | bug | next (the open
-#        items of the next version to release, or of the first mission when no item has
-#        a target) | plan | brainstorm (not tied to a listed roadmap item)
+#        items of the next version to release, or of the first older section when no
+#        item is in a version) | plan | brainstorm (not tied to a listed roadmap item)
 yay_status() {
   local today a root arts branch base rows="" covered=" "
   today="$(yay_today)"
@@ -122,13 +122,14 @@ yay_status() {
   fi
 
   # 2. Roadmap items: in progress anywhere, then what's next: the open items of the
-  # oldest version that still has some, or of the first mission when nothing is targeted.
+  # oldest version that still has some, or of the first section from before version files
+  # when no item is in a version.
   local f ids="" secs=""
   f="$( (yay_roadmap_file) 2>/dev/null || true)"
   if [ -f "$f" ]; then
     secs="$(yay_roadmap_parse "$f" | awk -F '\t' '
       function older(a, b,   x, y, i) { split(a, x, "."); split(b, y, "."); for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) return x[i] + 0 < y[i] + 0; return 0 }
-      $1 == "M" && first == "" { first = $2 }
+      $1 == "L" && first == "" { first = $2 }
       $1 == "I" { st = $3; id = $2; live = !(st ~ /^shipped/ || st == "dropped" || st == "done")
         if (live) { n++; ids[n] = id; stat[id] = st; sec[id] = $5 } }
       $1 == "T" && live { tg[$2] = $3; if (next_v == "" || older($3, next_v)) next_v = $3 }

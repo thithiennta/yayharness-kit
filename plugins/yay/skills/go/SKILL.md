@@ -27,8 +27,8 @@ Route by what the user wants, not by keywords. Pass the user's own words on as t
 
 | The user wants… | Run |
 |---|---|
-| to know where things stand, how the missions are going, when a version can ship | `/yay:roadmap --status` |
-| to plan or re-plan the roadmap, set its vision, add or reorder missions, add (one or several), move or drop roadmap items | `/yay:roadmap "<their words>"` ("add A; B", "move R-<n> to later", "drop R-<n>", "add a mission for …") |
+| to know where things stand, what each version is for, when a version can ship | `/yay:roadmap --status` |
+| to plan or re-plan the roadmap, set its vision or a version's missions, add (one or several), retarget or drop roadmap items | `/yay:roadmap "<their words>"` ("add A; B", "R-<n> to 1.6.0", "move R-<n> to later", "drop R-<n>") |
 | what goes in a version, "plan 1.5.0", "add X and Y for the next release" | `/yay:roadmap --target=<x.y.z\|minor\|patch>` (with "add A; B" when they name items) |
 | what a roadmap item is, spelled out for the developers: "write a brief/spec for R-5", "describe this feature for the team" | `/yay:roadmap --brief=R-<n> "<their notes>"` (`--brief "<idea>"` when there's no item yet) |
 | options for an idea, "how should we…" | `/yay:brainstorm "<topic>"` (`R-<n>` instead when it names an item) |

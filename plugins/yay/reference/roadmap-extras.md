@@ -1,23 +1,23 @@
-# /yay:roadmap: vision, unclear items, sprints to missions, legacy conversion, multi-agent and publish
+# /yay:roadmap: vision, unclear items, sprints to version files, legacy conversion, multi-agent and publish
 
 Read by `/yay:roadmap` only when the run needs one of these. The main flow is in `skills/roadmap/SKILL.md`.
 
 ## Vision
 
-The vision is the first thing on the roadmap page, and the missions serve it. It names a direction or an outcome, not items ("make Giftly the go-to gift plugin for B2B stores", "this quarter is about retention"). This section runs when the request gives one, or when a Plan run finds none recorded: then propose one from the evidence (what the plugin is for, what customers ask, where the built and planned items already point) as the recommended answer. It shapes the whole plan, so its questions come before the missions and candidates, not in the confirm round.
+The vision is the first thing on the roadmap page: a developer reads it to know where the plugin is going, and each version's missions serve it. It names a direction or an outcome, not items ("make Giftly the go-to gift plugin for B2B stores", "this quarter is about retention"). This section runs when the request gives one, or when a Plan run finds none recorded: then propose one from the evidence (what the plugin is for, what customers ask, where the built and planned items already point) as the recommended answer. It shapes the whole plan, so its questions come before the candidates and missions, not in the confirm round.
 
 1. **Ask first, once.** Before Plan step 3 (Evidence), one AskUserQuestion round (`asking.md`), each with your proposal first marked "(Recommended)" and its proof (asking.md). Skip any the request, the README's existing **Vision** paragraph or the evidence already answers. Ask nothing when all three are answered.
    - **Who and which edition:** the merchants it's for, and whether it's Free, Pro or both (`yayh config get editions`).
    - **Must-have and by when:** the one outcome that makes the vision true, and the target version or date it's due by.
    - **Out of scope:** what people might expect that this vision doesn't cover.
-   Then stop and wait for the answers. The question message holds only where things stand (Plan step 1) and the questions: no missions, no candidate items and no **Decided** list yet, since all of those depend on the answers. Told there's nobody to ask (never guessed: `asking.md`), take your proposals, list them under **Decided**, and go on. This round replaces the confirm step's question round, unless grouping raises a new hard call.
+   Then stop and wait for the answers. The question message holds only where things stand (Plan step 1) and the questions: no missions, no candidate items and no **Decided** list yet, since all of those depend on the answers. Told there's nobody to ask (never guessed: `asking.md`), take your proposals, list them under **Decided**, and go on. This round replaces the confirm step's question round, unless planning raises a new hard call.
 2. **Record it** in `docs/roadmap/README.md` (`docs/roadmap.md` in a single-file roadmap), between the title and the generated index, as plain lines (no `##` heading, no `- key:` bullets, which `yayh roadmap` would read as a section or an item):
    ```markdown
    **Vision** (<YYYY-MM-DD>): <one sentence>.
    For: <merchants>, <editions>. Must-have: <outcome> by <x.y.z|date>. Out of scope: <list>.
    ```
-   A new vision replaces the old paragraph; git keeps the history. Later runs read it as evidence, and `/yay:brainstorm R-<n>` can cite it.
-3. **Vision as evidence.** The must-have becomes the first mission, and a mission that serves no part of the vision is questioned before it's kept. An item derived from the vision is evidenced by it: its why is `vision <date>: <the part it serves>`, plus any other evidence. Say which missions and items came from the vision under **Decided**, so they're easy to overrule. Size them like any other item, and add nothing marked out of scope.
+   A new vision replaces the old paragraph; git keeps the history. Later runs read it as evidence. After a new vision, reread the missions of the versions still open and propose new wording for the ones that no longer fit it.
+3. **Vision as evidence.** The must-have goes into the next version and names one of its missions. An item derived from the vision is evidenced by it: its why is `vision <date>: <the part it serves>`, plus any other evidence. Say which items and missions came from the vision under **Decided**, so they're easy to overrule. Size them like any other item, and add nothing marked out of scope.
 
 ## Unclear items
 
@@ -31,15 +31,14 @@ A named item is **unclear** when its title, read with the evidence (bugs, backlo
 3. **Wait** for the answers before writing those items. Clear items in the same request don't wait: write them in the same commit once the answers are in, so there's still one commit. Told there's nobody to ask (never guessed: `asking.md`), use the recommended readings, list them under **Decided**, and add the `reading unconfirmed` note to each.
 4. **Write the answer in.** The chosen reading becomes the item's `acceptance`. When the answer changes the scope, adjust the title (keep the user's words where you can) and the size.
 
-## From sprints to missions
+## From sprints to version files
 
-A roadmap written before missions has `## Sprint <n> (<dates>)` sections; `yayh roadmap check` warns about them. Sprints grouped items by date, missions group them by what they achieve, so this is a regrouping, not a rename. Do it once, in the same PR as the change that was asked:
+A roadmap written before version files has `## Sprint <n> (<dates>)` sections, items with a `- target:` line and generated `v<x.y.z>.md` lists; `yayh roadmap check` warns about them. Bring it over once, in the same PR as the change that was asked:
 
-1. **Read every sprint**: its `Goal:` line and its items with their `why`. The goals are the first guess for missions; a sprint that mixed unrelated work splits, and sprints that chased the same outcome merge.
-2. **Vision first** when none is recorded (**Vision**, above): the missions hang from it.
-3. **Propose the missions** in the confirm step, as the page will read: each mission with its outcome and the items it takes, upkeep items (compatibility, tech debt) under Keep it healthy, and items nobody is working toward under Later. Finished items (`done`, `shipped`, `dropped`) go to the mission they served; `/yay:archive` removes them later. The grouping is yours, listed under **Decided** with the sprint each mission came from.
-4. **Write:** `yayh roadmap mission add "<name>" "outcome=<line>"` for each, `yayh roadmap move R-<n> <key|keep|later>` for every item in a sprint section, then `yayh roadmap mission drop sprint-<n>` for each sprint (it refuses while items remain; dropping the last one also removes `sprint_length`, `capacity` and `velocity` from the front-matter), and `yayh roadmap mission order <key>…`. A sprint's `Closed:` line and `#### Sprint review` go with its section; git keeps them.
-5. **Repoint the links:** `yayh links --all` rewrites the links blocks that pointed at `sprint-<n>.md`; fix any other link to a sprint file that `grep -rn 'sprint-[0-9]' docs/` still finds. Then `yayh roadmap check` with no errors and no sprint warning.
+1. **`yayh roadmap migrate`** moves every item into the file of the version that ships it (its `- target:`, else the version it shipped in, else Later), removes the sprint sections, the `- target:` lines and the sprint front-matter, and prints `moved <id> <from> <to>` and, per sprint removed, `section <heading> <goal>`. Ids, statuses and every other line stay. A sprint's `Closed:` line and `#### Sprint review` go with its section; git keeps them. Check the items that landed in Later: an unfinished one that was in a sprint probably needs a version.
+2. **Vision first** when none is recorded (**Vision**, above).
+3. **Missions** for each version with open items (Plan step 5). The sprint goals `migrate` printed are a first guess for what a version is for.
+4. **Repoint the links:** `yayh links --all` rewrites the links blocks that pointed at `sprint-<n>.md`; fix any other link to a sprint file that `grep -rn 'sprint-[0-9]' docs/` still finds. Then `yayh roadmap check` with no errors and no warning about older sections.
 
 ## Legacy conversion
 
@@ -51,7 +50,7 @@ A roadmap written before missions has `## Sprint <n> (<dates>)` sections; `yayh 
 
 ## Multi-agent (`--plugins`)
 
-One read-only owner agent per plugin researches its repo; the owners then read each other's briefs, answer each other's integration asks and propose joint work; one synthesis agent shapes the missions the plugins share and orders every plugin's work. The workflow script is `${CLAUDE_PLUGIN_ROOT}/workflows/roadmap-portfolio.js`.
+One read-only owner agent per plugin researches its repo; the owners then read each other's briefs, answer each other's integration asks and propose joint work; one synthesis agent settles the work the plugins share and every plugin's versions. The workflow script is `${CLAUDE_PLUGIN_ROOT}/workflows/roadmap-portfolio.js`.
 
 1. **Plugins.** `yayh roadmap peers` lists the sibling plugin folders (dir, name, slug, harnessed, path). `--plugins=all` means every harnessed peer plus this repo; this repo always takes part. Otherwise match each name against the dir, slug or name, case-insensitively, and stop on anything unmatched. Plugins without a harness can join the research, but get no roadmap file written (say so).
 2. **Direction.** Settle the portfolio's direction once, for everyone: the focus the user names, else each plugin's recorded vision. It goes in `focus`.
@@ -63,12 +62,12 @@ One read-only owner agent per plugin researches its repo; the owners then read e
    ```
    `web` is true with `--research`. Take `models` from `yayh model table --json` in this repo (`${CLAUDE_PLUGIN_ROOT}/reference/models.md`). Get `repo` from `gh repo view --json nameWithOwner -q .nameWithOwner` in each repo (empty if gh fails), and `version` from `YAY_REPO=<path> yayh version current`.
    The workflow runs in the background: don't end your turn until its completion notification arrives. In a non-interactive run, ending the turn kills it.
-5. **Show, don't ask again.** Show the portfolio summary, the shared missions (owner, outcome, per-plugin work), the conventions, and each plugin's missions with their items. Then go on to write: every repo's change is its own branch and PR, easy to change or drop; when the user asks to keep them local, print the commands instead.
-6. **Write each harnessed plugin's roadmap**, in its own repo (`YAY_REPO=<path>` for every `yayh` call, `git -C <path>`), following Plan steps 7–8: on its own branch, its missions added in the order returned (a shared mission keeps the same name in every plugin it touches), `existing_id` items moved, new items added, the plugin's vision recorded when it had none. A shared mission's item gets `- shared: <mission name> (owner <plugin>)` and `- depends: <plugin>:R-<n>` where the dependency is known. Skip `cut` items.
-7. **Report** one line per plugin (missions, items, PR link) and the shared missions. When the user asked to publish, publish a hub (**Publish**, below).
+5. **Show, don't ask again.** Show the portfolio summary, the shared work (owner, outcome, per-plugin work), the conventions, and each plugin's versions with their missions and items. Then go on to write: every repo's change is its own branch and PR, easy to change or drop; when the user asks to keep them local, print the commands instead.
+6. **Write each harnessed plugin's roadmap**, in its own repo (`YAY_REPO=<path>` for every `yayh` call, `git -C <path>`), following Plan steps 7–8: on its own branch (`yayh roadmap migrate` first when it predates version files), `existing_id` items set to their `target`, new items added with theirs, each version's missions set and its items pointed at them, the plugin's vision recorded when it had none. A shared-work item gets `- shared: <name> (owner <plugin>)` and `- depends: <plugin>:R-<n>` where the dependency is known. Skip `cut` items.
+7. **Report** one line per plugin (versions, items, PR link) and the shared work. When the user asked to publish, publish a hub (**Publish**, below).
 
 ## Publish (when the user asks to publish or share the roadmap as a page)
 
-1. Load the `artifact-design` skill, then build one HTML page from the committed roadmap(s): the vision first, then each mission in order with its outcome and item cards (id, title, size, target version, status colour), Keep it healthy, Later, the versions with their estimated release dates (`yayh roadmap eta`, marked as estimates with the date they were worked out), open critical and high bugs, and for multi-agent runs the shared missions and one tab per plugin. Write it to the session scratchpad, not the repo.
+1. Load the `artifact-design` skill, then build one HTML page from the committed roadmap(s): the vision first, then each version in order with its missions, its estimated release date (`yayh roadmap eta`, marked as an estimate with the date it was worked out) and item cards (id, title, size, mission, status colour), then Later, open critical and high bugs, and for multi-agent runs the shared work and one tab per plugin. Write it to the session scratchpad, not the repo.
 2. If the roadmap's front-matter (`yayh roadmap file`) has `published: <url>` (or `hub:` for a portfolio), republish to that URL with the Artifact tool. Otherwise publish a new private page and save its URL with `yayh fm set "$(yayh roadmap file)" published <url>` (`hub` in every plugin of a portfolio), committed with the roadmap.
 3. If the Artifact tool isn't available, say so and leave the HTML file's path.

@@ -347,7 +347,10 @@ yay_artifact_context() {
       f="$(_yay_roadmap_need)"
       local r; r="$(_yay_item_range "$f" "$id")"; [ -n "$r" ] || yay_die "no roadmap item $id"
       printf '== %s (roadmap item)\n' "$id"
-      sed -n "${r% *},${r#* }p" "$f" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+      # Its version is the file it's in; its mission line is for the people reading the roadmap.
+      sed -n "${r% *},${r#* }p" "$f" | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}' | awk '/^```/ { fenced = 1 } !fenced && /^- mission:/ { next } { print }'
+      local tv; tv="$(yay_roadmap_get "$id" target 2>/dev/null || true)"
+      printf -- '- version: %s\n' "${tv:-none yet (Later)}"
       item="$id" ;;
     *)
       rel="$(yay_artifact_resolve "$id")" || yay_die "no artifact matches '$id'"

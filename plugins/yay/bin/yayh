@@ -152,7 +152,7 @@ Links (a generated block under an artifact's title: PR, branch, roadmap item, br
                                    and brief new already do it)
   links --all [--check]            every artifact and brief; --check changes nothing, exit 1 when stale
 
-Roadmap (docs/roadmap/: README.md + one file per mission, keep.md, later.md; or one docs/roadmap.md)
+Roadmap (docs/roadmap/: README.md + one file per version, v<x.y.z>.md, and later.md; or one docs/roadmap.md)
   roadmap layout                   split | single | none
   roadmap branch                   where to edit: this branch, else today's docs/roadmap-<date> worktree
                                    (splits a single-file roadmap there): branch, worktree, split (TSV)
@@ -160,8 +160,11 @@ Roadmap (docs/roadmap/: README.md + one file per mission, keep.md, later.md; or 
                                    plans/brainstorms/bugs in flight, readme versions, git log, branches, gh issues
   roadmap file                     the file with the front-matter (docs/roadmap/README.md or docs/roadmap.md)
   roadmap split                    convert docs/roadmap.md into docs/roadmap/ (one file per section) and remove it
-  roadmap render [--check]         rewrite the generated README index and v<x.y.z>.md lists after hand
-                                   edits to the section files (add/set/move do it themselves)
+  roadmap render [--check]         rewrite the generated README index after hand edits to the version
+                                   files (add/set/move do it themselves)
+  roadmap migrate                  a roadmap from before version files (sprint sections, `- target:` lines):
+                                   move every item into the file of the version that ships it, or Later.
+                                   Prints moved <id> <from> <to> and section <heading> <goal> per section removed
   roadmap brief <x.y.z> [--check]  create the hand-written release brief docs/roadmap/release-<v>.md;
                                    --check lists its unticked criteria and unanswered questions (exit 1)
   roadmap pace                     items with started and built dates: size vs working days taken,
@@ -169,25 +172,22 @@ Roadmap (docs/roadmap/: README.md + one file per mission, keep.md, later.md; or 
   roadmap eta [--today=]           when each target version can be released, oldest first: the rate (from
                                    pace, else 0.8 dev-days a working day), then version, open items, dev-days
                                    left, date (or ready: only the release is missing). Versions add up
-  roadmap mission list             missions, most important first: key, name, items, open, dev-days left, outcome
-  roadmap mission add "<name>" ["outcome=<line>"]
-                                   add a mission (last in the order); prints its key
-  roadmap mission order <key>...   these missions first, in this order; the rest keep theirs
-  roadmap mission rename <key> "<new name>"
-                                   rename a mission, keeping its items: old key, new key
-  roadmap mission drop <key>       remove a section with no items left (a mission, or sprint-<n> from the
-                                   layout before missions)
-  roadmap list [--status=s] [--mission=<key>|keep|later] [--target=x.y.z]
+  roadmap mission list [<x.y.z>]   the missions each version lists: version, name, items pointing at it, open, text
+  roadmap mission set <x.y.z> "<name>" "<what it gives customers>"
+                                   add that mission line to the version's file, or reword it
+  roadmap mission drop <x.y.z> "<name>"
+                                   remove it; lists the items still pointing at it
+  roadmap list [--status=s] [--target=x.y.z|later]
                                    id, status, size, section, title (TSV)
   roadmap get <R-n> <key>          one bullet's value
-  roadmap set <R-n> <key> <value>  replace or add a bullet (status and target are validated;
-                                   target none removes it)
-  roadmap add "<title>" [mission=<key>|keep|later] [size=S|M|L] [target=x.y.z] [why=…] [acceptance=…] [key=value…]
-                                   append an item with the next R id (to Later unless a mission is named); prints it
-  roadmap move <R-n> <key|keep|later>
-                                   move an item to a mission, to Keep it healthy (upkeep) or to Later
-  roadmap check [--today=]         structure, statuses, missions and their outcomes, the vision, past targets
-  roadmap status [--today=]        the vision, mission and target-version counts, release estimates, open bugs,
+  roadmap set <R-n> <key> <value>  replace or add a bullet (status is validated). target <x.y.z> moves the
+                                   item to that version's file; target none moves it to Later
+  roadmap add "<title>" [target=x.y.z] [mission=<name>] [size=S|M|L] [why=…] [acceptance=…] [key=value…]
+                                   add an item with the next R id to that version's file (Later without a
+                                   target); prints it. "Title [S]" sets the size
+  roadmap move <R-n> <x.y.z|later> move an item to another version's file, or to Later
+  roadmap check [--today=]         structure, statuses, mission pointers, the vision, past targets
+  roadmap status [--today=]        the vision, version counts, missions, release estimates, open bugs,
                                    active plans
   roadmap links                    items that brainstorms/plans point at: id, current, suggested status, via
   roadmap sync [--dry-run]         apply every links suggestion: id, from, to [merged date]. An item turns done
@@ -515,18 +515,17 @@ case "$cmd" in
       list) yay_roadmap_list "$@" ;;
       get) [ $# -eq 2 ] || yay_die "usage: yayh roadmap get <R-n> <key>"; yay_roadmap_get "$1" "$2" ;;
       set) [ $# -eq 3 ] || yay_die "usage: yayh roadmap set <R-n> <key> <value>"; yay_roadmap_set "$1" "$2" "$3" ;;
-      add) [ $# -ge 1 ] || yay_die "usage: yayh roadmap add \"<title>\" [mission=<key>|keep|later] [key=value...]"; yay_roadmap_add "$@" ;;
-      move) [ $# -eq 2 ] || yay_die "usage: yayh roadmap move <R-n> <mission key|keep|later>"; yay_roadmap_move "$1" "$2" ;;
+      add) [ $# -ge 1 ] || yay_die "usage: yayh roadmap add \"<title>\" [target=x.y.z] [key=value...]"; yay_roadmap_add "$@" ;;
+      move) [ $# -eq 2 ] || yay_die "usage: yayh roadmap move <R-n> <x.y.z|later>"; yay_roadmap_move "$1" "$2" ;;
+      migrate) yay_roadmap_migrate "$@" ;;
       eta) yay_roadmap_eta "$@" ;;
       mission)
         msub="${1:-}"; shift || true
         case "$msub" in
-          list) yay_roadmap_mission_list ;;
-          add) yay_roadmap_mission_add "$@" ;;
-          order) yay_roadmap_mission_order "$@" ;;
-          rename) yay_roadmap_mission_rename "$@" ;;
+          list) yay_roadmap_mission_list "$@" ;;
+          set) yay_roadmap_mission_set "$@" ;;
           drop) yay_roadmap_mission_drop "$@" ;;
-          *) yay_die "usage: yayh roadmap mission list|add|order|rename|drop" ;;
+          *) yay_die "usage: yayh roadmap mission list|set|drop" ;;
         esac ;;
       check) yay_roadmap_check "$@" ;;
       status) yay_roadmap_status "$@" ;;
@@ -540,7 +539,7 @@ case "$cmd" in
       pace) yay_roadmap_pace ;;
       file) yay_roadmap_source ;;
       layout) yay_roadmap_layout ;;
-      *) yay_die "usage: yayh roadmap list|get|set|add|move|mission|eta|check|status|links|sync|peers|queue|split|render|brief|pace|file|layout|branch|evidence" ;;
+      *) yay_die "usage: yayh roadmap list|get|set|add|move|migrate|mission|eta|check|status|links|sync|peers|queue|split|render|brief|pace|file|layout|branch|evidence" ;;
     esac ;;
   code)
     sub="${1:-}"; shift || true

@@ -25,7 +25,7 @@ Once `/yay:roadmap` has **written and committed** a plan, a version plan or adde
 
 1. **Candidates:** every item this run added or scheduled with no brief yet (`yayh brief path R-<n>` exits 3), of any size. No candidates: no offer.
 2. **No offer** with nobody to ask (`--plugins`, or told so: `asking.md`), or in `--status`. There, the Next line names `/yay:roadmap --brief=R-<n>` for the candidates instead.
-3. **The offer**, one AskUserQuestion after the report: "The roadmap is written. Write briefs for these items now?" Options: all candidates (Recommended, naming them), only the first mission's (when the candidates span missions), "Pick in chat", "Not now". "Not now" ends the run with the `--brief` commands as Next.
+3. **The offer**, one AskUserQuestion after the report: "The roadmap is written. Write briefs for these items now?" Options: all candidates (Recommended, naming them), only the next version's (when the candidates span versions), "Pick in chat", "Not now". "Not now" ends the run with the `--brief` commands as Next.
 4. **Draft all, then ask once.** Steps 1–3 for every chosen item first, then step 4 as **one** round for all of them: at most 4 questions, on the gaps that change the most work, each naming its item ("R-5 Gift wrap: …").
 5. Then steps 5–7 for each brief, with the cold readers in parallel (one Agent per brief). One commit for all (`docs(roadmap): brief R-3, R-5, R-6`) on the same branch, pushed to the open roadmap PR.
 
