@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.37.1)
+## 0.37.1 (2026-12-06)
 
 - **`yayh roadmap check` no longer looks at the vision or the missions.** A roadmap may have no vision, and a version may have no missions. The four checks are gone: no **Vision** line, a mission listed twice, a mission with no text, and an item pointing at a mission its version doesn't list. `/yay:roadmap` still proposes a vision and missions when it plans, and goes on without them when you want none.
 
