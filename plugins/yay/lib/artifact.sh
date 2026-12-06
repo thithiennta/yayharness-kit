@@ -41,7 +41,7 @@ yay_artifact_new() {
   local prefix id slug rel root from="" roadmap="" ptype="feat" severity="medium" editions kv
   local bl_kind=idea affects="" default="" lane="" tpl found_in=""
   prefix="$(_art_prefix "$type")"
-  editions="$(yay_config_get editions 2>/dev/null | paste -sd, - | sed 's/,/, /g')"
+  editions="$({ yay_config_get editions 2>/dev/null || true; } | paste -sd, - | sed 's/,/, /g')"
   for kv in "$@"; do
     case "$kv" in
       from=*) from="${kv#from=}" ;; roadmap=*) roadmap="${kv#roadmap=}" ;;
@@ -367,7 +367,7 @@ yay_artifact_context() {
   [ -z "$rows" ] || printf '\n== open notes (id, kind, from, affects, default, title, path)\n%s\n' "$rows"
   rows="$(yay_asset_list "$id" 2>/dev/null || true)"
   [ -z "$rows" ] || printf '\n== screenshots\n%s\n' "$rows"
-  printf '\n== editions: %s\n' "$(yay_config_get editions 2>/dev/null | paste -sd, - | sed 's/,/, /g')"
+  printf '\n== editions: %s\n' "$({ yay_config_get editions 2>/dev/null || true; } | paste -sd, - | sed 's/,/, /g')"
 }
 
 # yay_artifact_decide <BS-n> "<direction>" -> records the pick: decision + status decided.

@@ -56,7 +56,7 @@ One read-only owner agent per plugin researches its repo; the owners then read e
 1. **Plugins.** `yayh roadmap peers` lists the sibling plugin folders (dir, name, slug, harnessed, path). `--plugins=all` means every harnessed peer plus this repo; this repo always takes part. Otherwise match each name against the dir, slug or name, case-insensitively, and stop on anything unmatched. Plugins without a harness can join the research, but get no roadmap file written (say so).
 2. **Direction.** Settle the portfolio's direction once, for everyone: the focus the user names, else each plugin's recorded vision. It goes in `focus`.
 3. **Cost.** The run uses 2N + 1 agents (N + 1 when the user asks for one round). Only when N > 3, ask one question: start with this many agents?
-4. **Run** the Workflow tool with the whole text of `${CLAUDE_PLUGIN_ROOT}/workflows/roadmap-portfolio.js` (read it first) as `script`. Don't pass the plugin path as `scriptPath`: the Workflow tool only accepts a `scriptPath` it returned itself or one inside the session's working directory, so a plugin path is refused. Pass these `args`:
+4. **Run** the Workflow tool with `name: "yay:yay-roadmap-portfolio"`. If that name isn't found, pass the whole text of `${CLAUDE_PLUGIN_ROOT}/workflows/roadmap-portfolio.js` as `script` instead; never the plugin path as `scriptPath`, which is refused. Pass these `args`:
    ```json
    { "today": "YYYY-MM-DD", "focus": "", "web": false, "rounds": 2, "models": { /* yayh model table --json */ },
      "plugins": [{ "name": "YayReturns", "slug": "yayreturns", "path": "/abs/path", "repo": "owner/name or empty", "version": "1.1.0", "harnessed": true }] }
