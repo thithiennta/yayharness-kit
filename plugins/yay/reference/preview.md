@@ -11,17 +11,17 @@ A change customers or merchants will see is shown as a **picture of the finished
 **Already done, don't run it again:** the source (or its source) has `picture: confirmed …`, or a `ready` design `UX-<n>` covers the change: its screens are the picture.
 
 **With a brief, picture only what it doesn't say.** The brief is the product owner's word on what customers get: its What the user sees, Rules, Out of scope and Done when are decided, and the developer isn't asked to confirm them again. The developer confirms how it's built. Read the brief's status (`yayh fm get "$(yayh brief path R-<n>)" status`):
-- **`ready`:** don't redraw the brief: use **the short form** below (The picture). It shows only what this direction adds or does differently, one line each. **Nothing added** (one obvious way, the brief covers everything a customer sees, and the check found nothing that differs): no loop; say `Picture: the brief R-<n> covers it` in one line and record `picture: skipped brief R-<n> covers it`.
+- **`ready`:** don't redraw the brief: use **the short form** below (The picture). It shows only what this direction adds or does differently, one line each. **Nothing added** (one obvious way, the brief covers everything a customer sees, and the check found nothing that differs): no loop; say `Picture: the brief R-<n> covers it` in one line and record `picture: skipped brief R-<n> covers it`. With one way to build it there's nothing to pick either: a brainstorm on it is `decided` without a question.
 - **`draft`, or no brief:** the full picture. Nobody has signed off on what customers see, so the draft brief is evidence, not a decision: use its words and mark what it leaves open as ⚠️.
 - **What the direction adds or changes in what customers see, beyond the brief** (a new screen or step, a different label or default, something Free loses, a rule the brief doesn't have) isn't the developer's to confirm. Show it in the picture marked `→ product owner`, with your leaning, and on writing the artifact make it a decision note: `yayh artifact new backlog "<question>" kind=decision from=<R-n> default="<the leaning the work follows>"`. The work goes on with the default; never edit the brief (`reference/briefs.md`). The developer saying "yes" confirms the rest, not these. Until the artifact is written the note doesn't exist: the picture says "will go to the product owner", never "logged".
 
 **Skip it**, and record `picture: skipped <reason>` in the artifact you write:
 - nothing customers or merchants see changes (a refactor, performance, tests, internal data with no screen) → `skipped nothing visible`;
 - the tiny lane (no artifact, nothing to record);
-- the user says so in words: "just write it", "no preview", "don't ask", "use your judgment" → `skipped user asked`;
+- the user says so in words → `skipped user asked`. "No preview", "skip the picture": only the picture goes, and the hard questions it would have carried are asked in the one question round (`asking.md`). Told not to ask ("don't ask", "just do it", "just write it", "use your judgment": the words are `asking.md`'s): no picture and no questions;
 - you were **told** nobody will answer: the request says so ("unattended", "nobody's here", "run it overnight"), or the skill that called this one says it → `skipped nobody to ask`.
 
-Skipped for the last two: build the picture anyway, in your head, and list each ⚠️ assumption it would have shown under **Decided**, with its proof.
+Skipped for the last two: build the picture anyway, in your head, and list each ⚠️ assumption it would have shown under **Decided**, with its proof (after "no preview": the ones the question round didn't settle).
 
 Only the list above skips it. Nobody to ask is told, never guessed (`asking.md`): a scripted run, a sandbox or a missing question tool doesn't skip the preview, since the loop is a plain turn and needs no tool. Don't ask whether to preview.
 
