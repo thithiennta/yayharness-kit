@@ -63,6 +63,11 @@ Do the same for R-2 and R-3. A small item can go straight to `/yay:implement R-2
   /yay:debug "what you see, in plain words"   # root cause with file:line evidence → B-1
   /yay:fix B-1                                # minimal fix + regression test + PR
   ```
+- **A question, and nothing should change:**
+  ```
+  /yay:ask "how does the fee get onto the order?"   # the answer with file:line proof, no file written
+  /yay:ask "order meta or a custom table for this?"   # 2-3 approaches, a pick, and when it stops being right
+  ```
 - **Urgent work that isn't on the roadmap:**
   ```
   /yay:issue "what's needed, in your words"   # asks 1-3 questions, shows the draft, posts it → #12 + BL-3

@@ -7,6 +7,7 @@ This repo uses the **yay** harness. Work through its skills so every developer a
 | Step | Skill | Writes |
 |---|---|---|
 | Not sure? Say it in plain words | `/yay:go` | nothing: shows what's next, or picks the skill below |
+| Ask a question, change nothing | `/yay:ask` | nothing: an answer with `file:line` proof, or 2-3 approaches and a pick |
 | Plan the roadmap | `/yay:roadmap` | the roadmap (`R-<n>`): the vision, then one file per version with its missions and items |
 | Describe an item for developers | `/yay:roadmap --brief=R-<n>` | `docs/briefs/` (what the item is: flow, rules, out of scope, done when) |
 | Explore an idea | `/yay:brainstorm` | `docs/brainstorms/` (`BS-<n>`) |

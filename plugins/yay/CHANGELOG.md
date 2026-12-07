@@ -2,6 +2,11 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.38.0)
+
+- **New skill `/yay:ask`: a question answered, nothing changed.** It reads the artifacts, `docs/knowledge/` and the code, then answers first with `file:line` proof: how or why something works, or 2-3 approaches with a pick and the condition under which the pick stops being right. It writes no file, runs only commands that look, and ends with `Next:` only when the answer points to work. `/yay:go` sends questions to it. No options: the kind of question is read from the words.
+  - Run `/yay:harness-update`: the CLAUDE.md skill table gains the `/yay:ask` row.
+
 ## 0.37.1 (2026-12-06)
 
 - **`yayh roadmap check` no longer looks at the vision or the missions.** A roadmap may have no vision, and a version may have no missions. The four checks are gone: no **Vision** line, a mission listed twice, a mission with no text, and an item pointing at a mission its version doesn't list. `/yay:roadmap` still proposes a vision and missions when it plans, and goes on without them when you want none.
