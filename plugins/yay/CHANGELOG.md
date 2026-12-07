@@ -2,6 +2,14 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.38.1)
+
+- **The question round and the preview loop no longer disagree.** Four places where `reference/asking.md` and `reference/preview.md` said different things now say one thing. Nothing to run: the rules ship with the plugin.
+  - **One list of words that mean "don't ask".** "Don't ask", "just do it", "just write it", "use your judgment", "unattended", "nobody's here" and "run it overnight" turn off both the questions and the picture. **"No preview" is narrower:** it skips the picture only, and a hard question is still asked in the one round.
+  - **When a run may ask a second time** is now listed in full: the reading of the request before a picture, a confirmed picture a later skill must change, a confirmation, and the roadmap's brief offer.
+  - **A `ready` brief that covers the change, with one way to build it:** `/yay:brainstorm` marks it `decided`, so `/yay:plan` no longer asks which direction to take.
+  - **`/yay:design`** asks its hard questions in the question round, with the mockup in each option; `asking.md` now says so.
+
 ## 0.38.0 (2026-12-07)
 
 - **New skill `/yay:ask`: a question answered, nothing changed.** It reads the artifacts, `docs/knowledge/` and the code, then answers first with `file:line` proof: how or why something works, or 2-3 approaches with a pick and the condition under which the pick stops being right. It writes no file, runs only commands that look, and ends with `Next:` only when the answer points to work. `/yay:go` sends questions to it. No options: the kind of question is read from the words.
