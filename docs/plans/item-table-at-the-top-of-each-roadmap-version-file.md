@@ -50,17 +50,17 @@ Done means:
   - changelog: a repo's version files change once, on its next roadmap write or `yayh roadmap render`
 
 ## Verify
-- `bash -n plugins/yay/lib/roadmap.sh` → exit 0
-- `claude plugin validate plugins/yay` → exit 0
-- Scratch repo with a split roadmap, three items added with `yayh roadmap add` (two in 1.5.0, one with no version): `v1.5.0.md` and `later.md` each have one block before the first item, with the right rows, icons and `-` for a missing mission.
-- Same repo: `yayh roadmap list` prints the same lines as `main`'s `yayh` on the same files, and the README index counts are unchanged.
-- Same repo: `yayh roadmap render` a second time prints `unchanged`.
-- Same repo: `yayh roadmap set R-1 status in-progress` changes that row to `🚧 in-progress`; `yayh roadmap move R-1 1.6.0` moves the row to `v1.6.0.md`.
-- Same repo: change an item's status by hand in the file → `yayh roadmap check` warns that the generated tables are out of date; `yayh roadmap render` fixes the row. Text typed inside the block is gone after the render; a paragraph typed above the block stays.
-- Same repo: an item titled `Fix a|b (v2.0) & "quotes"` gives a row whose link opens its heading on GitHub's anchor rule and whose cell escapes the pipe.
-- Same repo: a version file left with no items has no block (or is removed, as now).
-- Throwaway clone of YayReviews (sprint files, not migrated): `yayh roadmap render` with this branch writes exactly the files `main`'s `yayh` writes, and no file gets a block.
-- Same clone after `yayh roadmap migrate`: every version file and `later.md` has a block, and `yayh roadmap list` prints the same items as right after migrating with `main`'s `yayh`.
+- ✅ `bash -n plugins/yay/lib/roadmap.sh` → exit 0
+- ✅ `claude plugin validate plugins/yay` → exit 0
+- ✅ Scratch repo with a split roadmap, three items added with `yayh roadmap add` (two in 1.5.0, one with no version): `v1.5.0.md` and `later.md` each have one block before the first item, with the right rows, icons and `-` for a missing mission. — proof: scratch repo run → `v1.5.0.md` block with `⬜ todo | M | one-click pay` and `⬜ todo | S | -`, `later.md` block with one row, each right before the first item
+- ✅ Same repo: `yayh roadmap list` prints the same lines as `main`'s `yayh` on the same files, and the README index counts are unchanged. — proof: scratch repo run → the two outputs are equal, before and after a move; index rows unchanged
+- ✅ Same repo: `yayh roadmap render` a second time prints `unchanged`. — proof: scratch repo run → `unchanged	docs/roadmap/`
+- ✅ Same repo: `yayh roadmap set R-1 status in-progress` changes that row to `🚧 in-progress`; `yayh roadmap move R-1 1.6.0` moves the row to `v1.6.0.md`. — proof: scratch repo run → row reads `🚧 in-progress`; after the move `v1.5.0.md` has 0 R-1 rows and `v1.6.0.md` has it
+- ✅ Same repo: change an item's status by hand in the file → `yayh roadmap check` warns that the generated tables are out of date; `yayh roadmap render` fixes the row. Text typed inside the block is gone after the render; a paragraph typed above the block stays. — proof: scratch repo run → `warn: docs/roadmap/ generated tables are out of date: run yayh roadmap render`; after render the row reads `✅ done`, the typed line inside the block is gone, the note above it is kept
+- ✅ Same repo: an item titled `Fix a|b (v2.0) & "quotes"` gives a row whose link opens its heading on GitHub's anchor rule and whose cell escapes the pipe. — proof: scratch repo run → `[R-3 Fix a\|b (v2.0) & "quotes"](#r-3-fix-ab-v20--quotes)`
+- ✅ Same repo: a version file left with no items has no block (or is removed, as now). — proof: scratch repo run → after moving its last item away `v1.5.0.md` is removed, as on `main`
+- ✅ Throwaway clone of YayReviews (sprint files, not migrated): `yayh roadmap render` with this branch writes exactly the files `main`'s `yayh` writes, and no file gets a block. — proof: two clones, `yayh roadmap render` with `main`'s yayh and this branch's → `diff -r docs/roadmap` empty, no `roadmap-items` marker in any file
+- ✅ Same clone after `yayh roadmap migrate`: every version file and `later.md` has a block, and `yayh roadmap list` prints the same items as right after migrating with `main`'s `yayh`. — proof: two clones migrated with each yayh → `yayh roadmap list` identical (17 items); `v1.5.0.md` 4 rows for 4 items, `v1.5.1.md` 13 rows for 13 items; a second render prints `unchanged`
 
 ## Risks
 - **A table read back as content** would corrupt counts or duplicate rows. T1 keeps write and read in one commit, and the list comparison in Verify proves it.
