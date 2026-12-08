@@ -57,7 +57,7 @@ Done means:
   - the `checked:` key, the Decisions section with a comment giving the two row forms and the Keeps working and Not in this plan lines (left out when empty)
   - the Tasks comment: the outcome, the files, the function, hook or option it changes by name, and the decision it builds; a line under a task only for what the code can't tell the builder (a rule, an order, a trap); no edit steps
   - the Risks comment no longer carries open notes
-- [ ] T5 `/yay:plan` writes decisions and thin tasks (D1, D2) — `plugins/yay/skills/plan/SKILL.md` [size: S]
+- [x] T5 `/yay:plan` writes decisions and thin tasks (D1, D2) — `plugins/yay/skills/plan/SKILL.md` [size: S]
   - steps 1 and 4: an open note is an open row in Decisions, not a line under Risks
   - step 4: fill Decisions; a plan from a decided brainstorm gives the direction one row, without its reasons
   - step 5: every choice the builder would face is a row; step 6: the report lists the rows
