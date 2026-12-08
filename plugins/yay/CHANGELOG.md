@@ -2,7 +2,15 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.38.1)
+## Unreleased (0.39.0)
+
+- **Plans hold decisions, not code facts.** A plan gains a `## Decisions` section and its tasks get shorter. Nothing to run: the template and rules ship with the plugin, and plans written before this pass `yayh plan check` unchanged.
+  - **`## Decisions`**, between Goal and Tasks: one row per choice the builder can't read in the code, `- D1 <what>, because <why> (<who>, <date or source>)`, then **Keeps working:** and **Not in this plan:** lines. The section is optional.
+  - **An open question is a row too:** `- D2 open (BL-<n>): <question>; the plan does <default>`, in place of `Open: BL-<n>` under Risks (which still reads). `/yay:implement` writes the answer into the row when the note is settled.
+  - **Tasks say what and where, not how:** the outcome, the files, the function, hook or option by name, and the decision they build. No edit steps.
+  - **`yayh plan check` has four new warnings:** a cited `path:line` past the end of its file, a task over 120 words, a task naming a `D<n>` no row has (all three on `draft` and `ready` plans), and an open row whose note is already settled.
+  - **`yayh plan ready` records `checked: <short commit>`**, and `yayh start` prints a `changed` line for each file the plan cites that differs since; `/yay:implement` re-reads those before building.
+  - The risk-3 reviewer and a delegated task are briefed with the Decisions rows the task names.
 
 - **The question round and the preview loop no longer disagree.** Four places where `reference/asking.md` and `reference/preview.md` said different things now say one thing. Nothing to run: the rules ship with the plugin.
   - **One list of words that mean "don't ask".** "Don't ask", "just do it", "just write it", "use your judgment", "unattended", "nobody's here" and "run it overnight" turn off both the questions and the picture. **"No preview" is narrower:** it skips the picture only, and a hard question is still asked in the one round.

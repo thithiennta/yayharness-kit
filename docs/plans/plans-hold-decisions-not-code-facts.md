@@ -66,7 +66,7 @@ Done means:
   - Open notes step: a settled note's row is rewritten with the answer and who gave it
   - a `changed` line from `yayh start`: re-read that file and correct the tasks that cite it before building
   - the risk-3 reviewer and a delegated task get the Decisions rows the task names, next to the task text
-- [ ] T7 Reference and changelog — `plugins/yay/reference/artifacts.md`, `plugins/yay/reference/asking.md`, `plugins/yay/CHANGELOG.md` [size: S] [risk: 1]
+- [x] T7 Reference and changelog — `plugins/yay/reference/artifacts.md`, `plugins/yay/reference/asking.md`, `plugins/yay/CHANGELOG.md` [size: S] [risk: 1]
   - `artifacts.md`, Plan: the `checked` key, the Decisions section and its row forms, the four new warnings, and that `Open: BL-<n>` under Risks still reads
   - `asking.md`: a plan's Decisions is where its Decided list lives
   - the changelog entry under Unreleased, raised to a minor version; nothing for a repo to run
