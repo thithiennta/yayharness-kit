@@ -45,7 +45,7 @@ Done means:
   - an open row counts as naming its note, as an `Open: BL-<n>` line does today
   - warns when a row is still `open (BL-<n>)` and that note's status is no longer `open`; on `draft`, `ready` and `in-progress` plans
   - warns when a task names `D<n>` and no row has it; on `draft` and `ready` plans
-- [ ] T2 `yay_plan_check` checks cited lines and task length (D3) — `plugins/yay/lib/artifact.sh` [size: S]
+- [x] T2 `yay_plan_check` checks cited lines and task length (D3) — `plugins/yay/lib/artifact.sh` [size: S]
   - the cited paths of a plan come from one new helper, used here and by T3; it reads the task line and the indented lines under it, and keeps the line number
   - warns on a `path:line` past the end of its file, and on a task over 120 words; both on `draft` and `ready` plans only
   - the "(new)" rule and the "doesn't exist" warning stay as they are

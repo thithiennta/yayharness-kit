@@ -181,6 +181,25 @@ _yay_picture_msg() {
   esac
 }
 
+# _yay_plan_cited <plan file> -> TSV: T<n> path line, one per path a task cites in backticks.
+# The task line gives every path (line empty when it has none); the indented lines under it
+# give only `path:line` cites. A path followed by "(new)" is skipped.
+_yay_plan_cited() {
+  awk '/^## /{intasks=($0 ~ /^## Tasks/); t=""} !intasks { next }
+    /^- \[[ xX]\] T[0-9]+/ { match($0, /T[0-9]+/); t = substr($0, RSTART, RLENGTH); sub_line = 0 }
+    !/^- \[[ xX]\] T[0-9]+/ { if (/^[[:space:]]+[^[:space:]]/) sub_line = 1; else { if (/[^[:space:]]/) t = ""; next } }
+    t == "" { next }
+    { rest = $0
+      while (match(rest, /`[^`]+`/)) {
+        p = substr(rest, RSTART + 1, RLENGTH - 2); rest = substr(rest, RSTART + RLENGTH)
+        if (p !~ /^[A-Za-z0-9._\/-]+(:[0-9]+(-[0-9]+)?)?$/ || p !~ /\// || p ~ /^\/|^\.\.?\/|^https?:/ || rest ~ /^[[:space:]]*\(new\)/) continue
+        ln = ""; if (match(p, /:[0-9-]+$/)) { ln = substr(p, RSTART + 1); sub(/^.*-/, "", ln); p = substr(p, 1, RSTART - 1) }
+        if (sub_line && ln == "") continue
+        print t "\t" p "\t" ln
+      }
+    }' "$1"
+}
+
 # yay_plan_check <plan> -> "error: …" / "warn: …" lines; exit 1 on any error.
 yay_plan_check() {
   local rel f root errs=0 st k n
@@ -210,16 +229,21 @@ EOF
   awk '/^## /{intasks=($0 ~ /^## Tasks/)} intasks && /^- \[[ xX]\] T[0-9]+/ { if ($0 !~ /`/ && $0 !~ /\(no files\)/) { match($0, /T[0-9]+/); print substr($0, RSTART, RLENGTH) } }' "$f" \
     | while read -r t; do [ -n "$t" ] && echo "warn: task $t names no files (backtick the paths, or write '(no files)')"; done
   # A path a task names must exist, unless the task marks it "(new)": plans that name made-up files fail late.
+  # A cited line must be inside its file, and a task says what and where in 120 words, not the edit steps.
   case "$st" in draft|ready)
-    awk '/^## /{intasks=($0 ~ /^## Tasks/)} intasks && /^- \[[ xX]\] T[0-9]+/ {
-      match($0, /T[0-9]+/); t = substr($0, RSTART, RLENGTH); rest = $0
-      while (match(rest, /`[^`]+`/)) {
-        p = substr(rest, RSTART + 1, RLENGTH - 2); rest = substr(rest, RSTART + RLENGTH)
-        if (p !~ /^[A-Za-z0-9._\/-]+(:[0-9]+(-[0-9]+)?)?$/ || p !~ /\// || p ~ /^\/|^\.\.?\/|^https?:/ || rest ~ /^[[:space:]]*\(new\)/) continue
-        sub(/:[0-9-]+$/, "", p); print t "\t" p
-      }
-    }' "$f" | while IFS="$(printf '\t')" read -r t k; do
-      [ -e "$root/$k" ] || echo "warn: \`$k\` ($t) doesn't exist: fix the path, or mark a file the task creates \"(new)\""
+    _yay_plan_cited "$f" | while IFS="$(printf '\t')" read -r t k n; do
+      if [ ! -e "$root/$k" ]; then echo "warn: \`$k\` ($t) doesn't exist: fix the path, or mark a file the task creates \"(new)\""
+      elif [ -n "$n" ] && [ -f "$root/$k" ] && [ "$n" -gt "$(($(wc -l < "$root/$k")))" ]; then
+        echo "warn: \`$k:$n\` ($t) is past the end of the file ($(($(wc -l < "$root/$k"))) lines): look it up again"
+      fi
+    done
+    awk '/^## /{intasks=($0 ~ /^## Tasks/)} !intasks { next }
+      function flush() { if (t != "" && w > 120) print t "\t" w; t = ""; w = 0 }
+      /^- \[[ xX]\] T[0-9]+/ { flush(); match($0, /T[0-9]+/); t = substr($0, RSTART, RLENGTH); w = NF; next }
+      /^[[:space:]]+[^[:space:]]/ { if (t != "") w += NF; next }
+      /[^[:space:]]/ { flush() }
+      END { flush() }' "$f" | while IFS="$(printf '\t')" read -r t n; do
+      echo "warn: task $t is $n words (limit 120): say what changes and where, not the edit steps"
     done ;;
   esac
   # A [size: S|M|L] tag estimates a task; an [after: T<n>] tag names an earlier task it needs.
