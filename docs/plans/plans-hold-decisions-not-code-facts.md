@@ -53,7 +53,7 @@ Done means:
   - `yay_plan_ready` sets `checked` to the short sha of HEAD
   - `yay_start` prints one `changed<TAB><path>` line for each cited path that differs between `checked` and the commit it branches from
   - no `checked` key, a sha git doesn't know, or a bug (`B-<n>`): it prints nothing and never fails
-- [ ] T4 The template (D1, D2, D5) — `plugins/yay/templates/artifacts/plan.md` [size: S] [risk: 1]
+- [x] T4 The template (D1, D2, D5) — `plugins/yay/templates/artifacts/plan.md` [size: S] [risk: 1]
   - the `checked:` key, the Decisions section with a comment giving the two row forms and the Keeps working and Not in this plan lines (left out when empty)
   - the Tasks comment: the outcome, the files, the function, hook or option it changes by name, and the decision it builds; a line under a task only for what the code can't tell the builder (a rule, an order, a trap); no edit steps
   - the Risks comment no longer carries open notes
