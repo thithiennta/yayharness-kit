@@ -49,7 +49,7 @@ Done means:
   - the cited paths of a plan come from one new helper, used here and by T3; it reads the task line and the indented lines under it, and keeps the line number
   - warns on a `path:line` past the end of its file, and on a task over 120 words; both on `draft` and `ready` plans only
   - the "(new)" rule and the "doesn't exist" warning stay as they are
-- [ ] T3 The checked commit (D5) — `plugins/yay/lib/artifact.sh`, `plugins/yay/lib/flow.sh` [size: M] [after: T2]
+- [x] T3 The checked commit (D5) — `plugins/yay/lib/artifact.sh`, `plugins/yay/lib/flow.sh` [size: M] [after: T2]
   - `yay_plan_ready` sets `checked` to the short sha of HEAD
   - `yay_start` prints one `changed<TAB><path>` line for each cited path that differs between `checked` and the commit it branches from
   - no `checked` key, a sha git doesn't know, or a bug (`B-<n>`): it prints nothing and never fails
