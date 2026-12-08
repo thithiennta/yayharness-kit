@@ -62,7 +62,7 @@ Done means:
   - step 4: fill Decisions; a plan from a decided brainstorm gives the direction one row, without its reasons
   - step 5: every choice the builder would face is a row; step 6: the report lists the rows
   - the skill is 790 words now and stays under 880
-- [ ] T6 `/yay:implement` keeps the rows true (D2, D5) — `plugins/yay/skills/implement/SKILL.md`, `plugins/yay/reference/models.md` [size: S]
+- [x] T6 `/yay:implement` keeps the rows true (D2, D5) — `plugins/yay/skills/implement/SKILL.md`, `plugins/yay/reference/models.md` [size: S]
   - Open notes step: a settled note's row is rewritten with the answer and who gave it
   - a `changed` line from `yayh start`: re-read that file and correct the tasks that cite it before building
   - the risk-3 reviewer and a delegated task get the Decisions rows the task names, next to the task text
