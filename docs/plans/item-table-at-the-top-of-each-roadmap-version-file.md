@@ -45,7 +45,7 @@ Done means:
   - written by `_yay_roadmap_build`, dropped by `_yay_roadmap_assemble`; both in this one commit, or the table would be read back as part of the section
   - the two markers are constants next to `YAY_ROADMAP_IDX_START`
   - the out-of-date warning in the roadmap check says "generated tables", not "index"
-- [ ] T2 The words catch up — `plugins/yay/bin/yayh`, `plugins/yay/skills/roadmap/SKILL.md`, `plugins/yay/reference/artifacts.md`, `plugins/yay/CHANGELOG.md` [size: S] [risk: 1]
+- [x] T2 The words catch up — `plugins/yay/bin/yayh`, `plugins/yay/skills/roadmap/SKILL.md`, `plugins/yay/reference/artifacts.md`, `plugins/yay/CHANGELOG.md` [size: S] [risk: 1]
   - `yayh` help for `roadmap render`; the version-file line of the roadmap skill; the Roadmap section of `artifacts.md` with the block in its example and the icon list
   - changelog: a repo's version files change once, on its next roadmap write or `yayh roadmap render`
 

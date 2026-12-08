@@ -4,6 +4,10 @@
 
 ## Unreleased (0.39.0)
 
+- **Each roadmap version file opens with a table of its items.** Between the missions and the first item, `yayh roadmap` writes one row per item: a link to it, its status after an icon (⬜ todo, 💭 brainstorming, 📝 planned-in, 🚧 in-progress, ✅ done, 🚀 shipped, ⏭️ dropped), its size and its mission. `later.md` has one too; sprint sections from before version files and a single `docs/roadmap.md` do not.
+  - The table is generated: every roadmap write rewrites it, and no command reads it as content. After editing an item by hand, run `yayh roadmap render`; `yayh roadmap check` warns "generated tables are out of date" until then.
+  - A repo with version files sees each of them change once, on its next roadmap write or `yayh roadmap render`. A roadmap that still has sprint files changes only when it migrates.
+
 - **Plans hold decisions, not code facts.** A plan gains a `## Decisions` section and its tasks get shorter. Nothing to run: the template and rules ship with the plugin, and plans written before this pass `yayh plan check` unchanged.
   - **`## Decisions`**, between Goal and Tasks: one row per choice the builder can't read in the code, `- D1 <what>, because <why> (<who>, <date or source>)`, then **Keeps working:** and **Not in this plan:** lines. The section is optional.
   - **An open question is a row too:** `- D2 open (BL-<n>): <question>; the plan does <default>`, in place of `Open: BL-<n>` under Risks (which still reads). `/yay:implement` writes the answer into the row when the note is settled.

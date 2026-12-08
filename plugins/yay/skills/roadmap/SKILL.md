@@ -11,7 +11,7 @@ Arguments: `$ARGUMENTS`
 
 The roadmap is `docs/roadmap/`. A developer opens it to learn where the plugin is going before they brainstorm or build: the **vision** in the README, then each version's file with its **missions** and items.
 - `README.md`: front-matter (`horizon`, `updated`), the title, the `**Vision**` lines and a generated index of the versions.
-- `v<x.y.z>.md`: `## Version <x.y.z>`, then `**Missions**` (one `- **<name>**: <what it gives customers>` line each), then the items that version ships. `later.md` (`## Later`) holds the items with no version yet, and has no missions.
+- `v<x.y.z>.md`: `## Version <x.y.z>`, then `**Missions**` (one `- **<name>**: <what it gives customers>` line each), then a generated table of its items (written by `yayh roadmap`, never by hand), then the items that version ships. `later.md` (`## Later`) holds the items with no version yet, and has no missions.
 - Items are `### R-<n> Title` with `- key: value` bullets. The file an item is in is its version; `- mission: <name>` points at one of that version's missions, and an item may have none.
 - An older repo has one `docs/roadmap.md`; every command reads it.
 
