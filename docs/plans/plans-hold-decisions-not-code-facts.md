@@ -41,7 +41,7 @@ Done means:
 **Not in this plan:** a reviewer agent on plans; task cards or several files per plan; rewriting existing plans; rolling the kit out to the plugin repos.
 
 ## Tasks
-- [ ] T1 `yay_plan_check` reads the Decisions rows (D2, D6) — `plugins/yay/lib/artifact.sh` [size: S]
+- [x] T1 `yay_plan_check` reads the Decisions rows (D2, D6) — `plugins/yay/lib/artifact.sh` [size: S]
   - an open row counts as naming its note, as an `Open: BL-<n>` line does today
   - warns when a row is still `open (BL-<n>)` and that note's status is no longer `open`; on `draft`, `ready` and `in-progress` plans
   - warns when a task names `D<n>` and no row has it; on `draft` and `ready` plans

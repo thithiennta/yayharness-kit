@@ -266,11 +266,27 @@ EOF
   case "$st" in draft|ready|in-progress)
     yay_backlog_open --for="$(yay_fm_get "$f" id 2>/dev/null || echo -)" 2>/dev/null | while IFS="$(printf '\t')" read -r k kind _ _ def ti _; do
       # already answered in the plan: /yay:implement settles it on the branch
-      grep -Eq "^[[:space:]]*([-*][[:space:]]*)?(Settles|Open):[[:space:]]*$k([^0-9]|\$)" "$f" && continue
+      grep -Eq "^[[:space:]]*([-*][[:space:]]*)?((Settles|Open):[[:space:]]*|D[0-9]+[[:space:]]+open[[:space:]]*\\()$k([^0-9]|\$)" "$f" && continue
       case "$kind" in
         decision) echo "warn: open decision $k ($ti) affects this plan; it follows the default \"$def\" until settled (yayh backlog settle $k decided …)" ;;
         deferred) echo "warn: deferred work $k ($ti) affects this plan: take it as a task (yayh backlog settle $k planned <P-n>) or leave it for later" ;;
       esac
+    done ;;
+  esac
+  # ## Decisions rows (reference/artifacts.md, Plan): an open row waits for its note, a task names rows that exist.
+  local rows; rows="$(_yay_md_sections "$f" Decisions | sed -nE 's/^[[:space:]]*[-*][[:space:]]+(D[0-9]+)[[:space:]]+(open[[:space:]]*\((BL-[0-9]+)\))?.*/\1 \3/p')"
+  case "$st" in draft|ready|in-progress)
+    printf '%s\n' "$rows" | while read -r k n; do
+      [ -n "$n" ] && t="$(yay_artifact_resolve "$n" 2>/dev/null)" || continue
+      t="$(yay_fm_get "$root/$t" status 2>/dev/null || true)"
+      [ -z "$t" ] || [ "$t" = open ] || _pw "$k is still open but $n is settled ($t): write its answer into the row"
+    done ;;
+  esac
+  case "$st" in draft|ready)
+    printf '%s\n' "$tasks" | while IFS="$(printf '\t')" read -r t _ k; do
+      for k in $(printf '%s' "$k" | sed -E 's/`[^`]*`//g' | grep -oE '(^|[^A-Za-z0-9_-])D[0-9]+' | grep -oE 'D[0-9]+' | sort -u); do
+        printf '%s\n' "$rows" | grep -q "^$k " || _pw "task $t names $k, which isn't a row in ## Decisions"
+      done
     done ;;
   esac
   # The item's brief (reference/briefs.md): every Done when check should become a Verify check.
