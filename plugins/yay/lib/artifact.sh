@@ -181,6 +181,25 @@ _yay_picture_msg() {
   esac
 }
 
+# _yay_plan_cited <plan file> -> TSV: T<n> path line, one per path a task cites in backticks.
+# The task line gives every path (line empty when it has none); the indented lines under it
+# give only `path:line` cites. A path followed by "(new)" is skipped.
+_yay_plan_cited() {
+  awk '/^## /{intasks=($0 ~ /^## Tasks/); t=""} !intasks { next }
+    /^- \[[ xX]\] T[0-9]+/ { match($0, /T[0-9]+/); t = substr($0, RSTART, RLENGTH); sub_line = 0 }
+    !/^- \[[ xX]\] T[0-9]+/ { if (/^[[:space:]]+[^[:space:]]/) sub_line = 1; else { if (/[^[:space:]]/) t = ""; next } }
+    t == "" { next }
+    { rest = $0
+      while (match(rest, /`[^`]+`/)) {
+        p = substr(rest, RSTART + 1, RLENGTH - 2); rest = substr(rest, RSTART + RLENGTH)
+        if (p !~ /^[A-Za-z0-9._\/-]+(:[0-9]+(-[0-9]+)?)?$/ || p !~ /\// || p ~ /^\/|^\.\.?\/|^https?:/ || rest ~ /^[[:space:]]*\(new\)/) continue
+        ln = ""; if (match(p, /:[0-9-]+$/)) { ln = substr(p, RSTART + 1); sub(/^.*-/, "", ln); p = substr(p, 1, RSTART - 1) }
+        if (sub_line && ln == "") continue
+        print t "\t" p "\t" ln
+      }
+    }' "$1"
+}
+
 # yay_plan_check <plan> -> "error: …" / "warn: …" lines; exit 1 on any error.
 yay_plan_check() {
   local rel f root errs=0 st k n
@@ -210,16 +229,21 @@ EOF
   awk '/^## /{intasks=($0 ~ /^## Tasks/)} intasks && /^- \[[ xX]\] T[0-9]+/ { if ($0 !~ /`/ && $0 !~ /\(no files\)/) { match($0, /T[0-9]+/); print substr($0, RSTART, RLENGTH) } }' "$f" \
     | while read -r t; do [ -n "$t" ] && echo "warn: task $t names no files (backtick the paths, or write '(no files)')"; done
   # A path a task names must exist, unless the task marks it "(new)": plans that name made-up files fail late.
+  # A cited line must be inside its file, and a task says what and where in 120 words, not the edit steps.
   case "$st" in draft|ready)
-    awk '/^## /{intasks=($0 ~ /^## Tasks/)} intasks && /^- \[[ xX]\] T[0-9]+/ {
-      match($0, /T[0-9]+/); t = substr($0, RSTART, RLENGTH); rest = $0
-      while (match(rest, /`[^`]+`/)) {
-        p = substr(rest, RSTART + 1, RLENGTH - 2); rest = substr(rest, RSTART + RLENGTH)
-        if (p !~ /^[A-Za-z0-9._\/-]+(:[0-9]+(-[0-9]+)?)?$/ || p !~ /\// || p ~ /^\/|^\.\.?\/|^https?:/ || rest ~ /^[[:space:]]*\(new\)/) continue
-        sub(/:[0-9-]+$/, "", p); print t "\t" p
-      }
-    }' "$f" | while IFS="$(printf '\t')" read -r t k; do
-      [ -e "$root/$k" ] || echo "warn: \`$k\` ($t) doesn't exist: fix the path, or mark a file the task creates \"(new)\""
+    _yay_plan_cited "$f" | while IFS="$(printf '\t')" read -r t k n; do
+      if [ ! -e "$root/$k" ]; then echo "warn: \`$k\` ($t) doesn't exist: fix the path, or mark a file the task creates \"(new)\""
+      elif [ -n "$n" ] && [ -f "$root/$k" ] && [ "$n" -gt "$(awk 'END{print NR}' "$root/$k")" ]; then
+        echo "warn: \`$k:$n\` ($t) is past the end of the file ($(awk 'END{print NR}' "$root/$k") lines): look it up again"
+      fi
+    done
+    awk '/^## /{intasks=($0 ~ /^## Tasks/)} !intasks { next }
+      function flush() { if (t != "" && w > 120) print t "\t" w; t = ""; w = 0 }
+      /^- \[[ xX]\] T[0-9]+/ { flush(); match($0, /T[0-9]+/); t = substr($0, RSTART, RLENGTH); w = NF; next }
+      /^[[:space:]]+[^[:space:]]/ { if (t != "") w += NF; next }
+      /[^[:space:]]/ { flush() }
+      END { flush() }' "$f" | while IFS="$(printf '\t')" read -r t n; do
+      echo "warn: task $t is $n words (limit 120): say what changes and where, not the edit steps"
     done ;;
   esac
   # A [size: S|M|L] tag estimates a task; an [after: T<n>] tag names an earlier task it needs.
@@ -266,11 +290,27 @@ EOF
   case "$st" in draft|ready|in-progress)
     yay_backlog_open --for="$(yay_fm_get "$f" id 2>/dev/null || echo -)" 2>/dev/null | while IFS="$(printf '\t')" read -r k kind _ _ def ti _; do
       # already answered in the plan: /yay:implement settles it on the branch
-      grep -Eq "^[[:space:]]*([-*][[:space:]]*)?(Settles|Open):[[:space:]]*$k([^0-9]|\$)" "$f" && continue
+      grep -Eq "^[[:space:]]*([-*][[:space:]]*)?((Settles|Open):[[:space:]]*|(\*\*)?D[0-9]+(\*\*)?:?[[:space:]]+open[[:space:]]*\\()$k([^0-9]|\$)" "$f" && continue
       case "$kind" in
         decision) echo "warn: open decision $k ($ti) affects this plan; it follows the default \"$def\" until settled (yayh backlog settle $k decided …)" ;;
         deferred) echo "warn: deferred work $k ($ti) affects this plan: take it as a task (yayh backlog settle $k planned <P-n>) or leave it for later" ;;
       esac
+    done ;;
+  esac
+  # ## Decisions rows (reference/artifacts.md, Plan): an open row waits for its note, a task names rows that exist.
+  local rows; rows="$(_yay_md_sections "$f" Decisions | sed -nE 's/^[[:space:]]*[-*][[:space:]]+(\*\*)?(D[0-9]+)(\*\*)?:?[[:space:]]+(open[[:space:]]*\((BL-[0-9]+)\))?.*/\2 \5/p')"
+  case "$st" in draft|ready|in-progress)
+    printf '%s\n' "$rows" | while read -r k n; do
+      [ -n "$n" ] && t="$(yay_artifact_resolve "$n" 2>/dev/null)" || continue
+      t="$(yay_fm_get "$root/$t" status 2>/dev/null || true)"
+      [ -z "$t" ] || [ "$t" = open ] || _pw "$k is still open but $n is settled ($t): write its answer into the row"
+    done ;;
+  esac
+  case "$st" in draft|ready)
+    printf '%s\n' "$tasks" | while IFS="$(printf '\t')" read -r t _ k; do
+      for k in $(printf '%s' "$k" | sed -E 's/`[^`]*`//g' | grep -oE '(^|[^A-Za-z0-9_-])D[0-9]+([^A-Za-z0-9_-]|$)' | grep -oE 'D[0-9]+' | sort -u); do
+        printf '%s\n' "$rows" | grep -q "^$k " || _pw "task $t names $k, which isn't a row in ## Decisions"
+      done
     done ;;
   esac
   # The item's brief (reference/briefs.md): every Done when check should become a Verify check.
@@ -299,6 +339,7 @@ EOF
 
 # yay_plan_ready <plan> -> plan check's lines, then status ready unless it found an error
 # (then exit 1, status unchanged). Warnings don't block: fix them, or keep one on purpose.
+# It records the commit the plan was checked against (`checked:`).
 yay_plan_ready() {
   local rel root out
   root="$(yay_repo_root)"
@@ -307,6 +348,8 @@ yay_plan_ready() {
   if ! out="$(yay_plan_check "$rel" 2>&1)"; then printf '%s\n' "$out"; return 1; fi
   [ -z "$out" ] || printf '%s\n' "$out"
   yay_fm_set "$root/$rel" status ready >/dev/null
+  out="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || true)"
+  [ -z "$out" ] || yay_fm_set "$root/$rel" checked "$out" >/dev/null
   printf 'ready\t%s\n' "$rel"
 }
 

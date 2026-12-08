@@ -8,7 +8,7 @@ _flow_id() { yay_fm_get "$1" id 2>/dev/null || yay_die "$1 has no id"; }
 # yay_start <P-n|B-n> [--hotfix[=<tag>]] [--base=<branch>] [--no-worktree] [--no-commit]
 #   Branch (and worktree) for a plan or a bug, carry its untracked artifacts in, record
 #   the branch and status, and (plans) commit "docs(plan): P-<n> start". TSV lines:
-#   branch, from, fallback, worktree, carried, set, conflict, commit. Reuses a branch that
+#   branch, from, changed, fallback, worktree, carried, set, conflict, commit. Reuses a branch that
 #   exists. When no worktree can be made (a sandbox or permissions block .git/worktrees)
 #   it branches in this checkout and prints a `fallback` line.
 yay_start() {
@@ -49,6 +49,15 @@ EOF
     from="${base:-$(yay_base_branch)}"
   fi
   printf 'branch\t%s\nfrom\t%s\n' "$branch" "$from"
+  # Files the plan cites that changed since `yayh plan ready` checked it (its `checked:` commit).
+  local seen rc
+  seen="$(yay_fm_get "$f" checked 2>/dev/null || true)"
+  if [ "$kind" = plan ] && [ -n "$seen" ] && git -C "$root" rev-parse -q --verify "$seen^{commit}" >/dev/null 2>&1; then
+    _yay_plan_cited "$f" | cut -f2 | sort -u | while IFS= read -r a; do
+      rc=0; git -C "$root" diff --quiet "$seen" "$from" -- "$a" 2>/dev/null || rc=$?
+      [ "$rc" -ne 1 ] || printf 'changed\t%s\n' "$a"
+    done
+  fi
 
   # What to carry: the artifact, its untracked source, untracked notes it wrote.
   local carry="" src srcrel note
