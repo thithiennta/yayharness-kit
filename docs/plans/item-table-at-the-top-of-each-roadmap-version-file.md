@@ -9,7 +9,7 @@ picture: skipped nothing visible
 mockup:
 type: feat
 branch: feat/p-19-item-table-at-the-top-of-each-roadmap-version
-pr:
+pr: 156
 checked: 5c79e95
 editions: []
 created: 2026-12-08
