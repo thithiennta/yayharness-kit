@@ -233,8 +233,8 @@ EOF
   case "$st" in draft|ready)
     _yay_plan_cited "$f" | while IFS="$(printf '\t')" read -r t k n; do
       if [ ! -e "$root/$k" ]; then echo "warn: \`$k\` ($t) doesn't exist: fix the path, or mark a file the task creates \"(new)\""
-      elif [ -n "$n" ] && [ -f "$root/$k" ] && [ "$n" -gt "$(($(wc -l < "$root/$k")))" ]; then
-        echo "warn: \`$k:$n\` ($t) is past the end of the file ($(($(wc -l < "$root/$k"))) lines): look it up again"
+      elif [ -n "$n" ] && [ -f "$root/$k" ] && [ "$n" -gt "$(awk 'END{print NR}' "$root/$k")" ]; then
+        echo "warn: \`$k:$n\` ($t) is past the end of the file ($(awk 'END{print NR}' "$root/$k") lines): look it up again"
       fi
     done
     awk '/^## /{intasks=($0 ~ /^## Tasks/)} !intasks { next }
@@ -290,7 +290,7 @@ EOF
   case "$st" in draft|ready|in-progress)
     yay_backlog_open --for="$(yay_fm_get "$f" id 2>/dev/null || echo -)" 2>/dev/null | while IFS="$(printf '\t')" read -r k kind _ _ def ti _; do
       # already answered in the plan: /yay:implement settles it on the branch
-      grep -Eq "^[[:space:]]*([-*][[:space:]]*)?((Settles|Open):[[:space:]]*|D[0-9]+[[:space:]]+open[[:space:]]*\\()$k([^0-9]|\$)" "$f" && continue
+      grep -Eq "^[[:space:]]*([-*][[:space:]]*)?((Settles|Open):[[:space:]]*|(\*\*)?D[0-9]+(\*\*)?:?[[:space:]]+open[[:space:]]*\\()$k([^0-9]|\$)" "$f" && continue
       case "$kind" in
         decision) echo "warn: open decision $k ($ti) affects this plan; it follows the default \"$def\" until settled (yayh backlog settle $k decided …)" ;;
         deferred) echo "warn: deferred work $k ($ti) affects this plan: take it as a task (yayh backlog settle $k planned <P-n>) or leave it for later" ;;
@@ -298,7 +298,7 @@ EOF
     done ;;
   esac
   # ## Decisions rows (reference/artifacts.md, Plan): an open row waits for its note, a task names rows that exist.
-  local rows; rows="$(_yay_md_sections "$f" Decisions | sed -nE 's/^[[:space:]]*[-*][[:space:]]+(D[0-9]+)[[:space:]]+(open[[:space:]]*\((BL-[0-9]+)\))?.*/\1 \3/p')"
+  local rows; rows="$(_yay_md_sections "$f" Decisions | sed -nE 's/^[[:space:]]*[-*][[:space:]]+(\*\*)?(D[0-9]+)(\*\*)?:?[[:space:]]+(open[[:space:]]*\((BL-[0-9]+)\))?.*/\2 \5/p')"
   case "$st" in draft|ready|in-progress)
     printf '%s\n' "$rows" | while read -r k n; do
       [ -n "$n" ] && t="$(yay_artifact_resolve "$n" 2>/dev/null)" || continue
@@ -308,7 +308,7 @@ EOF
   esac
   case "$st" in draft|ready)
     printf '%s\n' "$tasks" | while IFS="$(printf '\t')" read -r t _ k; do
-      for k in $(printf '%s' "$k" | sed -E 's/`[^`]*`//g' | grep -oE '(^|[^A-Za-z0-9_-])D[0-9]+' | grep -oE 'D[0-9]+' | sort -u); do
+      for k in $(printf '%s' "$k" | sed -E 's/`[^`]*`//g' | grep -oE '(^|[^A-Za-z0-9_-])D[0-9]+([^A-Za-z0-9_-]|$)' | grep -oE 'D[0-9]+' | sort -u); do
         printf '%s\n' "$rows" | grep -q "^$k " || _pw "task $t names $k, which isn't a row in ## Decisions"
       done
     done ;;
