@@ -160,7 +160,7 @@ Roadmap (docs/roadmap/: README.md + one file per version, v<x.y.z>.md, and later
                                    plans/brainstorms/bugs in flight, readme versions, git log, branches, gh issues
   roadmap file                     the file with the front-matter (docs/roadmap/README.md or docs/roadmap.md)
   roadmap split                    convert docs/roadmap.md into docs/roadmap/ (one file per section) and remove it
-  roadmap render [--check]         rewrite the generated README index after hand edits to the version
+  roadmap render [--check]         rewrite the generated README index and item tables after hand edits to the version
                                    files (add/set/move do it themselves)
   roadmap migrate                  a roadmap from before version files (sprint sections, `- target:` lines):
                                    move every item into the file of the version that ships it, or Later.
