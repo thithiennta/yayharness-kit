@@ -9,7 +9,7 @@ picture: skipped nothing visible
 mockup:
 type: feat
 branch: feat/p-18-plans-hold-decisions-not-code-facts
-pr:
+pr: 155
 editions: []
 created: 2026-12-08
 ---
