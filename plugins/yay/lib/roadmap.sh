@@ -135,9 +135,14 @@ _yay_roadmap_assemble() {
     n="$(wc -l < "$c" | tr -d ' ')"
     printf '%s\tdocs/roadmap/%s\n' "$((n + 1))" "${f##*/}" >> "$c.map"
     awk -v e="$YAY_ROADMAP_ITEMS_END" '
-      index($0, "<!-- yay:roadmap-items:start") == 1 { skip = 1; next } skip && $0 == e { skip = 0; eat = 1; next } skip { next }
+      { l = $0; sub(/[[:space:]]+$/, "", l) }
+      /^```/ { fence = !fence }
+      blk && l == e { n = blk - 1; blk = 0; fence = 0; eat = 1; next }
+      blk && /^#/ { if (rows) { n = blk - 1; eat = 0 } blk = 0 }
+      blk && l != "" && l !~ /^\|/ { rows = 0 }
+      !blk && !fence && index($0, "<!-- yay:roadmap-items:start") == 1 { blk = n + 1; rows = 1 }
       eat && /^[[:space:]]*$/ { next } { eat = 0 }
-      { buf[++n] = $0 } END { s = 1; while (s <= n && buf[s] ~ /^[[:space:]]*$/) s++; while (n >= s && buf[n] ~ /^[[:space:]]*$/) n--; for (i = s; i <= n; i++) print buf[i] }' "$f" >> "$c"
+      { buf[++n] = $0 } END { if (blk && rows) n = blk - 1; s = 1; while (s <= n && buf[s] ~ /^[[:space:]]*$/) s++; while (n >= s && buf[n] ~ /^[[:space:]]*$/) n--; for (i = s; i <= n; i++) print buf[i] }' "$f" >> "$c"
   done <<EOF
 $(_yay_roadmap_sections)
 EOF
@@ -1071,13 +1076,15 @@ EOP
 # today (the estimated release date is `yayh roadmap eta`), so it only changes when the
 # roadmap does.
 _yay_roadmap_build() {
-  local c="$1" out="$2" briefs="" b
+  local c="$1" out="$2" briefs="" b older
+  older="$(yay_roadmap_parse "$c" | grep -c "^L$YAY_TAB" || true)"
   # Hand-written release briefs (release-<x.y.z>.md) the index links to.
   for b in "$(_yay_roadmap_dir)"/release-*.md; do [ -f "$b" ] || continue; b="${b##*/release-}"; briefs="$briefs ${b%.md}"; done
-  awk -v out="$out" -v briefs="$briefs " -v is="$YAY_ROADMAP_IDX_START" -v ie="$YAY_ROADMAP_IDX_END" \
-    -v ts="$YAY_ROADMAP_ITEMS_START" -v te="$YAY_ROADMAP_ITEMS_END" -v q="'" "$YAY_ROADMAP_AWK"'
+  LC_ALL=C awk -v out="$out" -v briefs="$briefs " -v is="$YAY_ROADMAP_IDX_START" -v ie="$YAY_ROADMAP_IDX_END" \
+    -v ts="$YAY_ROADMAP_ITEMS_START" -v te="$YAY_ROADMAP_ITEMS_END" -v q="'" -v older="$older" "$YAY_ROADMAP_AWK"'
     function cell(v) { if (v == "") return "-"; gsub(/\|/, "\\|", v); return v }
     function anchor(h) { h = tolower(h); gsub("[]!\"#$%&" q "()*+,./:;<=>?@[\\\\^`{|}~]", "", h); gsub(/ /, "-", h); return h }
+    function label(v) { v = cell(v); gsub(/\[/, "\\[", v); gsub(/\]/, "\\]", v); return v }
     function sticon(b) {
       return b == "todo" ? "⬜ " : b == "brainstorming" ? "💭 " : b == "planned-in" ? "📝 " : b == "in-progress" ? "🚧 " \
         : b == "done" ? "✅ " : b == "shipped" ? "🚀 " : b == "dropped" ? "⏭️ " : ""
@@ -1086,7 +1093,7 @@ _yay_roadmap_build() {
     function flush(   b) {
       if (id == "") return
       S_n[sec]++; b = st; sub(/:.*/, "", b)
-      S_rows[sec] = S_rows[sec] sprintf("| [%s](#%s) | %s%s | %s | %s |\n", cell(ttl), anchor(ttl), sticon(b), cell(st), cell(sz), cell(ms))
+      S_rows[sec] = S_rows[sec] sprintf("| [%s](#%s) | %s%s | %s | %s |\n", label(ttl), anchor(ttl), sticon(b), cell(st), cell(sz), cell(ms))
       if (b == "shipped") S_sh[sec]++; else if (b == "dropped") S_dr[sec]++; else if (b == "done") S_dn[sec]++
       else { if (b == "in-progress") S_ip[sec]++; else S_op[sec]++; S_dd[sec] += ydays(sz) }
       id = ""
@@ -1103,7 +1110,7 @@ _yay_roadmap_build() {
       S_body[sec] = S_body[sec] $0 "\n"; next
     }
     pre { P[++np] = $0; next }
-    !fence && /^### R-[0-9]+([[:space:]]|$)/ && !(sec in S_tab) && (isver(sec) || sec == "later") {
+    !fence && /^### R-[0-9]+([[:space:]]|$)/ && !(sec in S_tab) && !older && (isver(sec) || sec == "later") {
       S_tab[sec] = 1; sub(/\n+$/, "\n", S_body[sec]); S_body[sec] = S_body[sec] "\n" TM "\n"
     }
     { S_body[sec] = S_body[sec] $0 "\n" }

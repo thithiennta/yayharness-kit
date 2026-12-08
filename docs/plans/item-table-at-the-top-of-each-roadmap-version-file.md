@@ -32,7 +32,7 @@ Done means:
 - D1 The table goes in each version file, not in the README (user, 2026-12-08, picking BS-14's direction)
 - D2 Columns are Item, Status, Size, Mission; no `why` column (user, 2026-12-08)
 - D3 The Status cell is an icon, then the status as the item writes it (`🚧 in-progress`, `📝 planned-in:P-4`): ⬜ todo, 💭 brainstorming, 📝 planned-in, 🚧 in-progress, ✅ done, 🚀 shipped, ⏭️ dropped; a status outside that list gets no icon (user asked for an icon, 2026-12-08; the set was proposed the same day and not changed)
-- D4 Only version files and `later.md` get the table. Sprint sections and other sections from before version files get none, and so does a single-file `docs/roadmap.md` (user, 2026-12-08)
+- D4 Only version files and `later.md` get the table. Sprint sections and other sections from before version files get none, and so does a single-file `docs/roadmap.md`. A roadmap that still has sprint sections gets no table anywhere, its Later included, so it is written as before (user, 2026-12-08)
 - D5 The block sits right before the first `### R-<n>` heading with one blank line on each side, between two marker comments named `yay:roadmap-items`, and a file with no items gets no block, because the README index is marked the same way (developer)
 - D6 An item's link uses GitHub's heading anchor by the rule `_links_anchor` already has, and a `|` in a title is escaped as the index's `cell()` does, because both already ship (developer)
 - D7 A missing size or mission shows `-` (developer)
@@ -61,10 +61,15 @@ Done means:
 - ✅ Same repo: a version file left with no items has no block (or is removed, as now). — proof: scratch repo run → after moving its last item away `v1.5.0.md` is removed, as on `main`
 - ✅ Throwaway clone of YayReviews (sprint files, not migrated): `yayh roadmap render` with this branch writes exactly the files `main`'s `yayh` writes, and no file gets a block. — proof: two clones, `yayh roadmap render` with `main`'s yayh and this branch's → `diff -r docs/roadmap` empty, no `roadmap-items` marker in any file
 - ✅ Same clone after `yayh roadmap migrate`: every version file and `later.md` has a block, and `yayh roadmap list` prints the same items as right after migrating with `main`'s `yayh`. — proof: two clones migrated with each yayh → `yayh roadmap list` identical (17 items); `v1.5.0.md` 4 rows for 4 items, `v1.5.1.md` 13 rows for 13 items; a second render prints `unchanged`
+- ✅ A block that lost its end marker, or whose end marker has a trailing space or CRLF, never costs an item: every item block is still listed and still in the file after a write. — proof: scratch repo run → end marker deleted: list 3 of 3, file back to the good copy after a write; a paragraph typed in place of the end marker: both items and the paragraph kept; trailing space and CRLF: 2 of 2 items, one block
+- ✅ A fenced example of the block inside an item is not read as the block. — proof: scratch repo run → the fence and "More notes after the fence." kept, `later.md` not removed, a second render prints `unchanged`
+- ✅ A roadmap with sprint sections and a Later section is written exactly as `main` writes it. — proof: `roadmap split` then `set` with both versions → `diff -r docs` empty
+- ✅ The tables are the same under `LC_ALL=C` and `LC_ALL=en_US.UTF-8`. — proof: `yayh roadmap render` under each on the migrated YayReviews copy → `unchanged`
 
 ## Risks
 - **A table read back as content** would corrupt counts or duplicate rows. T1 keeps write and read in one commit, and the list comparison in Verify proves it.
 - **Stale after a hand edit.** A reader on GitHub sees the old row until the next write or render; the check's warning is the only guard. Accepted in BS-14.
 - **One-time diff in every migrated repo.** Each version file changes once. No plugin repo is migrated today, so it shows up when a repo migrates.
+- **A title with an uppercase letter outside ASCII** (É) keeps it in the link's anchor, where GitHub lowercases it, so that one link misses its heading. Lowercasing is ASCII-only so the table is the same on every machine.
 - **Icons in a terminal or an old font** may render as boxes; the word follows each icon, so the cell still reads.
 - **Roll back:** revert the PR, then `yayh roadmap render` in a repo that already has tables: without the drop-on-read the old code would keep the block as plain text in the section, so remove the blocks by hand (they sit between two marker lines) before or after reverting.
