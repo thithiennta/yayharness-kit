@@ -1,7 +1,7 @@
 ---
 id: P-18
 title: Plans hold decisions, not code facts
-status: in-progress
+status: done
 from: BS-13
 roadmap: 
 design:
