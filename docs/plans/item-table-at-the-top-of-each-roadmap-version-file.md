@@ -41,7 +41,7 @@ Done means:
 **Not in this plan:** item tables in the README; migrating any plugin repo's roadmap; changing the published roadmap page.
 
 ## Tasks
-- [ ] T1 The item table is written and dropped on read (D1–D7) — `plugins/yay/lib/roadmap.sh` [size: M]
+- [x] T1 The item table is written and dropped on read (D1–D7) — `plugins/yay/lib/roadmap.sh` [size: M]
   - written by `_yay_roadmap_build`, dropped by `_yay_roadmap_assemble`; both in this one commit, or the table would be read back as part of the section
   - the two markers are constants next to `YAY_ROADMAP_IDX_START`
   - the out-of-date warning in the roadmap check says "generated tables", not "index"
@@ -59,7 +59,7 @@ Done means:
 - Same repo: change an item's status by hand in the file → `yayh roadmap check` warns that the generated tables are out of date; `yayh roadmap render` fixes the row. Text typed inside the block is gone after the render; a paragraph typed above the block stays.
 - Same repo: an item titled `Fix a|b (v2.0) & "quotes"` gives a row whose link opens its heading on GitHub's anchor rule and whose cell escapes the pipe.
 - Same repo: a version file left with no items has no block (or is removed, as now).
-- Throwaway clone of YayReviews (sprint files, not migrated): `yayh roadmap render --check` exits 0 with this branch, as it does on `main`: no file would change.
+- Throwaway clone of YayReviews (sprint files, not migrated): `yayh roadmap render` with this branch writes exactly the files `main`'s `yayh` writes, and no file gets a block.
 - Same clone after `yayh roadmap migrate`: every version file and `later.md` has a block, and `yayh roadmap list` prints the same items as right after migrating with `main`'s `yayh`.
 
 ## Risks
