@@ -72,20 +72,20 @@ Done means:
   - the changelog entry under Unreleased, raised to a minor version; nothing for a repo to run
 
 ## Verify
-- `bash -n plugins/yay/lib/artifact.sh` → exit 0
-- `bash -n plugins/yay/lib/flow.sh` → exit 0
-- `grep -c "^## Decisions" plugins/yay/templates/artifacts/plan.md` → 1
-- `grep -c "^checked:" plugins/yay/templates/artifacts/plan.md` → 1
-- `claude plugin validate plugins/yay` → exit 0
-- Scratch repo, a `draft` plan with `- D1 open (BL-1): …` and an open note BL-1 made from it: `yayh plan check` prints no "open decision BL-1" warning. After `yayh backlog settle BL-1 decided "yes"`: it warns that D1 is still open.
-- Scratch repo, a task ending `(D9)` in a plan whose rows stop at D2: `yayh plan check` warns that D9 isn't a decision.
-- Scratch repo, a task citing `` `a/b.php:500` `` on a line under it, where the file has 20 lines: the warning names the path, the task and 20. The same plan set to `in-progress`: no warning.
-- Scratch repo, a task of 121 words with its sub-lines warns; the same task at 120 words doesn't.
-- Scratch repo, `yayh plan ready` sets `checked` to `git rev-parse --short HEAD`. A commit then changes a cited file: `yayh start` prints `changed` and that path. With `checked` removed, or set to `0000000`: no `changed` line, exit 0.
-- Scratch repo, a `draft` plan in the old shape (no Decisions, `Open: BL-1` under Risks, Findings and Approach sections): `yayh plan check` prints what it prints on `main`.
-- `/yay:plan` on a small request in a throwaway clone of a plugin repo: the plan has a Decisions section, every task is under 120 words and names a function, hook or option, and `yayh plan ready` prints no warning.
-- `/yay:implement` on that plan: it builds without asking a question the plan should have answered.
-- `wc -w plugins/yay/skills/plan/SKILL.md` prints a number under 880.
+- ✅ `bash -n plugins/yay/lib/artifact.sh` → exit 0
+- ✅ `bash -n plugins/yay/lib/flow.sh` → exit 0
+- ✅ `grep -c "^## Decisions" plugins/yay/templates/artifacts/plan.md` → 1
+- ✅ `grep -c "^checked:" plugins/yay/templates/artifacts/plan.md` → 1
+- ✅ `claude plugin validate plugins/yay` → exit 0
+- ✅ Scratch repo, a `draft` plan with `- D1 open (BL-1): …` and an open note BL-1 made from it: `yayh plan check` prints no "open decision BL-1" warning. After `yayh backlog settle BL-1 decided "yes"`: it warns that D1 is still open. — proof: scratch repo run → with BL-1 open no "open decision BL-1" line; after `yayh backlog settle BL-1 decided "yes"` → `warn: D1 is still open but BL-1 is settled (decided): write its answer into the row`
+- ✅ Scratch repo, a task ending `(D9)` in a plan whose rows stop at D2: `yayh plan check` warns that D9 isn't a decision. — proof: scratch repo run → `warn: task T1 names D9, which isn't a row in ## Decisions`
+- ✅ Scratch repo, a task citing `` `a/b.php:500` `` on a line under it, where the file has 20 lines: the warning names the path, the task and 20. The same plan set to `in-progress`: no warning. — proof: scratch repo run → `warn: `a/b.php:500` (T1) is past the end of the file (20 lines): look it up again`; set to `in-progress` → the line is gone
+- ✅ Scratch repo, a task of 121 words with its sub-lines warns; the same task at 120 words doesn't. — proof: scratch repo run → 121 words: `warn: task T2 is 121 words (limit 120): …`; 120 words: no line
+- ✅ Scratch repo, `yayh plan ready` sets `checked` to `git rev-parse --short HEAD`. A commit then changes a cited file: `yayh start` prints `changed` and that path. With `checked` removed, or set to `0000000`: no `changed` line, exit 0. — proof: scratch repo run → `checked: 8fef9a1` = HEAD; after a commit to `a/d.php`, `yayh start` printed `changed	a/d.php`; `checked: 0000000` and no key → no `changed` line, exit 0
+- ✅ Scratch repo, a `draft` plan in the old shape (no Decisions, `Open: BL-1` under Risks, Findings and Approach sections): `yayh plan check` prints what it prints on `main`. — proof: scratch repo run → `diff` of the output from `main`'s yayh and this branch's: identical; the same on all 13 plans in `docs/plans/`
+- ⬜ `/yay:plan` on a small request in a throwaway clone of a plugin repo: the plan has a Decisions section, every task is under 120 words and names a function, hook or option, and `yayh plan ready` prints no warning.
+- ⬜ `/yay:implement` on that plan: it builds without asking a question the plan should have answered.
+- ✅ `wc -w plugins/yay/skills/plan/SKILL.md` prints a number under 880. — proof: `wc -w` → 856
 
 ## Risks
 - **Tasks too thin to build.** A task that says only what and where can hide a choice. The self-check in T5 is the guard, and the last two Verify items test it on a real plugin. If builds stall, raise the limit or allow more lines under M and L tasks.
