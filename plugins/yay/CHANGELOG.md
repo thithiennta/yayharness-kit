@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.39.0)
+## 0.39.0 (2026-12-08)
 
 - **Each roadmap version file opens with a table of its items.** Between the missions and the first item, `yayh roadmap` writes one row per item: a link to it, its status after an icon (⬜ todo, 💭 brainstorming, 📝 planned-in, 🚧 in-progress, ✅ done, 🚀 shipped, ⏭️ dropped), its size and its mission. `later.md` has one too; sprint sections from before version files and a single `docs/roadmap.md` do not.
   - The table is generated: every roadmap write rewrites it, and no command reads it as content. After editing an item by hand, run `yayh roadmap render`; `yayh roadmap check` warns "generated tables are out of date" until then.
