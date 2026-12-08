@@ -339,7 +339,7 @@ EOF
 
 # yay_plan_ready <plan> -> plan check's lines, then status ready unless it found an error
 # (then exit 1, status unchanged). Warnings don't block: fix them, or keep one on purpose.
-# It records the commit the plan was checked against (`checked:`), which yay_start compares.
+# It records the commit the plan was checked against (`checked:`).
 yay_plan_ready() {
   local rel root out
   root="$(yay_repo_root)"
