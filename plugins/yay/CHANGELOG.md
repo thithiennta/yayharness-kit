@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.40.0)
+## 0.40.0 (2026-12-10)
 
 - **The `Next:` line says what the step is.** Nothing to run: the rules ship with the plugin.
   - `Next: <command> — "<title>"`, never an id alone, with a `why now` line (what is settled or blocking) and a `what you get` line (a branch and PR, a written plan, nothing changed). Before a fix or a build the skill reads the artifact and puts its finding in that line, instead of asking whether to read it.
