@@ -2,6 +2,12 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.40.0)
+
+- **The `Next:` line says what the step is.** Nothing to run: the rules ship with the plugin.
+  - `Next: <command> — "<title>"`, never an id alone, with a `why now` line (what is settled or blocking) and a `what you get` line (a branch and PR, a written plan, nothing changed). Before a fix or a build the skill reads the artifact and puts its finding in that line, instead of asking whether to read it.
+  - **Several next steps** come as a table of at most 5 (`# | do | why now | size`, the title before the id), the recommended row marked ⭐; the user answers with its number.
+
 ## 0.39.0 (2026-12-08)
 
 - **Each roadmap version file opens with a table of its items.** Between the missions and the first item, `yayh roadmap` writes one row per item: a link to it, its status after an icon (⬜ todo, 💭 brainstorming, 📝 planned-in, 🚧 in-progress, ✅ done, 🚀 shipped, ⏭️ dropped), its size and its mission. `later.md` has one too; sprint sections from before version files and a single `docs/roadmap.md` do not.
