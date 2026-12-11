@@ -37,9 +37,11 @@ EOF
 yay_code_index() {
   local root
   root="$(yay_repo_root)"
+  # One awk over every file: an awk per file costs ~2s on a few hundred files.
   { if [ $# -gt 0 ]; then printf '%s\n' "$@"; else _yay_code_files; fi; } | while IFS= read -r f; do
-    [ -f "$root/$f" ] || continue
-    LC_ALL=C awk -v file="$f" '
+    [ -f "$root/$f" ] && printf '%s\0' "$f"
+  done | ( cd "$root" && xargs -0 env LC_ALL=C awk '
+      FNR == 1 { file = FILENAME; cls = ""; indoc = 0; doc = "" }
       function sig(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]*\{[[:space:]]*$/, "", s); return substr(s, 1, 160) }
       function emit(kind, name) { printf "%s\t%d\t%s\t%s\t%s\t%s\n", file, FNR, kind, name, sig($0), doc; doc = "" }
       # docblock summary: the first text line of the /** … */ right above a definition
@@ -76,8 +78,7 @@ yay_code_index() {
         if (s !~ /^(if|for|while|switch|catch|function|return|constructor)$/) emit("method", cls "." s); next
       }
       { doc = "" }
-    ' "$root/$f"
-  done
+    ' )
 }
 
 # _yay_code_words <text> -> lowercase words, split on non-alphanumerics and camelCase.
@@ -97,7 +98,9 @@ yay_code_find() {
   done
   [ -n "${q# }" ] || yay_die "usage: yayh code find <words...> [--limit=N] [--kind=…]"
   local words; words="$(_yay_code_words "$q" | tr '\n' ' ')"
-  yay_code_index | LC_ALL=C awk -F '\t' -v words="$words" -v kind="$kind" '
+  # A caller searching for several names indexes once into YAY_CODE_INDEX_FILE.
+  { if [ -n "${YAY_CODE_INDEX_FILE:-}" ]; then cat "$YAY_CODE_INDEX_FILE"; else yay_code_index; fi; } \
+    | LC_ALL=C awk -F '\t' -v words="$words" -v kind="$kind" '
     function split_words(s, out,   i, c, buf) {
       # camelCase and snake_case -> words (portable awk has no lookbehind)
       out_n = 0; buf = ""
