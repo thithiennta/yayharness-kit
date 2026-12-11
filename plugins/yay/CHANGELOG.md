@@ -7,6 +7,7 @@
 - **The after-edit reuse hint is about 6x faster.** Nothing to run: the hook ships with the plugin.
   - An edit that adds functions indexed the repo once per new function, with an `awk` per source file: about 2s each on a 700-file repo, 11s for a file with 5 functions. The index is now built once per edit in a single `awk`; the same 5-function write takes under 2s. The hints are unchanged.
   - `yayh code find`, `yayh code similar` and `yayh code index` get the same speed-up.
+- **The read-only scout agents run on Sonnet.** `knowledge-scout`, `test-scout`, `e2e-scout` and `hypothesis-checker` used the session's model; they now use `model: sonnet`, which costs less for search-and-cite work. `bug-reviewer` and `code-reviewer` still inherit the session's model. Nothing to run.
 
 ## 0.40.0 (2026-12-10)
 
