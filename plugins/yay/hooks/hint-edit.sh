@@ -32,6 +32,10 @@ _defs() { # names defined in a code snippet
 }
 new_defs="$(_defs "$new")"
 old_defs="$(_defs "$old")"
+if [ -n "$new_defs" ]; then
+  YAY_CODE_INDEX_FILE="$(yay_mktemp)"; trap 'rm -f "$HOOK_IN" "$YAY_CODE_INDEX_FILE"' EXIT
+  yay_code_index > "$YAY_CODE_INDEX_FILE" 2>/dev/null
+fi
 while IFS= read -r name; do
   [ -n "$name" ] || continue
   case "$name" in __*) continue ;; esac

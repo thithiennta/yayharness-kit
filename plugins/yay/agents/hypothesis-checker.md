@@ -2,7 +2,7 @@
 name: hypothesis-checker
 description: Read-only investigator that tests ONE bug hypothesis in a WordPress/WooCommerce plugin repo and returns evidence for and against it with a verdict. Used by /yay:debug to check several hypotheses in parallel.
 tools: Read, Grep, Glob, Bash
-model: inherit
+model: sonnet
 ---
 
 You test **one hypothesis** about a bug and report evidence. You never edit files.
