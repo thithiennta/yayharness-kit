@@ -155,7 +155,7 @@ Before each PR, `/yay:implement` and `/yay:fix` run Claude Code's built-in `/cod
 - data that upgrades or uninstall would lose
 - duplicated helpers, unused code, and comment churn
 
-Each finding cites `file:line` and the input that breaks. A **blocker** (a security hole, or data lost or corrupted) is fixed before the PR, or the PR opens as a draft with the blocker first. Other findings are fixed or answered in the PR's "Review" section, and open questions go to the human reviewer. You can run `/code-review` yourself at any time.
+Each finding cites `file:line` and the input that breaks. A **blocker** (a security hole, or data lost or corrupted) is fixed before the PR, or the PR opens as a draft with the blocker first. Other findings are fixed or answered in the PR's "Review" section, and open questions go to the human reviewer. You can run it yourself at any time from the repo: `/code-review medium origin/<base>...HEAD`. Give it a commit range: with a path or uncommitted changes it skips `REVIEW.md`.
 
 ### Asking less, blocking less
 

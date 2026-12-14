@@ -6,7 +6,7 @@
 
 - **Reviews use Claude Code's built-in `/code-review` and `/simplify`.** Run `/yay:harness-update`: it adds a kit-owned `REVIEW.md` at the repo root (new group `review`) and updates `.github/pull_request_template.md`.
   - `REVIEW.md` holds what `yay:bug-reviewer` and `yay:code-reviewer` checked: security (nonces, capabilities, escaping, `$wpdb->prepare`), HPOS and block checkout, the PHP floor, Lite/Pro editions, data on upgrade and uninstall, reuse, dead code and comments.
-  - `/yay:implement` and `/yay:fix` run `/code-review` (and `/simplify` for new code) before the PR; a risk-3 task gets `/code-review` on its uncommitted diff. The PR's Review section lists their findings.
+  - `/yay:implement` and `/yay:fix` run `/code-review` on the branch's commit range (`origin/<base>...HEAD`) and `/simplify` for new code before the PR; a risk-3 task gets `/code-review` on its own commit (`HEAD~1...HEAD`). `/code-review` reads `REVIEW.md` only for a commit range, not for a path or an uncommitted diff, so fixes to findings are follow-up commits. The PR's Review section lists the findings.
   - Removed: the `yay:bug-reviewer`, `yay:code-reviewer` and `yay:hypothesis-checker` agents, and `yayh review diff`. `/yay:debug` checks its hypotheses itself.
 - **No more model routing.** Agents run on the session's model; the read-only scouts stay on Sonnet (set in their agent files), and the roadmap portfolio's final synthesis runs at high effort.
   - Removed: `yayh model resolve|table`, `reference/models.md`, the `[tier: …]` task tag, and the built-in tiers and size bump.
