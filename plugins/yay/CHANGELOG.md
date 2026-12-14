@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.42.0)
+## 0.42.0 (2026-12-14)
 
 - **Thinner plans and workflow skills.** Nothing to run: the skills and the plan template ship with the plugin. Plans written before this still pass `yayh plan check`.
   - **Plans:** `## Decisions` is optional free text (each choice, why, who; open questions with their `BL-<n>`), with no `D<n>` rows. The `[risk: 1|2|3]` tag, `yayh plan risk` and the risk-3 review before a task's commit are gone: the branch review covers them.
