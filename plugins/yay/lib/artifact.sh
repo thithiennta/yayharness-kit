@@ -261,13 +261,6 @@ EOF
   done <<EOF
 $tasks
 EOF
-  # A [tier: <name>] tag sends the task to a subagent on that tier (reference/models.md).
-  while IFS="$(printf '\t')" read -r t _ k; do
-    tag="$(printf '%s' "$k" | sed -nE 's/.*\[tier:[[:space:]]*([^]]*)\].*/\1/p' | sed -E 's/[[:space:]]+$//')"
-    [ -z "$tag" ] || _yay_model_tier_known "$tag" || _pw "task $t has unknown tier '$tag'; it will run as $YAY_MODEL_FALLBACK (one of: $YAY_MODEL_ORDER, or a models.tiers key)"
-  done <<EOF
-$tasks
-EOF
   # A [risk: N] tag is 1, 2 or 3; a risk-3 task needs a test or a command check that proves it.
   local risky=""
   while IFS="$(printf '\t')" read -r t _ k; do

@@ -10,31 +10,13 @@ export const meta = {
 }
 
 // args (built by /yay:roadmap):
-// { today, focus, web, rounds, models,
+// { today, focus, web, rounds,
 //   plugins: [{ name, slug, path, repo, version, harnessed }] }
 const A = args || {}
 const PLUGINS = A.plugins || []
 if (PLUGINS.length < 2) throw new Error('need at least two plugins')
 
-// Model routing (reference/models.md): A.models is `yayh model table --json`.
-// route(step, size) -> { model, effort } options for agent(), or {} to inherit.
-// Anything it can't determine (no table, an unknown step) runs on Opus medium.
-function route(step, size) {
-  const M = A.models
-  const s = M && M.steps && M.steps[step]
-  if (!s) return (M && M.tiers && M.tiers[M.fallback]) || { model: 'opus', effort: 'medium' }
-  if (s.tier === 'inherit') return {}
-  let tier = s.tier
-  if (size && (M.sized || []).includes(step) && (M.order || []).includes(tier)) {
-    const i = Math.min(M.order.length - 1, Math.max(0, M.order.indexOf(tier) + Number((M.sizeBump || {})[size] || 0)))
-    tier = M.order[i]
-  }
-  const f = tier === s.tier ? s : (M.tiers || {})[tier] || s
-  const out = {}
-  if (f.model) out.model = f.model
-  if (f.effort) out.effort = f.effort
-  return out
-}
+// Agents inherit the session's model; only the final synthesis asks for more effort.
 
 const CAL = `Today is ${A.today}.${A.focus ? ` Team focus: ${A.focus}.` : ''}
 A roadmap reads: the plugin's vision (one sentence on where it is going), then one file per version with the items that version ships; items with no version yet sit in "later". A version opens with its missions: one to three lines saying what that release gives customers, each a short name and one sentence a customer could notice ("gifts": a shopper can send an order as a gift). An item may point at one of its version's missions; upkeep (compatibility, fixes, tech debt) usually points at none. There are no dates: versions are built oldest first.
@@ -129,7 +111,7 @@ Research in this order:
 ${A.web ? `3. The web: the wordpress.org page (installs, rating, recent support threads, 1–3★ reviews), and 3–5 competitors (what they have that this plugin lacks).` : '3. Skip web research.'}
 
 Return the plugin's vision, the unfinished existing items plus 5–12 new candidates with honest sizes, evidence and the version that should ship each (or "later"), and the missions of each version. Also list integration offers (hooks, data or UI this plugin could give the others) and concrete asks of specific plugins in the roster.`,
-  { label: `research:${p.name}`, phase: 'Research', schema: BRIEF, ...route('portfolio-research') }
+  { label: `research:${p.name}`, phase: 'Research', schema: BRIEF }
 )))).filter(Boolean)
 log(`Research: ${briefs.length}/${PLUGINS.length} briefs`)
 if (briefs.length < PLUGINS.length) log(`Missing briefs: ${PLUGINS.map(p => p.name).filter(n => !briefs.some(b => b.plugin === n)).join(', ')}`)
@@ -153,7 +135,7 @@ For ${p.name}:
 2. Propose joint initiatives with real customer value: work two or more plugins build toward one outcome.
 3. Flag conflicts or overlaps with other plugins (duplicate features, competing discounts or widgets, inconsistent UX), with a recommendation.
 4. Return the FULL revised item list for ${p.name}: own items plus accepted integration items, with target and priority. Keep existing_id on items that came from the roadmap.`,
-    { label: `cowork:${p.name}`, phase: 'Co-work', schema: COWORK, ...route('cowork') }
+    { label: `cowork:${p.name}`, phase: 'Co-work', schema: COWORK }
   )))).filter(Boolean)
   log(`Co-work: ${rounds.length}/${PLUGINS.length} responses`)
 } else {
@@ -177,7 +159,7 @@ Rules:
 - Each version with open items gets one to three missions (name and one sentence a customer could notice), and each item names the one it serves in "mission", or none. Shared work uses the same mission name in every plugin it touches.
 - Turn conflicts into explicit conventions or plugin risks.
 - Keep every existing_id, why and evidence. Include every plugin: ${PLUGINS.map(p => p.name).join(', ')}.`,
-  { label: 'synthesis', phase: 'Synthesis', schema: ROADMAP, ...route('synthesis') }
+  { label: 'synthesis', phase: 'Synthesis', schema: ROADMAP, effort: 'high' }
 )
 
 return { briefs, rounds, roadmap }

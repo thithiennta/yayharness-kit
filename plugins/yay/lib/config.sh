@@ -15,12 +15,6 @@ yay_config_default() {
     changelog.notesDir) echo 'docs/releases' ;;
     requires.php)     echo '7.4' ;;
     plugin.kind)      echo plugin ;;
-    # Model tiers (lib/model.sh, reference/models.md). Step defaults live in lib/model.sh.
-    models.tiers.veryfast.model) echo sonnet ;;  models.tiers.veryfast.effort) echo medium ;;
-    models.tiers.fast.model)     echo opus ;;    models.tiers.fast.effort)     echo low ;;
-    models.tiers.balanced.model) echo opus ;;    models.tiers.balanced.effort) echo medium ;;
-    models.tiers.deep.model)     echo opus ;;    models.tiers.deep.effort)     echo high ;;
-    models.sizeBump.S) echo -1 ;; models.sizeBump.M) echo 0 ;; models.sizeBump.L) echo 1 ;;
     site.wpPath)      # a checkout inside <wp>/wp-content/plugins/ or themes/ (worktrees included)
       local r; r="$(yay_repo_root)"
       case "$r" in

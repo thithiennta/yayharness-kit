@@ -2,6 +2,16 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.41.0)
+
+- **Reviews use Claude Code's built-in `/code-review` and `/simplify`.** Run `/yay:harness-update`: it adds a kit-owned `REVIEW.md` at the repo root (new group `review`) and updates `.github/pull_request_template.md`.
+  - `REVIEW.md` holds what `yay:bug-reviewer` and `yay:code-reviewer` checked: security (nonces, capabilities, escaping, `$wpdb->prepare`), HPOS and block checkout, the PHP floor, Lite/Pro editions, data on upgrade and uninstall, reuse, dead code and comments.
+  - `/yay:implement` and `/yay:fix` run `/code-review` (and `/simplify` for new code) before the PR; a risk-3 task gets `/code-review` on its uncommitted diff. The PR's Review section lists their findings.
+  - Removed: the `yay:bug-reviewer`, `yay:code-reviewer` and `yay:hypothesis-checker` agents, and `yayh review diff`. `/yay:debug` checks its hypotheses itself.
+- **No more model routing.** Agents run on the session's model; the read-only scouts stay on Sonnet (set in their agent files), and the roadmap portfolio's final synthesis runs at high effort.
+  - Removed: `yayh model resolve|table`, `reference/models.md`, the `[tier: …]` task tag, and the built-in tiers and size bump.
+  - A `models` key in `.yay/config.json` is ignored and still validates; delete it when convenient.
+
 ## 0.40.1 (2026-12-11)
 
 - **The after-edit reuse hint is about 6x faster.** Nothing to run: the hook ships with the plugin.
