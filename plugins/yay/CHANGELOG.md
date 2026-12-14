@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.41.0)
+## 0.41.0 (2026-12-14)
 
 - **Reviews use Claude Code's built-in `/code-review` and `/simplify`.** Run `/yay:harness-update`: it adds a kit-owned `REVIEW.md` at the repo root (new group `review`) and updates `.github/pull_request_template.md`.
   - `REVIEW.md` holds what `yay:bug-reviewer` and `yay:code-reviewer` checked: security (nonces, capabilities, escaping, `$wpdb->prepare`), HPOS and block checkout, the PHP floor, Lite/Pro editions, data on upgrade and uninstall, reuse, dead code and comments.
