@@ -10,6 +10,7 @@
   - **`yayh plan ready` no longer writes `checked:`,** and `yayh start` no longer prints `changed` lines for cited files.
   - **`/yay:implement`, `/yay:plan`, `/yay:go`** and `reference/implement-unplanned.md`, `asking.md`, `preview.md` say what to do, not how to think: about half the words, the same steps, commands, picture format and report.
   - **`/yay:go`** routes by the skills' own descriptions, listing only the routes that aren't obvious.
+  - Two facts the first cut dropped are back in `/yay:implement` (found in an A/B run of YayLoyalty BL-24): `yayh start --no-worktree` still makes the branch, and the final `yayh check` covers each edition the plan touches.
 
 ## 0.41.0 (2026-12-14)
 
