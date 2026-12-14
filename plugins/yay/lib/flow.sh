@@ -49,15 +49,6 @@ EOF
     from="${base:-$(yay_base_branch)}"
   fi
   printf 'branch\t%s\nfrom\t%s\n' "$branch" "$from"
-  # Files the plan cites that changed since `yayh plan ready` checked it (its `checked:` commit).
-  local seen rc
-  seen="$(yay_fm_get "$f" checked 2>/dev/null || true)"
-  if [ "$kind" = plan ] && [ -n "$seen" ] && git -C "$root" rev-parse -q --verify "$seen^{commit}" >/dev/null 2>&1; then
-    _yay_plan_cited "$f" | cut -f2 | sort -u | while IFS= read -r a; do
-      rc=0; git -C "$root" diff --quiet "$seen" "$from" -- "$a" 2>/dev/null || rc=$?
-      [ "$rc" -ne 1 ] || printf 'changed\t%s\n' "$a"
-    done
-  fi
 
   # What to carry: the artifact, its untracked source, untracked notes it wrote.
   local carry="" src srcrel note

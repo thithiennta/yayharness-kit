@@ -135,21 +135,6 @@ yay_plan_tasks() {
     printf "%s\t%s\t%s\n", t, (done?"done":"open"), rest }' "$f"
 }
 
-# yay_plan_risk <plan> [T<n>] -> TSV: T<n> risk (1, 2 or 3; untagged tasks are 2).
-# A task's [risk: N] tag says how hard it is to undo: 1 = copy, UI or docs; 2 = new
-# logic; 3 = stores or deletes data, runs in the background, emails customers, touches
-# money, personal data or permissions. /yay:implement reviews risk-3 tasks before
-# their commit.
-yay_plan_risk() {
-  local plan="$1" want="${2:-}"
-  [ -z "$want" ] || printf '%s' "$want" | grep -Eq '^T[0-9]+$' || yay_die "task must look like T3"
-  yay_plan_tasks "$plan" | awk -F '\t' -v want="$want" '
-    want != "" && $1 != want { next }
-    { r = 2; if (match($3, /\[risk:[[:space:]]*[0-9]+[[:space:]]*\]/)) { r = substr($3, RSTART, RLENGTH); gsub(/[^0-9]/, "", r) }
-      print $1 "\t" r; hit = 1 }
-    END { if (want != "" && !hit) exit 3 }' || yay_die "$plan has no task $want"
-}
-
 # yay_plan_tick <plan> <T<n>> [--undo]
 yay_plan_tick() {
   local plan="$1" task="$2" undo="${3:-}" rel f tmp from to
@@ -229,21 +214,9 @@ EOF
   awk '/^## /{intasks=($0 ~ /^## Tasks/)} intasks && /^- \[[ xX]\] T[0-9]+/ { if ($0 !~ /`/ && $0 !~ /\(no files\)/) { match($0, /T[0-9]+/); print substr($0, RSTART, RLENGTH) } }' "$f" \
     | while read -r t; do [ -n "$t" ] && echo "warn: task $t names no files (backtick the paths, or write '(no files)')"; done
   # A path a task names must exist, unless the task marks it "(new)": plans that name made-up files fail late.
-  # A cited line must be inside its file, and a task says what and where in 120 words, not the edit steps.
   case "$st" in draft|ready)
-    _yay_plan_cited "$f" | while IFS="$(printf '\t')" read -r t k n; do
-      if [ ! -e "$root/$k" ]; then echo "warn: \`$k\` ($t) doesn't exist: fix the path, or mark a file the task creates \"(new)\""
-      elif [ -n "$n" ] && [ -f "$root/$k" ] && [ "$n" -gt "$(awk 'END{print NR}' "$root/$k")" ]; then
-        echo "warn: \`$k:$n\` ($t) is past the end of the file ($(awk 'END{print NR}' "$root/$k") lines): look it up again"
-      fi
-    done
-    awk '/^## /{intasks=($0 ~ /^## Tasks/)} !intasks { next }
-      function flush() { if (t != "" && w > 120) print t "\t" w; t = ""; w = 0 }
-      /^- \[[ xX]\] T[0-9]+/ { flush(); match($0, /T[0-9]+/); t = substr($0, RSTART, RLENGTH); w = NF; next }
-      /^[[:space:]]+[^[:space:]]/ { if (t != "") w += NF; next }
-      /[^[:space:]]/ { flush() }
-      END { flush() }' "$f" | while IFS="$(printf '\t')" read -r t n; do
-      echo "warn: task $t is $n words (limit 120): say what changes and where, not the edit steps"
+    _yay_plan_cited "$f" | cut -f1,2 | sort -u | while IFS="$(printf '\t')" read -r t k; do
+      [ -e "$root/$k" ] || echo "warn: \`$k\` ($t) doesn't exist: fix the path, or mark a file the task creates \"(new)\""
     done ;;
   esac
   # A [size: S|M|L] tag estimates a task; an [after: T<n>] tag names an earlier task it needs.
@@ -261,24 +234,6 @@ EOF
   done <<EOF
 $tasks
 EOF
-  # A [risk: N] tag is 1, 2 or 3; a risk-3 task needs a test or a command check that proves it.
-  local risky=""
-  while IFS="$(printf '\t')" read -r t _ k; do
-    tag="$(printf '%s' "$k" | sed -nE 's/.*\[risk:[[:space:]]*([^]]*)\].*/\1/p' | sed -E 's/[[:space:]]+$//')"
-    case "$tag" in '') ;; 1|2) ;; 3) risky="$risky $t" ;; *) _pw "task $t has risk '$tag'; use 1, 2 or 3 (untagged is 2)" ;; esac
-  done <<EOF
-$tasks
-EOF
-  # A Verify item proven by a test ends with its layer: (unit), (integration), (js) or (e2e).
-  # An older plan's Tests line with a [layer] item proves it too.
-  if [ -n "$risky" ] && ! grep -Eq '^[*][*]Tests:[*][*][[:space:]]*\[(unit|integration|js)\]' "$f"; then
-    if ! awk '/^## Verify/{on=1; next} /^## /{on=0} on && !/^<!--/ && (/`[^`]+`[[:space:]]*(→|->)/ || /\((unit|integration|js|e2e)\)/){found=1} END{exit !found}' "$f"; then
-      _pw "risk-3 task(s)$risky but no Verify item proves them: add a \`command\` → expected check, or an item a test proves, ending in (unit), (integration), (js) or (e2e)"
-    elif ! awk '/^## Verify/{on=1; next} /^## /{on=0} on && !/^<!--/ && /\((unit|integration|js)\)/{found=1} END{exit !found}' "$f" \
-      && [ -n "$(yay_config_get commands.test-unit 2>/dev/null)$(yay_config_get commands.test-integration 2>/dev/null)" ]; then
-      _pw "risk-3 task(s)$risky are proven only by Verify command checks, which stop running once the plan is done. This repo has tests, so end one Verify item in (unit), (integration) or (js) to keep guarding the risky part (reference/testing.md, \"Verify checks\")"
-    fi
-  fi
   # Notes left for this plan (lib/backlog.sh): settle them or keep their default on purpose.
   case "$st" in draft|ready|in-progress)
     yay_backlog_open --for="$(yay_fm_get "$f" id 2>/dev/null || echo -)" 2>/dev/null | while IFS="$(printf '\t')" read -r k kind _ _ def ti _; do
@@ -288,22 +243,6 @@ EOF
         decision) echo "warn: open decision $k ($ti) affects this plan; it follows the default \"$def\" until settled (yayh backlog settle $k decided …)" ;;
         deferred) echo "warn: deferred work $k ($ti) affects this plan: take it as a task (yayh backlog settle $k planned <P-n>) or leave it for later" ;;
       esac
-    done ;;
-  esac
-  # ## Decisions rows (reference/artifacts.md, Plan): an open row waits for its note, a task names rows that exist.
-  local rows; rows="$(_yay_md_sections "$f" Decisions | sed -nE 's/^[[:space:]]*[-*][[:space:]]+(\*\*)?(D[0-9]+)(\*\*)?:?[[:space:]]+(open[[:space:]]*\((BL-[0-9]+)\))?.*/\2 \5/p')"
-  case "$st" in draft|ready|in-progress)
-    printf '%s\n' "$rows" | while read -r k n; do
-      [ -n "$n" ] && t="$(yay_artifact_resolve "$n" 2>/dev/null)" || continue
-      t="$(yay_fm_get "$root/$t" status 2>/dev/null || true)"
-      [ -z "$t" ] || [ "$t" = open ] || _pw "$k is still open but $n is settled ($t): write its answer into the row"
-    done ;;
-  esac
-  case "$st" in draft|ready)
-    printf '%s\n' "$tasks" | while IFS="$(printf '\t')" read -r t _ k; do
-      for k in $(printf '%s' "$k" | sed -E 's/`[^`]*`//g' | grep -oE '(^|[^A-Za-z0-9_-])D[0-9]+([^A-Za-z0-9_-]|$)' | grep -oE 'D[0-9]+' | sort -u); do
-        printf '%s\n' "$rows" | grep -q "^$k " || _pw "task $t names $k, which isn't a row in ## Decisions"
-      done
     done ;;
   esac
   # The item's brief (reference/briefs.md): every Done when check should become a Verify check.
@@ -332,7 +271,6 @@ EOF
 
 # yay_plan_ready <plan> -> plan check's lines, then status ready unless it found an error
 # (then exit 1, status unchanged). Warnings don't block: fix them, or keep one on purpose.
-# It records the commit the plan was checked against (`checked:`).
 yay_plan_ready() {
   local rel root out
   root="$(yay_repo_root)"
@@ -341,8 +279,6 @@ yay_plan_ready() {
   if ! out="$(yay_plan_check "$rel" 2>&1)"; then printf '%s\n' "$out"; return 1; fi
   [ -z "$out" ] || printf '%s\n' "$out"
   yay_fm_set "$root/$rel" status ready >/dev/null
-  out="$(git -C "$root" rev-parse --short HEAD 2>/dev/null || true)"
-  [ -z "$out" ] || yay_fm_set "$root/$rel" checked "$out" >/dev/null
   printf 'ready\t%s\n' "$rel"
 }
 

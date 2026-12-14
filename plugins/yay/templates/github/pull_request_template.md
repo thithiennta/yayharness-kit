@@ -10,7 +10,7 @@
 -
 
 ## Worth a closer look
-<!-- The 2–5 places where the reasoning is subtle or the risk sits (risk-3 tasks first): path:line (or the function), what it does and why it's done that way. Not a list of every change. "nothing unusual" if none. -->
+<!-- The 2–5 places where the reasoning is subtle or the risk sits: path:line (or the function), what it does and why it's done that way. Not a list of every change. "nothing unusual" if none. -->
 -
 
 ## Verified

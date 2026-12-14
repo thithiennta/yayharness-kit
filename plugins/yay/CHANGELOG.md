@@ -2,6 +2,15 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.42.0)
+
+- **Thinner plans and workflow skills.** Nothing to run: the skills and the plan template ship with the plugin. Plans written before this still pass `yayh plan check`.
+  - **Plans:** `## Decisions` is optional free text (each choice, why, who; open questions with their `BL-<n>`), with no `D<n>` rows. The `[risk: 1|2|3]` tag, `yayh plan risk` and the risk-3 review before a task's commit are gone: the branch review covers them.
+  - **`yayh plan check` drops four warnings:** a cited `path:line` past the end of its file, a task over 120 words, a task naming a missing `D<n>`, and an open row whose note is settled. A named path that doesn't exist still warns.
+  - **`yayh plan ready` no longer writes `checked:`,** and `yayh start` no longer prints `changed` lines for cited files.
+  - **`/yay:implement`, `/yay:plan`, `/yay:go`** and `reference/implement-unplanned.md`, `asking.md`, `preview.md` say what to do, not how to think: about half the words, the same steps, commands, picture format and report.
+  - **`/yay:go`** routes by the skills' own descriptions, listing only the routes that aren't obvious.
+
 ## 0.41.0 (2026-12-14)
 
 - **Reviews use Claude Code's built-in `/code-review` and `/simplify`.** Run `/yay:harness-update`: it adds a kit-owned `REVIEW.md` at the repo root (new group `review`) and updates `.github/pull_request_template.md`.
