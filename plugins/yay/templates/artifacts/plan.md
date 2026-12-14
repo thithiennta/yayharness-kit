@@ -26,7 +26,7 @@ created: {{today}}
 <!-- The confirmed picture of the outcome (reference/preview.md): copied from the source, headed "from <id>", or the one this plan confirmed. Delete the section when the preview was skipped. -->
 
 ## Tasks
-<!-- In build order. Each says what changes and where, not how: the outcome, the files it touches (new ones "(new)"), the function, hook or option it changes by name, and the decision it builds (D1). No edit steps and no restated code: the builder reads the file. A line under a task only for what the code can't tell the builder (a rule, an order, a trap). Tags: [size: S|M|L], [after: T<n>] when it needs a task that isn't the one before, [risk: 3] when it's hard to undo (stores or deletes data, runs in the background, emails customers, touches money, personal data or permissions) or [risk: 1] for copy or docs, and [tier: veryfast] or [tier: deep] when clearly mechanical or hard. -->
+<!-- In build order. Each says what changes and where, not how: the outcome, the files it touches (new ones "(new)"), the function, hook or option it changes by name, and the decision it builds (D1). No edit steps and no restated code: the builder reads the file. A line under a task only for what the code can't tell the builder (a rule, an order, a trap). Tags: [size: S|M|L], [after: T<n>] when it needs a task that isn't the one before, [risk: 3] when it's hard to undo (stores or deletes data, runs in the background, emails customers, touches money, personal data or permissions) or [risk: 1] for copy or docs. -->
 - [ ] T1 <what> — `path/to/file.php` [size: S]
 
 ## Verify

@@ -2,7 +2,7 @@
 name: fix
 description: Fix a diagnosed Yay plugin bug on its own branch and worktree. Use when the user says "fix B-7", "fix this bug", "patch this", "hotfix". Makes the minimal change, agrees a regression test, verifies, commits fix(scope) with a Fixes trailer and opens a PR assigned to its owner. --hotfix branches from the last release tag; grows into /yay:plan when the fix does.
 argument-hint: "<B-<n>|bug-slug|description> [--hotfix[=<tag>]]"
-allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
+allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, Skill, AskUserQuestion
 ---
 
 # /yay:fix
@@ -18,7 +18,7 @@ Fix one bug, minimally, on its own branch. **No fix without a cause:** the repor
 5. **Verify and commit.**
    - **Blast radius:** run the report's repro and each flow its Blast radius names again; one that changed is this fix's bug.
    - `yayh check`: fix what the fix broke, report pre-existing failures apart; delete each unused symbol it lists (unless WordPress calls it by name; say so).
-   - **Review:** `yayh review diff <base>`, then one `yay:bug-reviewer` (worktree, base, the symptom and root cause as the goal, "review this branch for correctness"); add one `yay:code-reviewer` in the same message when `review diff` has findings or the fix adds new code instead of only correcting a few lines. Model and effort from `yayh model resolve review`. Fix or answer each finding; a blocker is fixed before the PR.
+   - **Review:** the Skill tool with `code-review`, args `medium`, on the uncommitted fix (it reads the repo's `REVIEW.md`); add the Skill tool with `simplify` when the fix adds new code instead of only correcting a few lines. Fix or answer each finding; a blocker is fixed before the PR.
    - In the report: append `## Fix` (what changed, why it's enough, how it was verified), then `yayh fm set <report> status fixed` (`/yay:release` sets `fixed_in`).
    - A trap others could hit gets an entry in `docs/knowledge/known-issues.md` with the evidence (`yayh knowledge check`, then `yayh knowledge stamp`).
    - Stage by path (code, report, `docs/assets/B-<n>`, spec, known-issues) and commit `git commit -m "fix(<scope>): B-<n> <what is fixed, user-facing>" -m "<root cause in 1-2 lines>" -m "Fixes: B-<n>"`.

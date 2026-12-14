@@ -19,7 +19,7 @@ A Claude Code plugin that gives every Yay WordPress plugin the same harness and 
 |---|---|
 | `skills/` | The `/yay:*` skills (built phase by phase, see `PLAN.md` at the repo root) |
 | `workflows/` | `roadmap-portfolio.js`: the multi-agent roadmap run by `/yay:roadmap --plugins=<a,b|all>`. |
-| `agents/` | `yay:knowledge-scout` (area explorer for the knowledge skills), `yay:hypothesis-checker` (bug hypotheses for `/yay:debug`), `yay:code-reviewer` (reuse and comments review before PRs), `yay:bug-reviewer` (correctness, security, compatibility, editions and data review before PRs). All read-only. |
+| `agents/` | `yay:knowledge-scout` (area explorer for the knowledge skills), `yay:test-scout` and `yay:e2e-scout` (for the test and e2e setup skills). All read-only, on Sonnet. Reviews before a PR use Claude Code's `/code-review` with the repo's `REVIEW.md`, and `/simplify`. |
 | `bin/yayh` | Helper CLI the skills call: config, IDs, slugs, front-matter, manifest, git. On PATH while the plugin is enabled. |
 | `lib/` | Bash 3.2-compatible library behind `yayh` |
 | `reference/` | Contracts the skills follow: `config.md`, `artifacts.md`, `ownership.md`, `git-conventions.md`, `testing.md`, `e2e.md`, `asking.md`, `preview.md` (picture the outcome and confirm it before building) |

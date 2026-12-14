@@ -23,10 +23,8 @@ YAY_LIB_DIR="$YAY_KIT_ROOT/lib"
 . "$YAY_LIB_DIR/whatsnew.sh"
 . "$YAY_LIB_DIR/roadmap.sh"
 . "$YAY_LIB_DIR/code.sh"
-. "$YAY_LIB_DIR/review.sh"
 . "$YAY_LIB_DIR/e2e.sh"
 . "$YAY_LIB_DIR/tests.sh"
-. "$YAY_LIB_DIR/model.sh"
 . "$YAY_LIB_DIR/status.sh"
 . "$YAY_LIB_DIR/doctor.sh"
 . "$YAY_LIB_DIR/verify.sh"
@@ -62,11 +60,6 @@ Config (.yay/config.json)
   config fill <template> k=v...    substitute {version} {edition} {slug} {zip}
   config path                      path of the repo config
   config validate                  check required keys, files and formats
-
-Models (which model and effort each step runs on; reference/models.md)
-  model resolve <step> [--size=S|M|L] [--tier=<tier>] [--plan=P-n] [--task=Tn]
-                                   {"model":…,"effort":…} for one step, or {} to inherit the session's
-  model table [--json]             every step: tier, model, effort (TSV), or the table workflows take
 
 IDs, slugs, front-matter
   slug <text>                      kebab-case slug, max 50 chars
@@ -205,10 +198,6 @@ Code (reuse before you write)
   code new [base]                  symbols defined in lines this branch adds
   code unused [base]               symbols this branch adds that no other code names: status (unused |
                                    test-only), file:line, kind, name, note. Leads: delete them or call them
-  review diff [base] [--plan=P-n]  flag-only findings on this branch's changes: look-alike new functions,
-                                   edited/grown/heavy/cross-file/change-log comments, docblock prose,
-                                   files outside the plan, new public names (hooks, options, meta keys,
-                                   REST namespaces, shortcodes) for Decided (kind, where, message; always exits 0)
 
 E2E (Playwright + wp-env, one site per checkout; reference/e2e.md)
   e2e status                       setup, deps, docker, env (up|down|external) + URL, port, spec files (TSV)
@@ -369,13 +358,6 @@ case "$cmd" in
       path) yay_config_file ;;
       validate) yay_config_validate && echo "config ok" ;;
       *) yay_die "usage: yayh config get|fill|path|validate" ;;
-    esac ;;
-  model)
-    sub="${1:-}"; shift || true
-    case "$sub" in
-      resolve) yay_model_resolve "$@" ;;
-      table) yay_model_table "$@" ;;
-      *) yay_die "usage: yayh model resolve|table" ;;
     esac ;;
   id)
     sub="${1:-}"; shift || true
@@ -552,8 +534,6 @@ case "$cmd" in
       unused) yay_code_unused "$@" ;;
       *) yay_die "usage: yayh code find|similar|index|new|unused" ;;
     esac ;;
-  review)
-    case "${1:-}" in diff) shift; yay_review_diff "$@" ;; *) yay_die "usage: yayh review diff [base] [--plan=P-n]" ;; esac ;;
   e2e)
     sub="${1:-}"; shift || true
     case "$sub" in

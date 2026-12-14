@@ -57,10 +57,10 @@ One read-only owner agent per plugin researches its repo; the owners then read e
 3. **Cost.** The run uses 2N + 1 agents (N + 1 when the user asks for one round). Only when N > 3, ask one question: start with this many agents?
 4. **Run** the Workflow tool with `name: "yay:yay-roadmap-portfolio"`. If that name isn't found, pass the whole text of `${CLAUDE_PLUGIN_ROOT}/workflows/roadmap-portfolio.js` as `script` instead; never the plugin path as `scriptPath`, which is refused. Pass these `args`:
    ```json
-   { "today": "YYYY-MM-DD", "focus": "", "web": false, "rounds": 2, "models": { /* yayh model table --json */ },
+   { "today": "YYYY-MM-DD", "focus": "", "web": false, "rounds": 2,
      "plugins": [{ "name": "YayReturns", "slug": "yayreturns", "path": "/abs/path", "repo": "owner/name or empty", "version": "1.1.0", "harnessed": true }] }
    ```
-   `web` is true with `--research`. Take `models` from `yayh model table --json` in this repo (`${CLAUDE_PLUGIN_ROOT}/reference/models.md`). Get `repo` from `gh repo view --json nameWithOwner -q .nameWithOwner` in each repo (empty if gh fails), and `version` from `YAY_REPO=<path> yayh version current`.
+   `web` is true with `--research`. Get `repo` from `gh repo view --json nameWithOwner -q .nameWithOwner` in each repo (empty if gh fails), and `version` from `YAY_REPO=<path> yayh version current`.
    The workflow runs in the background: don't end your turn until its completion notification arrives. In a non-interactive run, ending the turn kills it.
 5. **Show, don't ask again.** Show the portfolio summary, the shared work (owner, outcome, per-plugin work), the conventions, and each plugin's versions with their missions and items. Then go on to write: every repo's change is its own branch and PR, easy to change or drop; when the user asks to keep them local, print the commands instead.
 6. **Write each harnessed plugin's roadmap**, in its own repo (`YAY_REPO=<path>` for every `yayh` call, `git -C <path>`), following Plan steps 7–8: on its own branch (`yayh roadmap migrate` first when it predates version files), `existing_id` items set to their `target`, new items added with theirs, each version's missions set and its items pointed at them, the plugin's vision recorded when it had none. A shared-work item gets `- shared: <name> (owner <plugin>)` and `- depends: <plugin>:R-<n>` where the dependency is known. Skip `cut` items.

@@ -139,23 +139,23 @@ The plugin loads [`plugins/yay/reference/code-rules.md`](plugins/yay/reference/c
 - **Keep diffs small.**
 - **Comments:** WPCS docblocks yes. No new, grown or reworded comments unless the code they describe changed, and nothing explaining other files.
 
-Three things check this, and none of them block:
+Two things check this, and neither blocks:
 - after each edit, a hint when a new function looks like an existing one, or an edit only touches comments
-- `yayh review diff`, at any time
-- the `yay:code-reviewer` agent, before every PR from `/yay:implement` and `/yay:fix`
+- the review before every PR (below)
 
-Findings are fixed, or answered in the PR's "Review" section. `yayh review diff` also lists each new public name (a hook, option, meta key, REST namespace or shortcode), which goes under **Decided** with the reason for it, since other code will depend on it.
+Each new public name (a hook, option, meta key, REST route or shortcode) goes under **Decided** in the PR with the reason for it, since other code will depend on it.
 
-### Correctness review before every PR
+### Review before every PR
 
-Before each PR from `/yay:implement` and `/yay:fix`, a second read-only agent, `yay:bug-reviewer`, reads the diff and the plan's goal, and nothing else. It looks for:
+Before each PR, `/yay:implement` and `/yay:fix` run Claude Code's built-in `/code-review`, which reads the repo's `REVIEW.md` (kit-owned, synced by `/yay:harness-update`), then `/simplify` for reuse and dead code. `REVIEW.md` asks for:
 - logic bugs
 - security gaps: nonces, capabilities, escaping, sanitizing, `$wpdb->prepare`
 - WooCommerce compatibility: HPOS, block checkout, the PHP floor
 - Pro code that reaches Free
 - data that upgrades or uninstall would lose
+- duplicated helpers, unused code, and comment churn
 
-Each finding cites `file:line` and the input that breaks. A **blocker** (a security hole, or data lost or corrupted) is fixed before the PR, or the PR opens as a draft with the blocker first. Other findings are fixed or answered, and open questions go to the human reviewer.
+Each finding cites `file:line` and the input that breaks. A **blocker** (a security hole, or data lost or corrupted) is fixed before the PR, or the PR opens as a draft with the blocker first. Other findings are fixed or answered in the PR's "Review" section, and open questions go to the human reviewer. You can run `/code-review` yourself at any time.
 
 ### Asking less, blocking less
 
@@ -226,7 +226,6 @@ Every skill shows its full option list as you type it, and explains each option 
 | The release asks about the size | The zip moved more than 25% or 1 MB against the last release, or has a file over 2 MB. The report lists the largest files. Tune it with `release.sizeChangePct` / `sizeChangeKb` / `largeFileKb`. |
 | The UI check is skipped | It needs `/yay:e2e-init` (wp-env and Playwright installed) and Docker running. Without them, the release lists the plugin's links from the code and asks you to click each one on a test site. |
 | Wrong Node version for builds | Add `.nvmrc`. `yayh run` uses it through nvm. |
-| Agents run on an unexpected model | `yayh model table` shows each step's tier, model and effort. Set them under `models` in `.yay/config.json` (see `reference/models.md`). |
 | JSON errors from `yayh` | Install `jq`, or force an engine with `YAY_JSON_ENGINE=php`. |
 
 ## 9. Updating the kit

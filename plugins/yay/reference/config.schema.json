@@ -387,33 +387,6 @@
       "additionalProperties": false
     },
     "language": { "type": "string", "enum": ["en", "vi"], "default": "en", "description": "Optional. The language roadmap item briefs are written in: headings, limits and the cold reader" },
-    "models": {
-      "type": "object",
-      "additionalProperties": false,
-      "description": "Optional model and effort per agent step (reference/models.md). Every step inherits the session's model unless set.",
-      "properties": {
-        "tiers": {
-          "type": "object",
-          "description": "tier name -> { model, effort }; built-ins veryfast, fast, balanced, deep",
-          "additionalProperties": { "type": "object", "additionalProperties": false, "properties": { "model": { "enum": ["sonnet", "opus"] }, "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] } } }
-        },
-        "steps": {
-          "type": "object",
-          "description": "step -> a tier name, inherit, or an inline { model, effort }",
-          "propertyNames": { "enum": ["scout", "web-research", "reader", "review", "hypothesis", "portfolio-research", "cowork", "synthesis", "task"] },
-          "additionalProperties": { "oneOf": [ { "type": "string" }, { "type": "object", "additionalProperties": false, "properties": { "model": { "enum": ["sonnet", "opus"] }, "effort": { "enum": ["low", "medium", "high", "xhigh", "max"] } } } ] }
-        },
-        "sizeBump": {
-          "type": "object",
-          "additionalProperties": false,
-          "description": "tier shift per roadmap size, for review and task",
-          "properties": {
-            "S": { "type": "integer", "default": -1 },
-            "M": { "type": "integer", "default": 0 },
-            "L": { "type": "integer", "default": 1 }
-          }
-        }
-      }
-    }
+    "models": { "description": "Ignored since kit 0.41.0: agents run on the session's model. Kept so older configs still validate." }
   }
 }

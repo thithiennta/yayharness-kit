@@ -299,7 +299,6 @@ EOF
   case "$v" in relaxed|standard|strict) ;; *) echo "config: workflow.strictness must be relaxed, standard or strict (got '$v')" >&2; errs=$((errs+1));; esac
   v="$(yay_json_get "$f" language 2>/dev/null)" || v=en
   case "$v" in en|vi) ;; *) echo "config: language must be en or vi (got '$v')" >&2; errs=$((errs+1));; esac
-  yay_model_validate || errs=$((errs+1))
   [ "$errs" -eq 0 ]
 }
 
