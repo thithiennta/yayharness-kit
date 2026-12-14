@@ -23,35 +23,14 @@ One entry point, so nobody has to remember every skill and its options. This ski
 
 ## Plain words
 
-Route by what the user wants, not by keywords. Pass the user's own words on as the topic, and add only the options the request clearly implies.
+Route by what the user wants, not by keywords: pick the `/yay:*` skill whose description fits, pass the user's own words on as the topic, and add only the options the request clearly implies. The routes that aren't obvious:
 
-| The user wants… | Run |
-|---|---|
-| to know where things stand, what each version is for, when a version can ship | `/yay:roadmap --status` |
-| to plan or re-plan the roadmap, set its vision or a version's missions, add (one or several), retarget or drop roadmap items | `/yay:roadmap "<their words>"` ("add A; B", "R-<n> to 1.6.0", "move R-<n> to later", "drop R-<n>") |
-| what goes in a version, "plan 1.5.0", "add X and Y for the next release" | `/yay:roadmap --target=<x.y.z\|minor\|patch>` (with "add A; B" when they name items) |
-| what a roadmap item is, spelled out for the developers: "write a brief/spec for R-5", "describe this feature for the team" | `/yay:roadmap --brief=R-<n> "<their notes>"` (`--brief "<idea>"` when there's no item yet) |
-| an answer and nothing changed: "how does…", "why does…", "where is…", "is X possible here", "A or B?", "just answer" | `/yay:ask "<their question>"` |
-| options for an idea, "how should we…" | `/yay:brainstorm "<topic>"` (`R-<n>` instead when it names an item) |
-| a design for a screen, modal or email | `/yay:design "<topic>"` |
-| a plan, "break this down" | `/yay:plan "<topic>"` or `/yay:plan <id>` |
-| something built or changed: "add…", "make…", "rename…", "build R-12" | `/yay:implement "<requirement>"` or `<id>` (it picks the lane: tiny, or a plan). When they say "from scratch", "explore first" or "end to end", or ask to compare approaches, pass that on in the request: it explores first. |
-| an urgent task off the roadmap written up as a GitHub issue: "create an issue", "open an issue for…", "tạo issue" | `/yay:issue "<their words>"` |
-| to know why something breaks: a symptom, an error, a log | `/yay:debug "<symptom>"` |
-| a bug fixed: a `B-<n>`, or a bug whose cause is already clear | `/yay:fix B-<n>`; an unexplained bug goes to `/yay:debug` first |
-| tests for a behaviour, or failing tests explained | `/yay:test "<behaviour>"` / `--triage` |
-| a browser test for a flow | `/yay:e2e "<flow>"` |
-| a QA build | `/yay:release --bundle` |
-| to ship, "release it", "ship it" | `/yay:release` (after the PR merges: `--tag-only`) |
-| to submit to WordPress.org: "is it ready for wordpress.org", "review it like the plugin team", a review email from plugins@wordpress.org | `/yay:wporg` (`--email` when they paste one); in a theme repo (`plugin.kind` is `theme`) `/yay:wporg-theme` |
-| to submit a theme to the Theme Directory: "review it like the theme team", "Theme Check", a review from themes.trac.wordpress.org | `/yay:wporg-theme` (`--ticket` when they paste one) |
-| what goes in the next release, the changelog | `/yay:changelog --dry-run` |
-| a page showing what a release brings: "what's new page", "release page", "trang giới thiệu bản mới" | `/yay:whats-new <version>` |
-| disk space back from test sites: "clean up test sites", "dọn wp-env", "Docker is too big", "done with this worktree" | `/yay:cleanup` (`--here` for this worktree) |
-| the docs brought up to date with the code | `/yay:knowledge-update` |
-| the harness updated, "harness is outdated" | `/yay:harness-update` |
-| the machine or repo checked, "is everything installed", a tool or Docker missing | `/yay:setup` (`--check` to only look) |
-| a repo set up for the first time | tell the user to run `/yay:harness-init` themselves: it wipes files, so it's never started for them |
+- A bug whose cause isn't known goes to `/yay:debug` first; `/yay:fix` only for a `B-<n>` or a cause already clear.
+- A spec of a roadmap item for the developers ("write a brief for R-5") is `/yay:roadmap --brief=R-<n>`; what goes in a version is `/yay:roadmap --target=<x.y.z|minor|patch>`; where things stand is `/yay:roadmap --status`.
+- A QA build is `/yay:release --bundle`; after the release PR merges, `/yay:release --tag-only`.
+- An urgent request off the roadmap, to be written up for GitHub, is `/yay:issue`; a question with nothing changed is `/yay:ask`.
+- In a theme repo (`plugin.kind` is `theme`) the WordPress.org review is `/yay:wporg-theme`, not `/yay:wporg`.
+- A repo set up for the first time: tell the user to run `/yay:harness-init` themselves. It wipes files, so it's never started for them.
 
 - **Words become options:** "dry run", "no PR", "draft", "hotfix", "quick", "status" and the like mean the skill's matching option.
 - **Unclear between two skills:** pick the one that changes less (debug before fix, brainstorm before plan, `--dry-run` or `--status` before a write), and say which you picked and why. Ask only when the two readings would do very different, hard-to-undo things (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`).

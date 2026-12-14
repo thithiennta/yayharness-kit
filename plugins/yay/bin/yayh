@@ -117,7 +117,6 @@ Artifacts (brainstorms, plans, bugs, backlog)
   plan done <plan> [--no-commit]   status done, the roadmap item's built date when it's its last open plan,
                                    commit "docs(plan): P-<n> complete"
   brainstorm check <BS-n>          sections, a direction, discarded ideas, no task list (exit 1 on errors)
-  plan risk <plan> [T<n>]          each task's risk from its [risk: 1|2|3] tag (untagged: 2)
   verify <plan> [--run [--mark]]   the plan's Verify items: n, cmd|manual, command, expected (TSV);
                                    --run runs the `cmd` → expected ones: pass|fail|manual (exit 1 on a fail);
                                    --mark (with --run) writes ✅ or ❌ at the start of each command item
@@ -440,10 +439,9 @@ case "$cmd" in
       tasks) [ $# -eq 1 ] || yay_die "usage: yayh plan tasks <plan>"; yay_plan_tasks "$1" ;;
       tick) [ $# -ge 2 ] || yay_die "usage: yayh plan tick <plan> <T<n>> [--undo]"; yay_plan_tick "$@" ;;
       check) [ $# -eq 1 ] || yay_die "usage: yayh plan check <plan>"; yay_plan_check "$1" ;;
-      risk) [ $# -ge 1 ] && [ $# -le 2 ] || yay_die "usage: yayh plan risk <plan> [T<n>]"; yay_plan_risk "$@" ;;
       ready) [ $# -eq 1 ] || yay_die "usage: yayh plan ready <plan>"; yay_plan_ready "$1" ;;
       done) [ $# -ge 1 ] || yay_die "usage: yayh plan done <plan> [--no-commit]"; yay_plan_done "$@" ;;
-      *) yay_die "usage: yayh plan tasks|tick|check|ready|done|risk" ;;
+      *) yay_die "usage: yayh plan tasks|tick|check|ready|done" ;;
     esac ;;
   brainstorm)
     sub="${1:-}"; shift || true
