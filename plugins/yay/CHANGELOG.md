@@ -2,6 +2,13 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.44.0)
+
+- **`/yay:design` draws a canvas by default, in a shadcn/ui, minimal look.** Run `/yay:harness-update` for the PR template line; the rest ships with the plugin.
+  - `--mockup` and `--canvas` are gone: `/yay:design` decides whether a prototype helps (`--quick` still makes none) and makes it a Claude Design canvas. The local HTML file is the fallback when there's no artifacts tool or Design type, or when you ask for one.
+  - **One canvas per item:** the picture's mockup in `/yay:brainstorm` and `/yay:plan` is a canvas too (page `Picture`), and `/yay:design` adds its `UX-<n>` page to that same canvas. A plan copies its source's `mockup`, and `/yay:implement` puts the canvas link in the PR's Picture section (never a local `.yay/designs/` path).
+  - **New `reference/design-look.md`:** every prototype, admin or storefront, is drawn in one shadcn/ui, minimal look, simple to review. The build follows the design's content (screens, states, copy, Acceptance) with the plugin's own components, not the prototype's look.
+
 ## 0.43.0 (2026-12-15)
 
 - **Brainstorm, plan and implement point to `/yay:design` when a UI change has no design.** Nothing to run: the skills ship with the plugin. One rule, in `reference/preview.md` (Does it need a design?), says when a change needs one: a new screen, tab, modal, list table or settings section, a new storefront, block or email element, or a status with 3 or more states; not a string or one field in an obvious place.
