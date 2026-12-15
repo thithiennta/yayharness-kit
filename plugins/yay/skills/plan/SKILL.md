@@ -13,7 +13,7 @@ Turn a chosen direction into work someone can build without deciding anything ne
 
 1. **Context.** `yayh artifact context <id>`.
    - A brainstorm not `decided`: settle its direction first, through the preview loop when it runs (`${CLAUDE_PLUGIN_ROOT}/reference/preview.md`), else one question with its Direction recommended (`asking.md`); then `yayh artifact decide <BS-n> "<name>"`.
-   - A bug not `root-caused`: suggest `/yay:debug` and stop. An item or request with two or more really different ways to build it: suggest `/yay:brainstorm <id>` and stop. A design `UX-<n>`: plan from its source and set `design: UX-<n>`.
+   - A bug not `root-caused`: suggest `/yay:debug` and stop. An item or request with two or more really different ways to build it: suggest `/yay:brainstorm <id>` and stop. A design `UX-<n>`: plan from its source and set `design: UX-<n>`. A change that needs a design and has none (`${CLAUDE_PLUGIN_ROOT}/reference/preview.md`, Does it need a design?): suggest `/yay:design <id>` and stop, unless the user said no design.
    - A confirmed picture, a `ready` design or a brief is settled: the Goal states its Done when, Verify proves each check, and nothing in it is decided again.
    - Open notes (`yayh backlog open --for=<id>`): settle what the code answers, take fitting deferred work as tasks (`yayh backlog settle BL-<n> decided "…" | planned P-<n>`), plan the default for the rest.
 2. **Read the code the tasks will touch**, and the helpers the work should call (`yayh code find <verb> <noun>`, `docs/knowledge/helpers.md`).
