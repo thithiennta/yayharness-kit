@@ -48,6 +48,12 @@ Other directions: B. <name>: <why not>                                   (brains
 
 **An HTML mockup too** when layout or placement is the question (a new screen or tab, how fields are arranged, where something sits on the storefront): one self-contained file `.yay/designs/<id>-picture.html` (gitignored; never `<slug>.html`, which is `/yay:design`'s), inline CSS and JS, the wp-admin look for merchant screens, a switch per screen (and Free/Pro, block/classic when they differ), the ⚠️ assumptions on the page. The text stays the source of truth. `open` it when the user is present; on writing the artifact, `yayh fm set <file> mockup <path>`.
 
+## Does it need a design?
+The picture settles what changes and where; a design (`/yay:design`, `UX-<n>`) adds the screens' states, copy, accessibility and acceptance. A change **needs a design** when people will see something new to lay out: a new admin page, tab, modal, list table or settings section; a new element on the product page, cart, checkout, My Account, a block or an email; or a stored status with 3 or more states. It **doesn't** for backend work, a string, or one field or option in an obvious existing place. It **has one** when the source, or its source, has a `UX-<n>` (`design:`, or `yayh artifact list design` with that `from:`) or a `ready` design covers the change.
+- `/yay:brainstorm`: needs one and has none → the **Next** line is `/yay:design BS-<n>`.
+- `/yay:plan`: needs one and has none → suggest `/yay:design <id>` and stop, unless the user said no design (record it under `## Decisions`).
+- `/yay:implement`: needs one and has none → "design first (`/yay:design <id>`) or build without one?" joins its one question round, recommending design first; nobody to ask → build, and list `no design` under **Decided**.
+
 ## The loop
 Each round shows the picture in a plain turn (never an AskUserQuestion) ending with `→ Does this match what you picture? Say yes to write it, or ask or change anything.`, and waits. Until it matches, write no artifact. Round 1 is always a picture: open points go under ⚠️, not into questions first (unless two readings would be built differently: then ask that first, `asking.md`). A question is answered from the code and leaves the picture unchanged; every change shows the whole picture again with its `Changed:` lines. While the loop is open, "ok", "yes" and "go" mean it matches. "Leave it open" (brainstorm) writes it `open` with no `picture:`; "stop" writes nothing.
 

@@ -2,6 +2,13 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.43.0)
+
+- **Brainstorm, plan and implement point to `/yay:design` when a UI change has no design.** Nothing to run: the skills ship with the plugin. One rule, in `reference/preview.md` (Does it need a design?), says when a change needs one: a new screen, tab, modal, list table or settings section, a new storefront, block or email element, or a status with 3 or more states; not a string or one field in an obvious place.
+  - `/yay:brainstorm`'s **Next** line becomes `/yay:design BS-<n>`.
+  - `/yay:plan` suggests `/yay:design <id>` and stops, unless the user said no design.
+  - `/yay:implement` doesn't stop: "design first or build without one?" joins its one question round; with nobody to ask it builds and lists `no design` under **Decided**.
+
 ## 0.42.0 (2026-12-14)
 
 - **Thinner plans and workflow skills.** Nothing to run: the skills and the plan template ship with the plugin. Plans written before this still pass `yayh plan check`.
