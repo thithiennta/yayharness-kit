@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.44.0)
+## 0.44.0 (2026-12-15)
 
 - **`/yay:design` draws a canvas by default, in a shadcn/ui, minimal look.** Run `/yay:harness-update` for the PR template line; the rest ships with the plugin.
   - `--mockup` and `--canvas` are gone: `/yay:design` decides whether a prototype helps (`--quick` still makes none) and makes it a Claude Design canvas. The local HTML file is the fallback when there's no artifacts tool or Design type, or when you ask for one.
