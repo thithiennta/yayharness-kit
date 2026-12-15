@@ -141,7 +141,7 @@ status: open | decided | dropped
 from: R-12                      # roadmap item, bug id or empty
 decision:                       # chosen direction once status is decided
 picture:                        # confirmed <YYYY-MM-DD> | skipped <reason> | empty (reference/preview.md)
-mockup:                         # .yay/designs/<id>-picture.html, when the picture has an HTML mockup
+mockup:                         # the picture's canvas URL, or .yay/designs/<id>-picture.html (reference/preview.md)
 created: 2026-11-10
 ```
 Body: Problem (with the assumptions checked), Picture (the confirmed picture of the outcome, when the preview ran), Direction (the one to build, its size and why), Discarded (one line each), Risks and edge cases, Open questions. Older brainstorms with Constraints, Options and Recommendation still read: their decision is the direction.
@@ -155,7 +155,7 @@ from: BS-3                      # brainstorm, roadmap item or bug id
 roadmap: R-12
 design: UX-2                    # the UI it builds, when it has one
 picture:                        # confirmed <YYYY-MM-DD> | skipped <reason> | empty (reference/preview.md)
-mockup:                         # .yay/designs/<id>-picture.html, when the picture has an HTML mockup
+mockup:                         # the picture's canvas URL, or .yay/designs/<id>-picture.html (reference/preview.md)
 type: feat                      # branch type for /yay:implement (feat fix chore refactor perf docs test)
 branch: feat/express-checkout   # set by /yay:implement
 pr:                             # PR number, set by /yay:implement
@@ -172,7 +172,7 @@ status: draft | ready | dropped
 from: BS-3                      # brainstorm, roadmap item, bug or plan
 surfaces: [admin, checkout]     # where it shows: admin, product, cart, checkout, my-account, block, email
 editions: [free, pro]
-mockup: .yay/designs/express-checkout-buttons.html   # optional clickable local prototype (gitignored), or a Design canvas URL (--canvas)
+mockup: https://claude.ai/…     # the canvas (its UX-<n> page), or .yay/designs/<slug>.html when there is no canvas
 created: 2026-11-10
 ```
 Body: Job, Where it lives, Flow, Screens (one `###` per screen, each with an ASCII wireframe in a code block and the existing components it reuses), States (empty, saving, success, error, no permission, Pro in Free), Copy, Accessibility, Decisions, Acceptance. `/yay:design` writes it and `yayh design check` validates it. A plan that builds it sets `design: UX-<n>`. Its UI tasks name the screen they build, and its Verify includes the Acceptance checks.

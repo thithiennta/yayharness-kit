@@ -60,7 +60,7 @@ yayh next R-12                             # the next step for one item (R-, P-,
 ```text
 /yay:roadmap --status                      # each version: its missions, what's left, when it can ship
 /yay:brainstorm --from=R-12                # 2-4 options, a recommendation → BS-3
-/yay:design --from=BS-3 --mockup           # only when people will see something new: wireframes, states, copy → UX-2
+/yay:design BS-3                           # only when people will see something new: wireframes, states, copy, a canvas → UX-2
 /yay:plan --from=BS-3                      # tasks, tests, verify checks → P-4 (uses UX-2, or writes a quick design itself)
 /yay:implement P-4                         # its own worktree + branch, a commit per task, PR assigned to you
 ```
@@ -197,7 +197,7 @@ When a hook blocks something, its message says why and what to do instead. Claud
 | `/yay:knowledge-update` | `--since=<tag>`, `--check`, `--doc=<file>` |
 | `/yay:roadmap` | `--status`, `--horizon=eoy`, `--capacity=8`, `--freeze=a..b`, `--add="…"`, `--multi-agent --plugins=a,b`, `--publish` |
 | `/yay:brainstorm` | `--from=R-<n>\|BL-<n>\|B-<n>`, `--quick`, `--research` |
-| `/yay:design` | `--from=BS-<n>\|R-<n>\|P-<n>`, `--quick`, `--mockup`, `--check` |
+| `/yay:design` | `BS-<n>\|R-<n>\|P-<n>`, `--quick`, `--check` |
 | `/yay:plan` | `--from=BS-<n>`, `--check`, `--tests=auto\|none` |
 | `/yay:implement` | `P-<n>`, `"<requirement>"` or `R-<n>` (plans it first; `--explore` brainstorms first too), `--lane=tiny\|small\|standard`, `--task=T3`, `--continue`, `--no-pr`, `--draft` |
 | `/yay:debug` | `--area=<path>`, `--bisect=<good-ref>`, `--repro`, `--report-only` |

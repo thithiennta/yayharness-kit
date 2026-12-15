@@ -2,7 +2,7 @@
 name: implement
 description: Build a Yay plugin plan task by task in its own worktree and branch, or plan a requirement first and then build it. Use when the user says "implement P-4", "build this plan", "start on the plan", "continue the implementation", or "implement <a requirement>" / "implement R-12" when no plan exists yet. Implements, verifies and ticks each task, commits with a Plan trailer, runs the full checks, refreshes knowledge it made stale, and opens a PR assigned to its owner.
 argument-hint: "<P-<n>|plan-slug|\"<requirement>\"|R-<n>|BS-<n>|B-<n>> [--task=T<n>] [--no-pr] [--no-review]"
-allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, Skill, AskUserQuestion
+allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, Skill, AskUserQuestion, Artifact
 ---
 
 # /yay:implement
@@ -15,7 +15,7 @@ Build a plan in its own worktree, one commit per task, and open the PR. Git rule
 A requirement, or an `R-`/`BS-`/`B-<n>` with no plan from it: follow `${CLAUDE_PLUGIN_ROOT}/reference/implement-unplanned.md` (the **tiny** lane, no plan file, or the **plan** lane, then step 1).
 
 ## 1. Load
-`yayh artifact context <P-n>` and read the plan, the knowledge docs it touches and its `design: UX-<n>` if any (UI tasks build the design's screens and copy). No design and the change needs one (`${CLAUDE_PLUGIN_ROOT}/reference/preview.md`, Does it need a design?): that question joins the round below. `yayh plan check` must show no errors, else suggest `/yay:plan --check` and stop. `in-progress` resumes at its first unticked task in the worktree that has its `branch:` (`git worktree list`); `done` or `dropped`: stop. Ask only what is expensive to undo or only the user can decide, in one round (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`); decide the rest in the plan's spirit and list it under **Decided**.
+`yayh artifact context <P-n>` and read the plan, the knowledge docs it touches and its `design: UX-<n>` if any (UI tasks build the design's screens, states and copy with the plugin's own components; the canvas's look isn't to be matched, `reference/design-look.md`). No design and the change needs one (`${CLAUDE_PLUGIN_ROOT}/reference/preview.md`, Does it need a design?): that question joins the round below. `yayh plan check` must show no errors, else suggest `/yay:plan --check` and stop. `in-progress` resumes at its first unticked task in the worktree that has its `branch:` (`git worktree list`); `done` or `dropped`: stop. Ask only what is expensive to undo or only the user can decide, in one round (`${CLAUDE_PLUGIN_ROOT}/reference/asking.md`); decide the rest in the plan's spirit and list it under **Decided**.
 
 ## 2. Branch (not for an `in-progress` plan)
 `yayh start <P-n>` (`--no-worktree` or `--base=<b>` only when the user asks: it still makes the branch) makes the branch and worktree, carries the plan, its source and its notes in, and commits `docs(plan): P-<n> start …`. Work only in the printed worktree. A `fallback` line: no worktree could be made, so work in this checkout and say so. A `conflict` line: renumber this branch's artifact (`yayh id next`) and rename the branch. Settle the open notes the work answers (`yayh backlog settle …`) with the plan edits. Run `yayh run install` once if the worktree needs it.
@@ -34,7 +34,7 @@ A requirement, or an `R-`/`BS-`/`B-<n>` with no plan from it: follow `${CLAUDE_P
 6. `yayh plan done P-<n>`.
 
 ## 5. PR
-Fill a body from `.github/pull_request_template.md` (its comments say what goes where): the `R-`, `BS-`, `UX-<n>` links, the plan's `## Picture` and its product-owner notes, the `yayh verify` result, How to test, **Decided** and Review. `yayh pr open P-<n> --title="<type>(<scope>): P-<n> <summary>" --body-file=<file> [--draft]`. With `--no-pr`, or when it prints `skipped`, give the printed commands.
+Fill a body from `.github/pull_request_template.md` (its comments say what goes where): the `R-`, `BS-`, `UX-<n>` links, the plan's `## Picture` and its product-owner notes, the canvas link (the design's `mockup`, else the plan's, when it's a URL), the `yayh verify` result, How to test, **Decided** and Review. `yayh pr open P-<n> --title="<type>(<scope>): P-<n> <summary>" --body-file=<file> [--draft]`. With `--no-pr`, or when it prints `skipped`, give the printed commands.
 
 ## 6. Report
 The plan, the notes settled or still open (`BL-<n>`, default), branch, worktree, commits, the check results, pre-existing failures, knowledge updated, the PR URL and the manual checks left, marked as `reporting.md` says. Then:
