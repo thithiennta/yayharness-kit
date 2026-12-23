@@ -1,6 +1,6 @@
 ---
 name: harness-update
-description: Re-sync a repo's kit-owned yay files to the installed plugin version. Use when the session notice says the harness is outdated, after updating the plugin or editing .yay/config.json or .yay/settings.extra.json, or when the user says "update the harness", "resync", "harness drift". Touches only the managed CLAUDE.md block, yay rules, settings, PR template and docs skeleton.
+description: Re-sync a repo's kit-owned yay files to the installed plugin version. Use when the session notice says the harness is outdated, after updating the plugin or editing .yay/config.json or .yay/settings.extra.json, or when the user says "update the harness", "resync", "harness drift". Touches only the managed CLAUDE.md block, yay rules, settings, PR template, REVIEW.md, docs skeleton and the kit's .gitignore lines.
 argument-hint: "[--check] [--force]"
 allowed-tools: Bash(yayh *), Bash(git *), Read, AskUserQuestion
 ---
@@ -18,7 +18,7 @@ Bring this repo's **kit-owned** files in line with the installed yay plugin and 
 | `--check` | Report only. Exits non-zero when something would change. Good for CI. |
 | `--force` | Overwrite hand-edited kit files (`skipped-modified`, `conflict`) without asking. Without it, they're kept unless the single question round says to overwrite them. |
 
-Every group (`claude-md`, `rules`, `settings`, `github`, `review`, `docs`) is synced unless the user names some; pass those as `--only=<groups>` to `yayh harness sync`. When the user asks to see the changes, show the diff from the preview.
+Every group (`claude-md`, `rules`, `settings`, `github`, `review`, `docs`, `git`) is synced unless the user names some; pass those as `--only=<groups>` to `yayh harness sync`. When the user asks to see the changes, show the diff from the preview.
 
 ## Steps
 

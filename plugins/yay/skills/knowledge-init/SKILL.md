@@ -79,7 +79,7 @@ Run `yayh knowledge check` again if a doc changed, then commit only those files:
 ### 8. Report
 List the docs written, each with one line on what it covers. Then list:
 - the open questions you couldn't resolve, which are now in `known-issues.md` or noted in the docs
-- commands that failed when you verified them
+- commands that failed, when the user asked to run them
 - the next step: open a PR, or run `/yay:roadmap` and `/yay:brainstorm`
 
 ## Don'ts

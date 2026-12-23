@@ -50,7 +50,7 @@ JSON, not YAML, so hooks can read it with `jq`, `node` or `php` and nothing to i
 | `tests.jsRunner` | string | `vitest`, `jest`, `wp-scripts` or `none`. Default: what `package.json` uses. |
 | `e2e.wpEnvArgs` | string | Extra wp-env arguments for `yayh e2e cli`, e.g. `--config=.wp-env.single.json` in adopted setups. |
 | `workflow.strictness` | string | Optional. `relaxed`, `standard` (default) or `strict`. **relaxed:** the same as standard (kept for older configs). **strict:** `/yay:implement` has no tiny lane and asks before any change to the plan, and commit-style problems (length, period, scope, branch name) block again. Safety blocks are the same in every mode. A developer may set it in `.yay/local.json` for themselves. |
-| `language` | string | Optional. The language roadmap item briefs (`/yay:roadmap --brief`) are written in: `en` (default) or `vi`. It sets the section headings, the word limits (Vietnamese counts each syllable as a word, so its limits are higher: 450 words, 60 in the summary) and the cold reader's language. Set it here for the whole team, or in `.yay/local.json` for one developer; `--lang` overrides it for one brief. |
+| `language` | string | Optional. The language roadmap item briefs (`/yay:roadmap --brief`) are written in: `en` (default) or `vi`. It sets the section headings, the word limits (Vietnamese counts each syllable as a word, so its limits are higher; `yayh brief check` enforces them) and the cold reader's language. Set it here for the whole team, or in `.yay/local.json` for one developer; `--lang` overrides it for one brief. |
 | `keep` | string[] | Paths `/yay:harness-init` must not wipe, e.g. user docs that live in `docs/`. |
 
 ## Per-developer overrides: `.yay/local.json`

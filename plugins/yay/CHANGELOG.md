@@ -2,6 +2,14 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.44.1)
+
+- **Skill and reference text matches what the kit does again** (a prompt audit for Opus 5.6). Nothing to run: it all ships with the plugin.
+  - **`/yay:debug`** no longer says it tests hypotheses with parallel agents (removed in 0.41.0); it checks them itself.
+  - **`/yay:knowledge-init`** has one rule for the repo's commands: read, not run, unless you ask. `reference/knowledge.md` said to run each one.
+  - **The short picture for a `ready` brief** has no line limits, so every ⚠️ guess is listed.
+  - `/yay:harness-update` names `REVIEW.md` and the `.gitignore` lines it syncs; `config.md` no longer gives an old Vietnamese brief limit (`yayh brief check` enforces the real one); `artifacts.md` says archive removes a finished version's file with its missions; the no-op `--pr` is no longer mentioned.
+
 ## 0.44.0 (2026-12-15)
 
 - **`/yay:design` draws a canvas by default, in a shadcn/ui, minimal look.** Run `/yay:harness-update` for the PR template line; the rest ships with the plugin.
