@@ -81,7 +81,7 @@ Harness
                                    old-harness files: wipe/keep/untracked (TSV)
   harness wipe --yes [--keep=<path>]... [--allow-base]
                                    git rm the old harness (needs a clean tree, not on base)
-  harness sync [--check] [--force] [--diff] [--only=claude-md,rules,settings,github,docs]
+  harness sync [--check] [--force] [--diff] [--only=claude-md,rules,settings,github,review,docs,git]
                                    write kit-owned files; prints <action>\t<entry>
   harness files                    kit-written paths that exist (stage these, never git add -A)
   harness render <template>        render one template with this repo's config
@@ -104,12 +104,12 @@ Artifacts (brainstorms, plans, bugs, backlog)
   artifact tidy [--yes]            untracked artifacts here whose exact copy is committed in another worktree (leftovers); --yes removes them
   artifact archive [--release=<tag>] [--yes]
                                    finished artifacts the last release (or <tag>) shipped: archive|keep lines; --yes deletes
+                                   them and adds a row each to docs/archive.md (ids stay taken; git show <commit>:<file>)
   asset add <ID> <file> ["caption"]
                                    copy a screenshot to docs/assets/<ID>/<n>-<slug>.<ext>:
                                    added, path, markdown link (from docs/<folder>/)
   asset list <ID>                  the screenshots kept for an artifact
   asset move <old ID> <new ID>     move them when an artifact is renumbered
-                                   them and adds a row each to docs/archive.md (ids stay taken; git show <commit>:<file>)
   plan tasks <plan>                T<n>, done|open, text (TSV)
   plan tick <plan> <T<n>> [--undo] tick a task's checkbox
   plan check <plan>                structure errors and warnings (exit 1 on errors)
