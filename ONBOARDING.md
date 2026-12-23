@@ -1,6 +1,6 @@
 # Working on a Yay plugin with Claude: onboarding
 
-Every Yay plugin repo runs the same Claude Code harness, the **`yay`** plugin. It gives each repo the same rules, hooks and settings, project knowledge written from that repo's own code, and 20 `/yay:*` skills that take work from idea to tagged release in the same way for everyone.
+Every Yay plugin repo runs the same Claude Code harness, the **`yay`** plugin. It gives each repo the same rules, hooks and settings, project knowledge written from that repo's own code, and 26 `/yay:*` skills that take work from idea to tagged release in the same way for everyone.
 
 This page is what a new developer needs. The kit internals are in [`plugins/yay/README.md`](plugins/yay/README.md).
 
@@ -59,9 +59,9 @@ yayh next R-12                             # the next step for one item (R-, P-,
 **A feature, start to finish**
 ```text
 /yay:roadmap --status                      # each version: its missions, what's left, when it can ship
-/yay:brainstorm --from=R-12                # 2-4 options, a recommendation → BS-3
+/yay:brainstorm R-12                       # 2-4 options, a recommendation → BS-3
 /yay:design BS-3                           # only when people will see something new: wireframes, states, copy, a canvas → UX-2
-/yay:plan --from=BS-3                      # tasks, tests, verify checks → P-4 (uses UX-2, or writes a quick design itself)
+/yay:plan BS-3                             # tasks, tests, verify checks → P-4 (uses UX-2; suggests /yay:design when new UI has none)
 /yay:implement P-4                         # its own worktree + branch, a commit per task, PR assigned to you
 ```
 
@@ -84,7 +84,7 @@ Each step leaves a markdown artifact in `docs/`, so the next step (or the next p
 
 | ID | What | Where |
 |---|---|---|
-| `R-<n>` | Roadmap item | `docs/roadmap.md` |
+| `R-<n>` | Roadmap item | `docs/roadmap/v<x.y.z>.md` (the version that ships it), or `later.md` |
 | `BS-<n>` | Brainstorm | `docs/brainstorms/` |
 | `UX-<n>` | UI/UX design | `docs/designs/` |
 | `P-<n>` | Plan | `docs/plans/` |
@@ -98,12 +98,11 @@ The gates are soft, and each change gets as much planning as it needs:
 | Lane | When | What you get |
 |---|---|---|
 | **tiny** | one or two files, about 30 lines, no customer-visible decision | `/yay:implement "rename the Gift note label"`: a branch, a commit and a PR. No plan file. |
-| **small** | an S item, one area, about 3 tasks | a short plan: Goal, Tasks, Verify |
-| **standard** | everything else | the full plan: approach, reuse, tests, e2e, risks |
+| **plan** | everything else | a plan first (Goal, Decisions, Tasks, Verify, Risks), then the build |
 
-Claude picks the lane and says which one it chose. Pass `--lane=` to override it.
+Claude picks the lane and says which one it chose. To change it, say so.
 
-How strict a repo is can be set in `.yay/config.json` (or for yourself in `.yay/local.json`): `"workflow": { "strictness": "relaxed" | "standard" | "strict" }`. A **strict** repo has no tiny lane or small plans, asks before any plan change, and blocks on commit style. A **relaxed** one skips the Reuse, Tests and E2E checks in plans. The safety blocks are the same in all three.
+How strict a repo is can be set in `.yay/config.json` (or for yourself in `.yay/local.json`): `"workflow": { "strictness": "standard" | "strict" }`. A **strict** repo has no tiny lane, asks before any plan change, and blocks on commit style. The safety blocks are the same in both.
 
 **Done means checked.** A plan's Verify items written as ``- `<command>` → <expected>`` are run by `yayh verify P-<n> --run` before the PR, so "it works" is checked by the machine, not just claimed.
 
@@ -122,7 +121,7 @@ You don't choose the layer; the agent does, for each risk, going down a ladder (
 - **e2e:** only what a browser alone can show
 - **manual:** a written check, when nothing else fits
 
-`/yay:plan` writes each test on the `**Tests:**` line with its layer (`[unit] test_rounds_to_cents (…) — wrong totals`), `/yay:implement` writes and runs them, and `/yay:fix` tests at the layer of the root cause. Two layers only when there are two different risks.
+`/yay:plan` ends each Verify check a test proves with its layer (`(unit)`, `(integration)`, `(js)` or `(e2e)`), `/yay:implement` writes and runs them, and `/yay:fix` tests at the layer of the root cause. Two layers only when there are two different risks.
 
 ### Browser tests (e2e)
 ```text
@@ -130,7 +129,7 @@ You don't choose the layer; the agent does, for each risk, going down a ladder (
 /yay:e2e "customer redeems points at checkout"   # a spec for one flow, run against this checkout's own site
 /yay:e2e --run=@P-4                        # run the specs that prove P-4 (and triage failures)
 ```
-It's targeted. `/yay:plan` writes an `**E2E:**` line with only the flows a browser alone can prove, usually 0–2. `/yay:implement` writes and runs those specs, tagged `@P-<n>`. `/yay:fix` adds an `@B-<n>` regression spec only when the bug is a click path a unit test can't catch. `/yay:release` runs the full suite. Every checkout and worktree gets its own wp-env site and port (`yayh e2e status`), and specs never touch your real local site. Docker must be running; without it, specs are written and marked *not run*.
+It's targeted. `/yay:plan` marks `(e2e)` only the Verify checks a browser alone can prove, usually 0–2, and reads the Flows table in `docs/knowledge/e2e.md` for the specs a change touches. `/yay:implement` writes and runs those specs, tagged `@P-<n>`. `/yay:fix` adds an `@B-<n>` regression spec only when the bug is a click path a unit test can't catch. `/yay:release` runs the full suite. Every checkout and worktree gets its own wp-env site and port (`yayh e2e status`), and specs never touch your real local site. Docker must be running; without it, specs are written and marked *not run*.
 
 ## 4. Code rules (loaded into every session)
 
@@ -159,7 +158,7 @@ Each finding cites `file:line` and the input that breaks. A **blocker** (a secur
 
 ### Asking less, blocking less
 
-Skills ask at most **one round of 1–3 questions**, and only the hardest ones: decisions that are expensive to undo (one-way doors), or that only you can make. Before asking, Claude reads the code and docs and checks what's still unclear (the reading of the request, what customers see, Free or Pro, data, money, scope). Every option comes with its proof (`file:line`, an item id, a doc) or says plainly that it's a judgment call. Claude decides the rest and lists it under **Decided** in the report or PR, each with why, so you can overrule anything afterwards. Skills never stop to confirm a default, a version, a draft or the next step. Finished work is pushed and its PR opened without asking (pass `--no-pr` to keep it local and get the commands instead). Deleting, overwriting and pushing tags are the only things that always wait for a yes. The rules are in [`plugins/yay/reference/asking.md`](plugins/yay/reference/asking.md); how work ends (push, PR, `Next:`, result icons) is in [`plugins/yay/reference/reporting.md`](plugins/yay/reference/reporting.md).
+Skills ask at most **one round of 1–3 questions**, and only the hardest ones: decisions that are expensive to undo (one-way doors), or that only you can make. Before asking, Claude reads the code and docs and checks what's still unclear (the reading of the request, what customers see, Free or Pro, data, money, scope). Every option comes with its proof (`file:line`, an item id, a doc) or says plainly that it's a judgment call. Claude decides the rest and lists it under **Decided** in the report or PR, each with why, so you can overrule anything afterwards. Skills never stop to confirm a default, a version, a draft or the next step. Finished work is pushed and its PR opened without asking (say so, or pass `/yay:implement --no-pr`, to keep it local and get the commands instead). Deleting, overwriting and pushing tags are the only things that always wait for a yes. The rules are in [`plugins/yay/reference/asking.md`](plugins/yay/reference/asking.md); how work ends (push, PR, `Next:`, result icons) is in [`plugins/yay/reference/reporting.md`](plugins/yay/reference/reporting.md).
 
 ### Parked decisions and later work
 
@@ -172,7 +171,7 @@ Planning and building never stop for a call nobody can make yet. Claude builds a
 - **Blocked by the hooks:** commits on the base branch, `--no-verify`, leftover `yay:debug` markers in staged code, tags made outside `/yay:release`, hand edits to kit-owned or generated files, and a commit header that isn't `type(scope): summary` (the changelog is built from it).
 - **Hinted, not blocked:** a header over 72 characters or ending in a period, a scope outside `git.scopes`, and a branch name that isn't `<type>/<slug>`. The commit stands; Claude amends it while it's still local.
 - **Worktrees:** each task gets one under `.claude/worktrees/<slug>`. `/yay:release --tag-only` offers to remove the merged ones.
-- **Pushing:** skills that finish work on a branch push it and open the PR, assigned to you, without asking. Pass `--no-pr` to keep it local; the report then prints the push and PR commands. Tags stay local unless `/yay:release --push-tag`. With no `origin` remote or no `gh` login, the work still finishes locally.
+- **Pushing:** skills that finish work on a branch push it and open the PR, assigned to you, without asking. Say so (or pass `/yay:implement --no-pr`) to keep it local; the report then prints the push and PR commands. Tags stay local: `/yay:release` prints the command that pushes them. With no `origin` remote or no `gh` login, the work still finishes locally.
 
 When a hook blocks something, its message says why and what to do instead. Claude reads it and corrects course. Don't work around it.
 
@@ -181,34 +180,41 @@ When a hook blocks something, its message says why and what to do instead. Claud
 | Owner | Files | How to change them |
 |---|---|---|
 | kit | The `yay:managed` block of `CLAUDE.md`, `.claude/rules/yay-*.md`, `.claude/settings.json`, `.github/pull_request_template.md` | Not by hand. Extra settings go in `.yay/settings.extra.json`; then run `/yay:harness-update`. Changes for every repo go into this kit. |
+| kit, editable | `REVIEW.md`, `docs/yay-workflow.md` | Nothing blocks a hand edit, but `/yay:harness-update` then skips the file (`skipped-modified`), so it stops getting kit updates. |
 | team | `.yay/config.json`: commands, editions, version files, package checks | Edit it in a PR, then run `/yay:harness-update`. |
 | knowledge | The `yay:project` block of `CLAUDE.md`, `docs/knowledge/` | `/yay:knowledge-update`, or by hand. Keep the facts verifiable. |
-| workflow | `docs/roadmap.md`, brainstorms, plans, bugs, backlog, releases | Through the skills. |
+| workflow | `docs/roadmap/`, briefs, brainstorms, designs, plans, bugs, backlog, releases | Through the skills. |
 
-## 7. All 20 skills
+## 7. All 26 skills
 
 | Skill | Most-used options |
 |---|---|
 | `/yay:go` | nothing (what's next), an id, or what you want in plain words |
-| `/yay:setup` | `--check`, `--with=knowledge,tests,e2e` |
-| `/yay:harness-init` | `--dry-run`, `--keep=<path>`, `--editions=free,pro` |
-| `/yay:harness-update` | `--check`, `--diff`, `--only=rules,settings` |
-| `/yay:knowledge-init` | `--depth=quick\|full`, `--agents=N` |
-| `/yay:knowledge-update` | `--since=<tag>`, `--check`, `--doc=<file>` |
-| `/yay:roadmap` | `--status`, `--horizon=eoy`, `--capacity=8`, `--freeze=a..b`, `--add="…"`, `--multi-agent --plugins=a,b`, `--publish` |
-| `/yay:brainstorm` | `--from=R-<n>\|BL-<n>\|B-<n>`, `--quick`, `--research` |
-| `/yay:design` | `BS-<n>\|R-<n>\|P-<n>`, `--quick`, `--check` |
-| `/yay:plan` | `--from=BS-<n>`, `--check`, `--tests=auto\|none` |
-| `/yay:implement` | `P-<n>`, `"<requirement>"` or `R-<n>` (plans it first; `--explore` brainstorms first too), `--lane=tiny\|small\|standard`, `--task=T3`, `--continue`, `--no-pr`, `--draft` |
-| `/yay:debug` | `--area=<path>`, `--bisect=<good-ref>`, `--repro`, `--report-only` |
-| `/yay:fix` | `B-<n>`, `--hotfix`, `--test`, `--no-pr` |
-| `/yay:changelog` | `--dry-run`, `--since=<tag>` |
-| `/yay:release` | `--bundle`, `minor`, `--dry-run`, `--wc-tested=X.Y`, `--no-ui`, `--keep-site`, `--tag-only`, `--hotfix`, `--push-tag` |
-| `/yay:archive` | `--release=<tag>`, `--dry-run`, `--no-pr` |
-| `/yay:test-init` | `--adopt`, `--depth=quick`, `--max-tests=8`, `--js-runner=vitest`, `--no-integration`, `--no-run`, `--no-pr` |
-| `/yay:test` | `P-<n>`, `B-<n>`, `Class::method`, `"<behaviour>"`, `--layer=unit`, `--run=all`, `--triage` |
-| `/yay:e2e-init` | `--adopt`, `--depth=quick`, `--max-specs=6`, `--smoke-only`, `--no-ci`, `--no-run`, `--no-pr` |
-| `/yay:e2e` | `P-<n>`, `B-<n>`, `"<flow>"`, `--run=@P-4`, `--all`, `--triage` |
+| `/yay:ask` | a question, in any words: answered with proof, nothing changed |
+| `/yay:issue` | an urgent request that isn't on the roadmap: drafted, then posted as a GitHub issue plus a backlog note |
+| `/yay:setup` | `--check` |
+| `/yay:harness-init` | `--dry-run`, `--keep=<path>`, `--reinit` |
+| `/yay:harness-update` | `--check`, `--force` |
+| `/yay:knowledge-init` | `--area=<path>`, `--force` |
+| `/yay:knowledge-update` | `--all`, `--check` |
+| `/yay:roadmap` | what to do, in words; `--status`, `--target=1.5.0`, `--brief=R-<n> "<notes>"`, `--research`, `--plugins=a,b` |
+| `/yay:brainstorm` | `R-<n>\|BL-<n>\|B-<n>` or a topic, `--quick`, `--research` |
+| `/yay:design` | `BS-<n>\|R-<n>\|P-<n>\|B-<n>`, `--quick`, `--check` |
+| `/yay:plan` | `BS-<n>\|R-<n>\|B-<n>\|UX-<n>`, `--check`, `--split` |
+| `/yay:implement` | `P-<n>`, `"<requirement>"` or `R-<n>` (plans it first), `--task=T3`, `--no-pr`, `--no-review` |
+| `/yay:debug` | the symptom, a log path or `B-<n>`; `--bisect=<good-ref>`, `--repro`, `--quick` |
+| `/yay:fix` | `B-<n>`, `--hotfix` |
+| `/yay:test-init` | `--no-integration`, `--no-run` |
+| `/yay:test` | `P-<n>`, `B-<n>`, `Class::method`, `"<behaviour>"`, `--run=<layer>`, `--triage` |
+| `/yay:e2e-init` | `--no-run` |
+| `/yay:e2e` | `P-<n>`, `B-<n>`, `"<flow>"`, `--run=@P-4`, `--run=all`, `--triage` |
+| `/yay:changelog` | `<version>`, `--dry-run` |
+| `/yay:release` | `--bundle`, `minor`, `--dry-run`, `--wp-tested=X.Y`, `--wc-tested=X.Y`, `--tag-only`, `--hotfix`, `--wporg` |
+| `/yay:whats-new` | `<version>`, `--dry-run`: a release page for merchants |
+| `/yay:wporg` | `--email`, `--zip=<path>`, `--report-only`: the WordPress.org pre-review of a plugin |
+| `/yay:wporg-theme` | `--ticket`, `--zip=<path>`, `--report-only`: the same for a theme |
+| `/yay:archive` | `--dry-run` |
+| `/yay:cleanup` | `--here`: removes local test sites of finished work |
 
 Every skill shows its full option list as you type it, and explains each option at the top of its `SKILL.md`.
 

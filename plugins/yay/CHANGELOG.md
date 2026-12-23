@@ -9,6 +9,8 @@
   - **`/yay:knowledge-init`** has one rule for the repo's commands: read, not run, unless you ask. `reference/knowledge.md` said to run each one.
   - **The short picture for a `ready` brief** has no line limits, so every ⚠️ guess is listed.
   - `/yay:harness-update` names `REVIEW.md` and the `.gitignore` lines it syncs; `config.md` no longer gives an old Vietnamese brief limit (`yayh brief check` enforces the real one); `artifacts.md` says archive removes a finished version's file with its missions; the no-op `--pr` is no longer mentioned.
+- **`/yay:plan` reads the Flows table** in `docs/knowledge/e2e.md`, so a spec the change makes wrong gets a task and Verify runs it.
+- `yayh help` puts the archive note under `artifact archive` and lists every `harness sync --only` group; `ownership.md` lists every kit and workflow file.
 
 ## 0.44.0 (2026-12-15)
 

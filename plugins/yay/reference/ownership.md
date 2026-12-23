@@ -4,9 +4,9 @@ Three owners write into a plugin repo. Each skill writes only to what its owner 
 
 | Owner | Writes with | Files |
 |---|---|---|
-| **kit** | `/yay:harness-init`, `/yay:harness-update` | `.claude/rules/yay-*.md`, `.claude/settings.json`, `.github/pull_request_template.md`, `.yay/manifest.json`, the managed block of `CLAUDE.md` |
+| **kit** | `/yay:harness-init`, `/yay:harness-update` | `.claude/rules/yay-*.md`, `.claude/settings.json`, `.github/pull_request_template.md`, `REVIEW.md`, `docs/yay-workflow.md`, `.yay/manifest.json`, the managed block of `CLAUDE.md` |
 | **knowledge** | `/yay:knowledge-init`, `/yay:knowledge-update` | the project block of `CLAUDE.md`, `docs/knowledge/**` |
-| **workflow** | brainstorm, plan, implement, debug, fix, roadmap, changelog, release | `docs/roadmap/**` (older repos: `docs/roadmap.md`), `docs/brainstorms/**`, `docs/plans/**`, `docs/bugs/**`, `docs/backlog/**`, `docs/releases/**`, the `readme.txt` changelog |
+| **workflow** | brainstorm, design, plan, implement, debug, fix, issue, roadmap, changelog, release, archive | `docs/roadmap/**` (older repos: `docs/roadmap.md`), `docs/briefs/**`, `docs/brainstorms/**`, `docs/designs/**`, `docs/plans/**`, `docs/bugs/**`, `docs/backlog/**`, `docs/releases/**`, `docs/assets/**`, `docs/archive.md`, the `readme.txt` changelog |
 | **team** | humans | `.yay/config.json` (kit seeds it once), `.yay/settings.extra.json`, `.claude/rules/*.md` not prefixed `yay-`, `CLAUDE.local.md`, `.claude/settings.local.json` |
 
 ## Shared settings
