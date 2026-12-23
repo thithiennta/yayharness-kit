@@ -32,7 +32,7 @@ On `main`: `git switch -c <type>/<slug>`. The slug is the summary in kebab case,
 ## 4. Checks
 
 1. **Manifests.** `claude plugin validate .` and `claude plugin validate plugins/yay`. An error stops the ship.
-2. **Skill size.** A `SKILL.md` that this change grew past 150 lines: mention it in the PR under **Not verified** (ROADMAP R-8 is shrinking them). It doesn't block.
+2. **Skill size.** A `SKILL.md` that this change grew past 150 lines: mention it in the PR under **Not verified**. It doesn't block.
 
 ## 5. Commit
 

@@ -34,7 +34,7 @@ Run every command from the repo root.
 ## 4. Commit, PR, merge
 
 1. Stage exactly the files from step 3. Commit `chore(release): yay kit <v>` with a body of 2-4 bullets: the versions and the dated heading. End it with your session's attribution trailer, if any.
-2. `git push -u origin <branch>`, then `gh pr create --base main --assignee @me --title "chore(release): yay kit <v>"` with these sections, as in #7:
+2. `git push -u origin <branch>`, then `gh pr create --base main --assignee @me --title "chore(release): yay kit <v>"` with these sections:
    - `## Summary`: "Release yay kit <v>."
    - `## What ships`: the CHANGELOG entry's bold lines, each with its PR number (`git log --merges --oneline <last release commit>..main`).
    - `## Changes in this PR`: the edited files.

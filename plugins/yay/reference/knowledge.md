@@ -12,7 +12,7 @@ Project knowledge is what a new developer, or a fresh Claude session, needs in o
 - **Only verified facts.** Every claim comes from code, config, git history or a command you ran. Cite the evidence (`includes/Foo.php`, `Foo::bar()`, the commit `abc1234`) where a reader would want to check it. Never write plans, wishes, or "should" without a source.
 - **Explain what the code doesn't show.** Don't restate code that's easy to read. Write down the why, the traps, the cross-file contracts, and the "you'd never guess this" parts.
 - **Exact names.** Use real paths, class names, hooks, option keys and commands, in backticks. `yayh knowledge check` fails on a path that doesn't exist.
-- **Commands come from `.yay/config.json`.** The block lists them as the repo declares them. Run each one before you describe what it does, and if it fails on the base branch, say so in `known-issues.md`.
+- **Commands come from `.yay/config.json`.** The block lists them as the repo declares them. Describe each from its definition (the script it calls); they're run only when the user asks, and one that then fails on the base branch goes in `known-issues.md`.
 - **Short and scannable.** Use headings, tight bullets and tables. One fact lives in one place; elsewhere, link to it.
 - **Each doc says when to update it.** Every doc starts with a one-line `> Update when: …` under its title.
 

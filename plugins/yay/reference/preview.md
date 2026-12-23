@@ -33,16 +33,16 @@ Other directions (brainstorm only):
   B. <name>: <one line, and why not>
 ```
 
-**The short form, for a `ready` brief**, at most 15 lines, each one something the brief doesn't say:
+**The short form, for a `ready` brief**: only what the brief doesn't say, since the reader already has it. List every guess the picture rests on:
 ```
 Preview: <title> (proposed, nothing built)
 Changed: <since the last picture>                                  (round 2 on)
 Rests on: brief R-<n> (ready). As the brief says: <its steps, rules, done when>.
 Checked: <n> statements against the code, <m> differ
-Adds: <what a customer or merchant meets that the brief doesn't word>   (at most 4)
+Adds: <what a customer or merchant meets that the brief doesn't word>
 Data: <what is stored and where, or "nothing stored">
 → product owner: <where the code or this direction differs from the brief>. Leaning: <…>
-⚠️ <a guess the picture rests on>                                        (at most 3)
+⚠️ <a guess the picture rests on>
 Other directions: B. <name>: <why not>                                   (brainstorm only)
 ```
 

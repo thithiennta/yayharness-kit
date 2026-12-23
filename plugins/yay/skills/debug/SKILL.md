@@ -1,8 +1,8 @@
 ---
 name: debug
-description: Find the root cause of a Yay plugin bug without fixing it. Use when the user says "debug", "why does", "investigate", "find the cause", or reports an error, ticket or failing test. Tests hypotheses with parallel read-only agents (optionally WP-CLI repro or bisect) and writes docs/bugs/ B-<n> with file:line evidence, confidence, fix options and a regression test idea.
+description: Find the root cause of a Yay plugin bug without fixing it. Use when the user says "debug", "why does", "investigate", "find the cause", or reports an error, ticket or failing test. Tests hypotheses against the code (optionally WP-CLI repro or bisect) and writes docs/bugs/ B-<n> with file:line evidence, confidence, fix options and a regression test idea.
 argument-hint: "<symptom|ticket text|log-path|B-<n>> [--bisect=<good-ref>] [--repro] [--quick]"
-allowed-tools: Bash, Read, Grep, Glob, Write, Edit, Agent, AskUserQuestion
+allowed-tools: Bash, Read, Grep, Glob, Write, Edit, AskUserQuestion
 ---
 
 # /yay:debug
