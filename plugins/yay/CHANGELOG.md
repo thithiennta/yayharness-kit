@@ -2,7 +2,7 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
-## Unreleased (0.44.1)
+## 0.44.1 (2026-12-23)
 
 - **Skill and reference text matches what the kit does again** (a prompt audit for Opus 5.6). Nothing to run: it all ships with the plugin.
   - **`/yay:debug`** no longer says it tests hypotheses with parallel agents (removed in 0.41.0); it checks them itself.
