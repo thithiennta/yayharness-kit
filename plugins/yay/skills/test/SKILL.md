@@ -44,7 +44,7 @@ The ladder picks each layer, unless the user names one. Commit only when the use
    - **Regression:** with the fix stashed it must fail; with the fix back it must pass.
    - **New feature test:** it must be able to fail. Run it before the code exists, or break the code once and restore it.
    - **Baseline on existing code:** break the code once: it must fail, then pass again once restored.
-   - Two passing runs in a row is the bar.
+   - Once it has failed without the change and passed with it, a test is proven: don't re-run it to be sure. The exception is an integration test that depends on time, order or a background job: two passes in a row.
 5. **Triage** each failure (`--triage`, or any failure in step 4):
    - **Product bug:** the code is wrong, and the evidence says what's right. Report it with the failing assertion and suggest `/yay:debug`.
    - **Test bug:** fix the test.
@@ -53,7 +53,7 @@ The ladder picks each layer, unless the user names one. Commit only when the use
 7. **Commit** (only when the user asks): stage the test files, any `TestCase` or bootstrap change, and `docs/knowledge/testing.md`, by path. Commit them as `test: <unit or behaviour>`, with the `Plan: P-<n>` or `Refs: B-<n>` trailer.
 8. **Report:**
    - the tests written: file, test names, layer and why that layer
-   - each run's result: passed twice, failed and classified, or not run (no Docker)
+   - each run's result: passed, failed and classified, or not run (no Docker)
    - the fail-first evidence
    - anything handed to `/yay:e2e`
    - **Decided:** the layers chosen and the cases picked

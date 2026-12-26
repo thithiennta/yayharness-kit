@@ -21,5 +21,5 @@ No picture and no artifact.
 2. `branch="$(yayh git branch-name <fix|chore|feat> "<summary>" [--id=R-<n>|B-<n>])"`, then `wt="$(yayh git worktree "$branch")"` and work there (no worktree possible or wanted: `git switch -c "$branch"`, and say so).
 3. Make the change; `yayh check --quick` and the existing tests for those files. A test only for a real risk, at the cheapest layer.
 4. Commit `<type>(<scope>): [R-<n>|B-<n>] <summary>` with `Roadmap: R-<n>` or `Fixes: B-<n>` when it came from one.
-5. The skill's steps 4.1 and 4.4, then `yayh pr open - …` with a body saying "tiny lane, no plan", what changed, how it was checked, and **Decided**. The report is the skill's step 6.
+5. The skill's steps 4.2 and 4.3, then `yayh pr open - …` with a body saying "tiny lane, no plan", what changed, how it was checked, and **Decided**. The report is the skill's step 6.
 6. Grown past the tiny limits: stop, write a plan whose ticked T1 is what's done, and continue from the skill's step 1.
