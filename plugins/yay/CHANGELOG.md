@@ -2,6 +2,11 @@
 
 `/yay:harness-update` reads this file to tell a repo what changed between its recorded kit version and the installed one. Each entry lists new skills, config keys, template changes and behavior changes.
 
+## Unreleased (0.44.2)
+
+- **The full check runs after the review, not before it.** Nothing to run: the skills ship with the plugin. `/yay:implement` and `/yay:fix` ran `yayh check`, then `/code-review` and `/simplify`, and nothing re-ran the tests on the fixes those made. Now the review comes first and the full check runs once on the code that goes in the PR. `/yay:fix` records the fix in the bug report in a `docs(bugs)` commit of its own, after the check.
+- **Fewer repeated test runs.** A new unit, integration or JS test is proven once it has failed without the change and passed with it; the second passing run is only for integration tests that depend on time, order or a background job. E2E specs still need two greens. A plan's Verify list no longer repeats a test, lint or build command that `yayh check` runs.
+
 ## 0.44.1 (2026-12-23)
 
 - **Skill and reference text matches what the kit does again** (a prompt audit for Opus 5.6). Nothing to run: it all ships with the plugin.

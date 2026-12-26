@@ -55,6 +55,7 @@ A plan's **Verify** list proves the plan is done. `yayh verify P-<n> --run` runs
 | front-end markup a theme renders | ``- `curl -s "$(wp option get home)/?p=12" \| grep -c 'giftly-badge'` → 1`` |
 
 - **Run it against the dev site:** `site.wpPath`, or `yayh e2e cli` for wp-env. Never run it against the tests site, which the integration suite resets.
+- **Not a test, lint or build run.** `yayh check` already runs those once at the end; a test is named by its layer (`(unit)`), not by its command.
 - **Leave nothing behind.** A check that creates data deletes it in the same command (`… && wp post delete "$id" --force`), so the list can run again after a fix. Data a check needs goes in the seed (`/yay:e2e-init`) or in the command itself.
 - **A manual check ends with what you should see.** When the action stores something, give the command that shows it (`wp db query …`), so the reviewer checks the data, not only the screen.
 - **Keep what guards a risk.** A Verify check stops running once its plan is done, but a test runs on every later change. A check that proves a hard-to-undo part (data written, money, a background job, permissions) becomes a Verify item ending in `(unit)` or `(integration)` when that layer is set up. Add the test to the area's existing test class, so each area's tests grow plan by plan and `yayh test run all` re-checks all of them.
